@@ -24,3 +24,7 @@ for(const z of [.03,.08,.2,.6,1,2.5,4,8])for(const w of [360,960,1920,3840])for(
 const mobile=plan({l:-110,r:110,b:-50,t:50},4);assert.equal(mobile.span,256);assert.equal(mobile.res,512);
 assert.equal(plan({l:-1e6,r:1e6,b:-1e6,t:1e6},.001),null);
 console.log("Phase 1B tests passed; camera cases:",cases,"max visible:",max);
+
+assert.ok(test("(()=>{const c={n:5,l:-1000,t:1000,step:500,data:new Int16Array(50)};for(let i=0;i<25;i++){c.data[i*2]=100+i;c.data[i*2+1]=i%5<2?25:26}const a=coarseSample(c,-250.01,250),b=coarseSample(c,-249.99,250);return Math.abs(a.height-b.height)<.01&&Math.abs(a.forest-b.forest)<.001})()"));
+assert.ok(test("(()=>{const c={n:5,l:-1000,t:1000,step:500,data:new Int16Array(50)};for(let i=0;i<25;i++){c.data[i*2]=100+i;c.data[i*2+1]=i%5<2?25:26}const a=render({l:0,b:0,span:256,res:64,i:0,j:0,coarse:c},null),b=render({l:256,b:0,span:256,res:64,i:0,j:0,coarse:c},null);if(a.pad!==3||b.pad!==3)return false;for(let y=0;y<a.n;y++)for(let x=0;x<2*a.pad;x++)for(let k=0;k<4;k++)if(a.out[(y*a.n+64+x)*4+k]!==b.out[(y*b.n+x)*4+k])return false;return true})()"));
+console.log("Seam checks passed: continuous material sampling and identical shared gutter pixels");
