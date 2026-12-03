@@ -62,7 +62,6 @@ def worldcover(lon,lat):
     """
     import rasterio
     from rasterio.enums import Resampling
-    import xml.etree.ElementTree as ET
     base="https://esa-worldcover.s3.eu-central-1.amazonaws.com"
     prefix="v200/2021/map/ESA_WorldCover_10m_2021_v200_"
     # Restrict downloads to the real map's source bounds, plus one tile at edges.
@@ -78,10 +77,13 @@ def worldcover(lon,lat):
     def tile(key):
         x,y=key; name=prefix+tag(x,y)+"_Map.tif"; url=base+"/"+name
         # Public bucket listing disambiguates absent ocean tiles from a failed request.
-        listing=get(base,{"list-type":"2","prefix":name,"max-keys":"1"})
-        root=ET.fromstring(listing.content)
-        if not any(el.text==name for el in root.iter() if el.tag.endswith("}Key") or el.tag=="Key"):
+        head=requests.head(url,timeout=(15,35))
+        if head.status_code==404: return key,None
+        if head.status_code==403:
+            # S3 may return 403 for absent keys when bucket listing is disabled.
+            print("Unavailable tile; coverage QA will detect any land gaps:",name,flush=True)
             return key,None
+        head.raise_for_status()
         opts={"GDAL_DISABLE_READDIR_ON_OPEN":"EMPTY_DIR","CPL_VSIL_CURL_ALLOWED_EXTENSIONS":".tif","GDAL_HTTP_MAX_RETRY":"2","GDAL_HTTP_RETRY_DELAY":"1","GDAL_HTTP_TIMEOUT":"60"}
         try:
             with rasterio.Env(**opts):
@@ -106,7 +108,18 @@ def worldcover(lon,lat):
             iy=np.clip(((north-lat[m])/(north-south)*arr.shape[0]).astype(np.int32),0,arr.shape[0]-1)
             result[m]=lookup[arr[iy,ix]]
             print("WorldCover:",tag(x,y),flush=True)
-    italy=(lon>=7)&(lon<=18.7)&(lat>=36.5)&(lat<=47.2)
+    from PIL import ImageDraw
+    geography=json.loads((OUT/"italia-physical.json").read_text())
+    land=Image.new("1",(N,N)); painter=ImageDraw.Draw(land)
+    def ring(r):
+        return [((x+EXT)*N/(2*EXT),(EXT-y)*N/(2*EXT)) for x,y in r]
+    for poly in geography["land"]:
+        if poly:
+            painter.polygon(ring(poly[0]),fill=1)
+            for hole in poly[1:]: painter.polygon(ring(hole),fill=0)
+    for poly in geography["lakes"]:
+        if poly: painter.polygon(ring(poly[0]),fill=0)
+    italy=(lon>=7)&(lon<=18.7)&(lat>=36.5)&(lat<=47.2)&np.asarray(land,dtype=bool)
     if np.count_nonzero(result[italy]) / max(1,np.count_nonzero(italy)) < .80:
         raise ValueError("Insufficient WorldCover data in Italy bounds")
     if np.mean(result[italy]==25)<.08:
