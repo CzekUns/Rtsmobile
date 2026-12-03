@@ -33,20 +33,30 @@ async function measuredRegion(i,j){
 const palette={grass:[135,151,82],dry:[159,153,95],scrub:[101,124,65],forest:[48,82,43],rock:[148,139,112],water:[62,105,117],wet:[100,133,91],snow:[213,218,206]};
 function coarseSample(c,x,y){const u=clamp((x-c.l)/c.step,0,c.n-1),v=clamp((c.t-y)/c.step,0,c.n-1),i=Math.min(c.n-2,Math.floor(u)),j=Math.min(c.n-2,Math.floor(v)),fx=u-i,fy=v-j;let height=0,forest=0,water=0,weights={};for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const a=((j+dy)*c.n+i+dx)*2,w=(dx?fx:1-fx)*(dy?fy:1-fy),code=c.data[a+1];height+=c.data[a]*w;forest+=(code===25?w:0);water+=(code===41?w:0);weights[code]=(weights[code]||0)+w}const code=Number(Object.keys(weights).sort((a,b)=>weights[b]-weights[a])[0]);return {height,code,forest,water,weights}}
 function getRegionSample(p,i,j,x,y){const u=(x-i*REGION)/STEP+PAD-.5,v=((j+1)*REGION-y)/STEP+PAD-.5,ix=clamp(Math.floor(u),0,SIZE-2),iy=clamp(Math.floor(v),0,SIZE-2),fx=clamp(u-ix,0,1),fy=clamp(v-iy,0,1),data=p.pixels;let h=0,forest=0,water=0,weights={};for(let a=0;a<2;a++)for(let b=0;b<2;b++){const q=((iy+a)*SIZE+ix+b)*4,w=(a?fy:1-fy)*(b?fx:1-fx);h+=(data[q]*256+data[q+1]-12000)*w;forest+=(data[q+2]===25?w:0);water+=(data[q+2]===41?w:0);weights[data[q+2]]=(weights[data[q+2]]||0)+w}const q=(clamp(Math.round(v),0,SIZE-1)*SIZE+clamp(Math.round(u),0,SIZE-1))*4;return {height:h,forest,water,code:data[q+2],weights}}
+// Directional northwest light, world-locked relief and canopy crowns.
+function relief(dx,dy){const nx=-dx,ny=-dy,n=Math.hypot(nx,ny,1);return clamp(((nx*-.58+ny*.58+.57)/n-.57)*104,-58,43)}
+function crown(x,y){const size=5.8,i=Math.floor(x/size),j=Math.floor(y/size);let best=Infinity,rx=0,ry=0,radius=1;for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){const a=i+u,b=j+v,cx=(a+.18+.64*hash(a,b,141))*size,cy=(b+.18+.64*hash(a,b,142))*size,r=2.3+hash(a,b,143)*1.9,dx=x-cx,dy=y-cy,d=(dx*dx+dy*dy)/(r*r);if(d<best){best=d;rx=dx;ry=dy;radius=r}}const dome=Math.sqrt(Math.max(0,1-best));return 24*dome+19*clamp((-rx+ry)/radius,-1,1)*dome-17*(1-dome)}
 function color(x,y,s,detail,measured){
- const weights=s.weights||{[s.code]:1};
- const forest=smooth(.22,.78,(s.forest||0)+(noise(x,y,13,45)-.5)*.24);
+ const weights=s.weights||{[s.code]:1},wet=s.water||0;
+ const forest=smooth(.22,.78,(s.forest||0)+(noise(x,y,13,45)-.5)*.24)*(1-wet);
  const mat=k=>k===41?palette.water:k===35?palette.wet:k===34?palette.snow:k===32?palette.rock:k===27||k===29?palette.scrub:palette.grass;
  let base=[0,0,0],total=0;for(const [k,w] of Object.entries(weights)){const c=mat(Number(k));for(let j=0;j<3;j++)base[j]+=c[j]*w;total+=w}if(total)base=base.map(v=>v/total);
- const broad=(noise(x,y,44,51)-.5)*26+(noise(x,y,12,52)-.5)*13;
- const fine=detail<=2?(noise(x,y,1.8,53)-.5)*14+(hash(Math.floor(x*2),Math.floor(y*2),54)-.5)*6:0;
- const canopy=(noise(x,y,3.8,61)-.5)*32+(noise(x-1.6,y+1.6,3.8,61)-noise(x,y,3.8,61))*25+(noise(x,y,12,62)-.5)*20;
- const wet=s.water||0,f=forest*(1-wet);
- return [0,1,2].map(k=>clamp(Math.round(base[k]*(1-f)+palette.forest[k]*f+(broad*(1-f*.6)+fine*(1-f*.4))*(1-wet*.9)+canopy*f),0,255));
+ const broad=(noise(x,y,180,51)-.5)*18+(noise(x,y,44,52)-.5)*19;
+ const fineWeight=1-smooth(1.5,4,detail),crownWeight=1-smooth(2,7,detail);
+ const fine=fineWeight*((noise(x,y,1.8,53)-.5)*19+(hash(Math.floor(x*2),Math.floor(y*2),54)-.5)*9);
+ const canopy=(noise(x,y,12,62)-.5)*28+crownWeight*crown(x,y);
+ const dry=smooth(.52,.78,noise(x,y,19,71))* .45*(1-forest)*(1-wet);
+ const rock=smooth(.71,.85,noise(x,y,7,72))* .24*(1-forest)*(1-wet);
+ const micro=detail<=4?(noise(x-2,y+2,9,73)-noise(x+2,y-2,9,73))*19:0;
+ const shade=s.shade||0;
+ return [0,1,2].map(k=>{const ground=base[k]*(1-dry-rock)+palette.dry[k]*dry+palette.rock[k]*rock;return clamp(Math.round(ground*(1-forest)+palette.forest[k]*forest+(broad+fine+micro)*(1-forest*.6)*(1-wet*.94)+canopy*forest+shade*(1-wet*.95)),0,255)});
 }
 function render(job,p){const {l,b,span,res,i,j,coarse}=job,pad=Math.min(32,Math.ceil(12*res/span)),n=res+2*pad,step=span/res,out=new Uint8ClampedArray(n*n*4),samples=new Int16Array(34*34*2);
  const sample=(x,y)=>{const s=p?getRegionSample(p,i,j,x,y):coarseSample(coarse,x,y);if(!s.code&&p)return coarseSample(coarse,x,y);return s};
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=l+(x-pad+.5)*step,wy=b+span-(y-pad+.5)*step,s=sample(wx,wy),col=color(wx,wy,s,step,!!p),a=(y*n+x)*4;const shade=s.code===41||!p?0:clamp((sample(wx,wy+16).height-sample(wx-16,wy).height)/32*29,-20,20);out[a]=col[0]+shade;out[a+1]=col[1]+shade;out[a+2]=col[2]+shade;out[a+3]=255}
+ const lightStep=p?32:coarse.step,origin=p?0:-1000000+coarse.step/2,lx=origin+Math.floor((l-pad*step-origin)/lightStep)*lightStep,ly=origin+Math.floor((b-pad*step-origin)/lightStep)*lightStep,ln=Math.ceil((span+2*pad*step)/lightStep)+3,lighting=new Float32Array(ln*ln);
+ for(let y=0;y<ln;y++)for(let x=0;x<ln;x++){const wx=lx+x*lightStep,wy=ly+y*lightStep,d=p?32:coarse.step;lighting[y*ln+x]=relief((sample(wx+d,wy).height-sample(wx-d,wy).height)/(2*d),(sample(wx,wy+d).height-sample(wx,wy-d).height)/(2*d))}
+ function light(x,y){const u=clamp((x-lx)/lightStep,0,ln-1),v=clamp((y-ly)/lightStep,0,ln-1),i=Math.min(ln-2,Math.floor(u)),j=Math.min(ln-2,Math.floor(v)),fx=u-i,fy=v-j,a=j*ln+i;return lighting[a]*(1-fx)*(1-fy)+lighting[a+1]*fx*(1-fy)+lighting[a+ln]*(1-fx)*fy+lighting[a+ln+1]*fx*fy}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=l+(x-pad+.5)*step,wy=b+span-(y-pad+.5)*step,s=sample(wx,wy);s.shade=p?light(wx,wy):relief((sample(wx+coarse.step,wy).height-sample(wx-coarse.step,wy).height)/(2*coarse.step),(sample(wx,wy+coarse.step).height-sample(wx,wy-coarse.step).height)/(2*coarse.step));const col=color(wx,wy,s,step,!!p),a=(y*n+x)*4;out[a]=col[0];out[a+1]=col[1];out[a+2]=col[2];out[a+3]=255}
  for(let y=0;y<34;y++)for(let x=0;x<34;x++){const s=sample(l+(x-.5)*span/32,b+span-(y-.5)*span/32),a=(y*34+x)*2;samples[a]=Math.round(s.height);samples[a+1]=s.code}
  return {out,samples,n,pad};
 }
