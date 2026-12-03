@@ -8,11 +8,11 @@ function hash(x,y){let a=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263))|0;a
 function noise(x,y,size){let i=Math.floor(x/size),j=Math.floor(y/size),u=x/size-i,v=y/size-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v}
 function mesh(v,sample,n=N){
  const w=v.W,h=v.H,z=v.zoom,f=v.factor,side=n+1,heights=new Float32Array(side*side),ys=new Float32Array(side*side),light=new Float32Array(side*side);
- const strength=smooth(.032,.085,z),center=sample(v.cx,v.cy)?.height||0;
+ const strength=smooth(.025,.065,z),cs=sample(v.cx,v.cy),center=cs?.code===41?0:cs?.height||0;
  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const x=v.cx+(i/n-.5)*w/z,y=v.cy-(j/n-.5)*h/(z*f),s=sample(x,y),a=j*side+i;
  const water=s?.code===41||!s?.code,local=smooth(.18,1,z);
  const micro=water?0:local*((noise(x,y,34)-.5)*3.2+(noise(x+71,y-33,11)-.5)*1.25);
- heights[a]=(Number.isFinite(s?.height)?s.height:center)+micro}
+ heights[a]=(s?.code===41?0:Number.isFinite(s?.height)?s.height:center)+micro}
  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const a=j*side+i,x=i/n,y=j/n,edge=smooth(0,.15,Math.min(y,1-y)),dx=(heights[j*side+Math.min(n,i+1)]-heights[j*side+Math.max(0,i-1)])/(Math.max(1,Math.min(n,i+1)-Math.max(0,i-1))*w/n/z),dy=(heights[Math.max(0,j-1)*side+i]-heights[Math.min(n,j+1)*side+i])/(Math.max(1,Math.min(n,j+1)-Math.max(0,j-1))*h/n/z/f);
  const displacement=clamp((heights[a]-center)*z*.48,-h*.19,h*.19)*edge*strength;
  ys[a]=y-displacement/h;
