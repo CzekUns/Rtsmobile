@@ -12,7 +12,7 @@ assert.equal(test("wcCode(80)"),41);
 assert.ok(test("noise(-200,300,17,1)===noise(-200,300,17,1)"));
 assert.ok(test("color(123,456,{height:100,code:25,forest:1},1,true)[1]<color(123,456,{height:100,code:26,forest:0},1,true)[1]"));
 assert.ok(test("color(123,456,{height:0,code:41,forest:0},1,true)[2]>color(123,456,{height:0,code:41,forest:0},1,true)[0]"));
-assert.ok(test("(()=>{const c={n:19,l:-16,t:272,step:16,data:new Int16Array(19*19*2)};for(let i=0;i<c.data.length;i+=2){c.data[i]=250;c.data[i+1]=25}const p=render({l:0,b:0,span:256,res:32,i:0,j:0,coarse:c},null);return p.n===34&&p.out.length===34*34*4&&p.samples[0]===250&&p.samples[1]===25})()"));
+assert.ok(test("(()=>{const c={n:19,l:-16,t:272,step:16,data:new Int16Array(19*19*2)};for(let i=0;i<c.data.length;i+=2){c.data[i]=250;c.data[i+1]=25}const p=render({l:0,b:0,span:256,res:32,i:0,j:0,coarse:c},null);return p.n===36&&p.pad===2&&p.out.length===36*36*4&&p.samples[0]===250&&p.samples[1]===25})()"));
 const win={window:{},console};vm.createContext(win);vm.runInContext(fs.readFileSync(path.join(root,"terrain-local.js"),"utf8"),win);
 const plan=win.window.VerSacrumLocal.plan;
 let max=0,cases=0;
