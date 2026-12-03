@@ -3,7 +3,7 @@
 "use strict";
 const REGION=4096,MAX_DRAW=36,MAX_CACHE=64;
 function plan(q,z){
- if(z<.025)return null;
+ if(z<.02)return null;
  let span=z<.12?2048:z<.32?1024:z<.75?512:256;
  function range(){const a=Math.floor(q.l/span),b=Math.floor(q.r/span),c=Math.floor(q.b/span),d=Math.floor(q.t/span);return {a,b,c,d,count:(b-a+1)*(d-c+1)}}
  while(range().count>MAX_DRAW)span*=2;
@@ -12,7 +12,7 @@ function plan(q,z){
 }
 function create(E){
  const cache=new Map(),fail=new Map(),lanes=[],desired=[];let activePlan=null,view=null,dead=false,changed=false;
- function makeLane(measured){try{const worker=new Worker("./terrain-worker.js?v=009");const lane={worker,measured,busy:null,disabled:false};worker.onmessage=e=>{const job=lane.busy;lane.busy=null;const r=e.data;if(job&&r.id===job.id){if(r.error){fail.set((measured?"m:":"c:")+job.region,Date.now()+60000);while(fail.size>64)fail.delete(fail.keys().next().value);E.invalidate()}else{const old=cache.get(job.id);if(!old||old.source==="coarse"||r.source!=="coarse"){const canvas=document.createElement("canvas");canvas.width=canvas.height=r.n;const ctx=canvas.getContext("2d");ctx.putImageData(new ImageData(r.out,r.n,r.n),0,0);cache.delete(job.id);cache.set(job.id,{...job,res:r.n-2*r.pad,image:canvas,pad:r.pad,samples:r.samples,source:r.source,coarse:old?.source==="coarse"?old:old?.coarse});trim();E.invalidate()}}}dispatch()};
+ function makeLane(measured){try{const worker=new Worker("./terrain-worker.js?v=010");const lane={worker,measured,busy:null,disabled:false};worker.onmessage=e=>{const job=lane.busy;lane.busy=null;const r=e.data;if(job&&r.id===job.id){if(r.error){fail.set((measured?"m:":"c:")+job.region,Date.now()+60000);while(fail.size>64)fail.delete(fail.keys().next().value);E.invalidate()}else{const old=cache.get(job.id);if(!old||old.source==="coarse"||r.source!=="coarse"){const canvas=document.createElement("canvas");canvas.width=canvas.height=r.n;const ctx=canvas.getContext("2d");ctx.putImageData(new ImageData(r.out,r.n,r.n),0,0);cache.delete(job.id);cache.set(job.id,{...job,res:r.n-2*r.pad,image:canvas,pad:r.pad,samples:r.samples,source:r.source,coarse:old?.source==="coarse"?old:old?.coarse});trim();E.invalidate()}}}dispatch()};
  worker.onerror=e=>{console.warn("Local terrain worker",e.message);lane.disabled=true;lane.busy=null;worker.terminate();E.invalidate()};lanes.push(lane)}catch(e){console.warn("Worker unavailable",e);dead=true}}
  makeLane(false);if((navigator.hardwareConcurrency||2)>=4)makeLane(false);makeLane(true);
  function trim(){const max=activePlan?.res===512?Math.max(44,activePlan.count+8):MAX_CACHE;while(cache.size>max){const protectedIds=new Set(desired.filter(p=>p.visible).map(p=>p.id));let victim=[...cache.keys()].find(k=>!protectedIds.has(k));if(!victim)victim=cache.keys().next().value;cache.delete(victim)}}
