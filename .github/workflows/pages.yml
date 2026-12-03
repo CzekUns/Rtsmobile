@@ -49,6 +49,8 @@ jobs:
           node --check /tmp/ver-sacrum.js
           node --check ver-sacrum-def/terrain-local.js
           node --check ver-sacrum-def/terrain-worker.js
+          node --check ver-sacrum-def/gaia-engine.mjs
+          node --check ver-sacrum-def/gaia-data-worker.js
           python -m py_compile ver-sacrum-def/tools/build_local_geography.py
           node ver-sacrum-def/tools/test_local.cjs
 
