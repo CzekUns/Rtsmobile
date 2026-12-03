@@ -40,9 +40,10 @@ function create(E){
  layer(hits.filter(h=>h&&h.source!=="coarse"));
  for(const hit of hits.filter(Boolean)){cache.delete(hit.id);cache.set(hit.id,hit)}
  ctx.restore();return {drawn,local,total:p.count,span:p.span,res:p.res,dead:dead||lanes.every(x=>x.disabled)}}
- function sample(x,y){for(const p of [...cache.values()].sort((a,b)=>a.span-b.span)){if(p.source==="coarse"||p.span>1024||x<p.l||x>=p.l+p.span||y<p.b||y>=p.b+p.span)continue;const step=p.span/32,u=(x-p.l)/step+.5,v=(p.b+p.span-y)/step+.5,i=Math.max(0,Math.min(32,Math.floor(u))),j=Math.max(0,Math.min(32,Math.floor(v))),fx=u-i,fy=v-j,a=(j*34+i)*2,s=p.samples;const height=s[a]*(1-fx)*(1-fy)+s[a+2]*fx*(1-fy)+s[a+68]*(1-fx)*fy+s[a+70]*fx*fy;const k=(Math.round(v)*34+Math.round(u))*2+1;return {height:Math.round(height),code:s[k],step,source:p.source}}
- return null}
- return {draw,sample,plan};
+ function sampleFrom(list,x,y){for(const p of list){if(x<p.l||x>=p.l+p.span||y<p.b||y>=p.b+p.span)continue;const step=p.span/32,u=(x-p.l)/step+.5,v=(p.b+p.span-y)/step+.5,i=Math.max(0,Math.min(32,Math.floor(u))),j=Math.max(0,Math.min(32,Math.floor(v))),fx=u-i,fy=v-j,a=(j*34+i)*2,s=p.samples;const height=s[a]*(1-fx)*(1-fy)+s[a+2]*fx*(1-fy)+s[a+68]*(1-fx)*fy+s[a+70]*fx*fy;const k=(Math.round(v)*34+Math.round(u))*2+1;return {height,code:s[k],step,source:p.source}}return null}
+ function snapshot(){const list=[...cache.values()].filter(p=>p.source!=="coarse"&&p.span<=1024).sort((a,b)=>a.span-b.span);return (x,y)=>sampleFrom(list,x,y)}
+ function sample(x,y){return snapshot()(x,y)}
+ return {draw,sample,plan,snapshot};
 }
 window.VerSacrumLocal=Object.freeze({create,plan});
 })();
