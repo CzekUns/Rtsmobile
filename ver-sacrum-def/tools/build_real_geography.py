@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a lightweight, georeferenced Italy raster for Ver Sacrum DEF.
-Sources: Copernicus/EEA CORINE 2018 and Mapzen/Tilezen terrain tiles.
+Sources: ESA WorldCover 2021 and Mapzen/Tilezen terrain tiles.
 No fictional forest boundaries or elevation samples are inserted.
 """
 import io, math, json, pathlib
@@ -55,42 +55,64 @@ def elevation(lon,lat):
     print("DEM tiles:",len(keys),"range:",float(dem.min()),float(dem.max()),flush=True)
     return dem
 
-def corine(lon,lat):
-    mx=np.radians(lon)*6378137
-    my=np.arcsinh(np.tan(np.radians(lat)))*6378137
-    cx=(mx.max()+mx.min())/2; cy=(my.max()+my.min())/2
-    half=max(np.ptp(mx),np.ptp(my))/2+10000
-    bbox=[cx-half,cy-half,cx+half,cy+half]
-    palette=np.array([[int(h[i:i+2],16) for i in (0,2,4)] for h in PALETTE],np.int32)
-    hosts=["copernicus.discomap.eea.europa.eu","image.discomap.eea.europa.eu","noise.discomap.eea.europa.eu"]
-    errors=[]
-    for host in hosts:
+def worldcover(lon,lat):
+    """Read decimated categorical COG tiles directly from ESA's public S3.
+    Output uses internal classes: 25=tree cover (not necessarily mixed forest).
+    Missing ocean-only tiles are permitted; missing Italian land is not.
+    """
+    import rasterio
+    from rasterio.enums import Resampling
+    import xml.etree.ElementTree as ET
+    base="https://esa-worldcover.s3.eu-central-1.amazonaws.com"
+    prefix="v200/2021/map/ESA_WorldCover_10m_2021_v200_"
+    # Restrict downloads to the real map's source bounds, plus one tile at edges.
+    needed=(lon>=3)&(lon<=22)&(lat>=33)&(lat<=50)
+    li=(np.floor(lon/3)*3).astype(np.int16)
+    la=(np.floor(lat/3)*3).astype(np.int16)
+    keys=sorted(set(zip(li[needed].tolist(),la[needed].tolist())))
+    def tag(x,y):
+        return f"{'N' if y>=0 else 'S'}{abs(y):02d}{'E' if x>=0 else 'W'}{abs(x):03d}"
+    lookup=np.zeros(256,np.uint8)
+    for k,v in {10:25,20:27,30:26,40:12,50:1,60:32,70:34,80:41,90:35,95:35,100:29}.items(): lookup[k]=v
+    result=np.zeros((N,N),np.uint8)
+    def tile(key):
+        x,y=key; name=prefix+tag(x,y)+"_Map.tif"; url=base+"/"+name
+        # Public bucket listing disambiguates absent ocean tiles from a failed request.
+        listing=get(base,{"list-type":"2","prefix":name,"max-keys":"1"})
+        root=ET.fromstring(listing.content)
+        if not any(el.text==name for el in root.iter() if el.tag.endswith("}Key") or el.tag=="Key"):
+            return key,None
+        opts={"GDAL_DISABLE_READDIR_ON_OPEN":"EMPTY_DIR","CPL_VSIL_CURL_ALLOWED_EXTENSIONS":".tif","GDAL_HTTP_MAX_RETRY":"2","GDAL_HTTP_RETRY_DELAY":"1","GDAL_HTTP_TIMEOUT":"60"}
         try:
-            root=f"https://{host}/arcgis/rest/services/Corine/CLC2018_WM/MapServer"
-            params={"bbox":",".join(map(str,bbox)),"bboxSR":3857,"imageSR":3857,"size":"3072,3072","format":"png32","transparent":"true","layers":"show:1","f":"json","dpi":96}
-            meta=get(root+"/export",params).json()
-            if "href" not in meta or "extent" not in meta: raise ValueError(str(meta)[:300])
-            ext=meta["extent"]
-            image=np.asarray(Image.open(io.BytesIO(get(meta["href"]).content)).convert("RGBA"))
-            h,w=image.shape[:2]
-            ix=np.clip(((mx-ext["xmin"])/(ext["xmax"]-ext["xmin"])*w).astype(np.int32),0,w-1)
-            iy=np.clip(((ext["ymax"]-my)/(ext["ymax"]-ext["ymin"])*h).astype(np.int32),0,h-1)
-            data=image[iy,ix]
-            rgb=data[:,:,:3].astype(np.int32)
-            best=np.full((N,N),2**30,np.int32); cls=np.zeros((N,N),np.uint8)
-            for k,col in enumerate(palette,1):
-                d=((rgb-col)**2).sum(axis=2)
-                m=d<best
-                best[m]=d[m];cls[m]=k
-            cls[(data[:,:,3]<128)|(best>36)]=0
-            valid=(cls>0)&(cls<40); forest=(cls>=23)&(cls<=25)
-            if valid.mean()<.12 or forest.mean()<.025 or forest.sum()/max(valid.sum(),1)>.75:
-                raise ValueError(f"Unexpected CLC coverage valid={valid.mean():.3f}, forest={forest.mean():.3f}")
-            print("CLC host",host,"valid land",valid.mean(),"forest",forest.mean(),flush=True)
-            return cls,host
-        except Exception as e:
-            errors.append(f"{host}: {e}")
-    raise RuntimeError("CLC export failed: "+"; ".join(errors))
+            with rasterio.Env(**opts):
+                with rasterio.open(url) as src:
+                    if src.crs.to_epsg()!=4326: raise ValueError("Unexpected WorldCover projection")
+                    arr=src.read(1,out_shape=(768,768),resampling=Resampling.nearest)
+                    bounds=tuple(src.bounds)
+        except Exception as exc:
+            print("COG read fallback:",name,str(exc)[:180],flush=True)
+            with rasterio.io.MemoryFile(get(url).content) as mem:
+                with mem.open() as src:
+                    arr=src.read(1,out_shape=(768,768),resampling=Resampling.nearest)
+                    bounds=tuple(src.bounds)
+        return key,(arr,bounds)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for (x,y),data in pool.map(tile,keys):
+            m=(li==x)&(la==y)&needed
+            if data is None:
+                print("No WorldCover tile:",tag(x,y),flush=True);continue
+            arr,(west,south,east,north)=data
+            ix=np.clip(((lon[m]-west)/(east-west)*arr.shape[1]).astype(np.int32),0,arr.shape[1]-1)
+            iy=np.clip(((north-lat[m])/(north-south)*arr.shape[0]).astype(np.int32),0,arr.shape[0]-1)
+            result[m]=lookup[arr[iy,ix]]
+            print("WorldCover:",tag(x,y),flush=True)
+    italy=(lon>=7)&(lon<=18.7)&(lat>=36.5)&(lat<=47.2)
+    if np.count_nonzero(result[italy]) / max(1,np.count_nonzero(italy)) < .80:
+        raise ValueError("Insufficient WorldCover data in Italy bounds")
+    if np.mean(result[italy]==25)<.08:
+        raise ValueError("Forest coverage missing")
+    print("WorldCover Italy bounds known:",np.mean(result[italy]!=0),"tree cover:",np.mean(result[italy]==25),flush=True)
+    return result,"ESA WorldCover 2021 v200 via AWS"
 
 def render(dem,cls):
     e=np.maximum(0,dem)
@@ -105,20 +127,27 @@ def render(dem,cls):
     # Modern built-up and farm classes are natural ground in this ancient setting;
     # no contemporary roads or settlements are drawn.
     dy,dx=np.gradient(e,2*EXT/N)
-    shade=np.clip((dy-dx)*.72,-.34,.34)
+    shade=np.clip((dy-dx)*1.25,-.42,.42)
     color*=1+shade[:,:,None]
+    color[(cls==41)]=[66,109,120]
     return np.clip(color,0,255).astype(np.uint8)
 
 def main():
     lon,lat=coordinates()
     dem=elevation(lon,lat)
-    cls,host=corine(lon,lat)
+    cls,host=worldcover(lon,lat)
     enc=np.clip(np.rint(dem)+12000,0,65535).astype(np.uint16)
     data=np.stack([(enc>>8).astype(np.uint8),(enc&255).astype(np.uint8),cls],axis=2)
+    # Verify a real lowland and Alpine highland using geographic nearest sample.
+    def at(lon0,lat0):
+        i=np.argmin((lon-lon0)**2+(lat-lat0)**2)
+        return float(dem.flat[i]),int(cls.flat[i])
+    alpine=at(10.0,46.6); po=at(11.0,45.0); print("QA Alps:",alpine,"Po plain:",po,flush=True)
+    if alpine[0]<1200 or po[0]>300 or po[1]==0: raise ValueError("Geographic control points failed")
     OUT.mkdir(exist_ok=True)
     Image.fromarray(data).save(OUT/"geography-data.png",optimize=True)
     Image.fromarray(render(dem,cls)).save(OUT/"geography-render.png",optimize=True)
-    meta={"version":1,"size":N,"extent_m":[-EXT,-EXT,EXT,EXT],"pixel_m":2*EXT/N,"projection":"Spherical AEQD, 12.5E 42N R=6371008.8","height_offset":12000,"forest_classes":[23,24,25],"land_cover":"Copernicus Land Monitoring Service CORINE Land Cover 2018 (EEA)","elevation":"Mapzen/Tilezen Terrain Tiles, AWS Open Data, zoom 8","clc_service":host,"note":"Modern measured geography, simplified for ancient gameplay; not a historical vegetation reconstruction."}
+    meta={"version":1,"size":N,"extent_m":[-EXT,-EXT,EXT,EXT],"pixel_m":2*EXT/N,"projection":"Spherical AEQD, 12.5E 42N R=6371008.8","height_offset":12000,"forest_classes":[23,24,25],"land_cover":"ESA WorldCover 2021 v200 (tree cover; no species distinction)","elevation":"Mapzen/Tilezen Terrain Tiles, AWS Open Data, zoom 8","land_cover_service":host,"attribution":"© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium; CC BY 4.0; https://doi.org/10.5281/zenodo.7254221","note":"Modern measured geography, simplified for ancient gameplay; not a historical vegetation reconstruction."}
     (OUT/"geography-meta.json").write_text(json.dumps(meta,indent=2)+"\n")
     print("Generated real terrain assets",flush=True)
 
