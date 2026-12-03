@@ -41,6 +41,22 @@ jobs:
         if: steps.latest.outputs.deploy == 'true'
         uses: actions/configure-pages@v5
 
+      - name: Restore Ver Sacrum real geography
+        if: steps.latest.outputs.deploy == 'true'
+        id: ver_sacrum_geo
+        uses: actions/cache@v4
+        with:
+          path: ver-sacrum-def/data/geography-*
+          key: ver-sacrum-real-geography-v1-${{ hashFiles('ver-sacrum-def/tools/build_real_geography.py') }}
+
+      - name: Build Ver Sacrum real geography
+        if: steps.latest.outputs.deploy == 'true' && steps.ver_sacrum_geo.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python -m pip install --quiet numpy pillow requests
+          python ver-sacrum-def/tools/build_real_geography.py
+
       - name: Upload artifact
         if: steps.latest.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
