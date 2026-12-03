@@ -27,7 +27,7 @@ async function measuredRegion(i,j){
   const out=new Uint8ClampedArray(n*4);
   await Promise.all([...groups.values()].map(async g=>{const img=await tiffTile(g.tx,g.ty),[w,s,e,n]=img.getBoundingBox(),iw=img.getWidth(),ih=img.getHeight();const px=lon=>Math.floor((lon-w)/(e-w)*iw),py=lat=>Math.floor((n-lat)/(n-s)*ih);const x0=clamp(px(g.xmin)-1,0,iw-1),y0=clamp(py(g.ymax)-1,0,ih-1),x1=clamp(px(g.xmax)+2,x0+1,iw),y1=clamp(py(g.ymin)+2,y0+1,ih);if((x1-x0)*(y1-y0)>2e6)throw Error("COG read too large");const data=await img.readRasters({window:[x0,y0,x1,y1],samples:[0],interleave:true});for(const a of g.ids){const x=clamp(px(lc[a]),x0,x1-1),y=clamp(py(lt[a]),y0,y1-1);out[a*4+2]=wcCode(data[(y-y0)*(x1-x0)+x-x0])}}));
   await Promise.all([...dgroups.values()].map(async g=>{const p=await demTile(g.dx,g.dy);if(p.w!==256||p.h!==256)throw Error("DEM invalid");for(const a of g.ids){const q=((cy[a]-g.dy*256)*256+cx[a]-g.dx*256)*4,h=clamp(Math.round(p.data[q]*256+p.data[q+1]+p.data[q+2]/256-32768+12000),0,65535);out[a*4]=h>>8;out[a*4+1]=h&255;out[a*4+3]=255}}));
-  let known=0;for(let a=2;a<out.length;a+=4)if(out[a])known++;if(known<n*.75)throw Error("Local coverage insufficient");return {pixels:out,source:"remote"}
+  let known=0;for(let a=2;a<out.length;a+=4)if(out[a])known++;if(known<SIZE*SIZE*.75)throw Error("Local coverage insufficient");return {pixels:out,source:"remote"}
  },5)
 }
 const palette={grass:[135,151,82],dry:[159,153,95],scrub:[101,124,65],forest:[48,82,43],rock:[148,139,112],water:[62,105,117],wet:[100,133,91],snow:[213,218,206]};
@@ -47,7 +47,7 @@ function color(x,y,s,detail,measured){let forest=s.forest;
 }
 function render(job,p){const {l,b,span,res,i,j,coarse}=job,n=res+2,step=span/res,out=new Uint8ClampedArray(n*n*4),samples=new Int16Array(34*34*2);
  const sample=(x,y)=>{const s=p?getRegionSample(p,i,j,x,y):coarseSample(coarse,x,y);if(!s.code&&p)return coarseSample(coarse,x,y);return s};
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=l+(x-.5)*step,wy=b+span-(y-.5)*step,s=sample(wx,wy),col=color(wx,wy,s,step,!!p),a=(y*n+x)*4;out[a]=col[0];out[a+1]=col[1];out[a+2]=col[2];out[a+3]=255}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=l+(x-.5)*step,wy=b+span-(y-.5)*step,s=sample(wx,wy),col=color(wx,wy,s,step,!!p),a=(y*n+x)*4;const shade=s.code===41||!p?0:clamp((sample(wx,wy+16).height-sample(wx-16,wy).height)/32*29,-20,20);out[a]=col[0]+shade;out[a+1]=col[1]+shade;out[a+2]=col[2]+shade;out[a+3]=255}
  for(let y=0;y<34;y++)for(let x=0;x<34;x++){const s=sample(l+(x-.5)*span/32,b+span-(y-.5)*span/32),a=(y*34+x)*2;samples[a]=Math.round(s.height);samples[a+1]=s.code}
  return {out,samples,n};
 }
