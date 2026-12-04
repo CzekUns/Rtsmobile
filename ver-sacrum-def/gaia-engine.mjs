@@ -69,10 +69,32 @@ float low=1.-smoothstep(4.,15.,heightAt(world));vec3 sand=vec3(.72,.65,.46)+(noi
 if(gridOn>.5&&detail>.7){float m=detail>2.?5.:20.;vec2 a=abs(fract(world/m-.5)-.5)*m;float line=1.-smoothstep(0.,max(.08,1./detail),min(a.x,a.y));col=mix(col,vec3(.8,.76,.58),line*.22);}
 gl_FragColor=vec4(clamp(col,0.,1.),1.);}
 `});
+// Sea surface: world-anchored multi-direction waves and synthetic nearshore depth.
 const seaMaterial=new THREE.ShaderMaterial({uniforms,vertexShader:common+`
 varying vec2 w;uniform float extent;void main(){w=center+position.xy*extent*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
 `,fragmentShader:common+`
-varying vec2 w;void main(){if(landAt(w)>.5)discard;float rip=(noise(w/18.)-.5)*.035*smoothstep(.1,1.,detail);float wave=sin(w.x*.16+w.y*.22+waterTime*.65+noise(w/23.)*5.);float glint=pow(max(0.,wave),10.)*.075*smoothstep(.15,1.,detail);float edge=0.;if(detail>.1){float d=detail>1.?18.:80.;edge=max(max(landAt(w+vec2(d,0.)),landAt(w-vec2(d,0.))),max(landAt(w+vec2(0.,d)),landAt(w-vec2(0.,d))));}vec3 col=mix(vec3(.10,.25,.34),vec3(.31,.53,.49),edge*.85);float foam=pow(max(0.,wave),12.)*edge*.08;gl_FragColor=vec4(col+rip+glint+foam,1.);}
+varying vec2 w;
+float nearLand(vec2 p,float d){return max(max(max(landAt(p+vec2(d,0.)),landAt(p-vec2(d,0.))),max(landAt(p+vec2(0.,d)),landAt(p-vec2(0.,d)))),max(max(landAt(p+vec2(d,d)*.7071),landAt(p-vec2(d,d)*.7071)),max(landAt(p+vec2(d,-d)*.7071),landAt(p+vec2(-d,d)*.7071))));}
+void main(){
+ if(landAt(w)>.5)discard;
+ float t=waterTime,close=smoothstep(.04,.65,detail);
+ float d=localOn>.5?16.:500.;
+ float rim=nearLand(w,d),shelf=max(rim*.95,nearLand(w,d*3.)*.55),outer=max(shelf,nearLand(w,d*7.)*.24);
+ float p1=dot(w,vec2(.34,.23))+t*1.35,p2=dot(w,vec2(-.21,.53))+t*.93,p3=dot(w,vec2(.85,-.37))+t*1.8;
+ float a=sin(p1+.8*sin(p2*.37)),b=sin(p2+.55*sin(p1*.51)),c=sin(p3);
+ vec2 slope=vec2(.34,.23)*cos(p1)*.45+vec2(-.21,.53)*cos(p2)*.24+vec2(.85,-.37)*cos(p3)*.10;
+ vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
+ vec3 light=normalize(vec3(-.5,.75,.45)),eye=normalize(vec3(0.,.75,.65));
+ float spec=pow(max(0.,dot(N,normalize(light+eye))),42.);
+ vec3 deep=vec3(.055,.20,.31),shallow=vec3(.19,.57,.53),sand=vec3(.51,.68,.55);
+ float caustic=pow(max(0.,sin(p1*1.8)*sin(p2*1.5)),3.)*.14;
+ vec3 col=mix(deep,shallow,outer);col=mix(col,sand,rim*.36);
+ col+=close*((a*.025+b*.018+c*.008)+spec*.32+caustic*shelf);
+ float breaker=pow(max(0.,sin(p1*.65+sin(p2*.2)*1.3)),8.);
+ float foam=close*rim*(.10+breaker*.45)*smoothstep(.15,.7,noise(w/5.));
+ col=mix(col,vec3(.83,.91,.87),foam);
+ gl_FragColor=vec4(clamp(col,0.,1.),1.);
+}
 `});
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(2,2),seaMaterial);sea.rotation.x=-Math.PI/2;sea.frustumCulled=false;scene.add(sea);
 const fineGeo=new THREE.PlaneGeometry(2,2,128,128),coarseGeo=new THREE.PlaneGeometry(2,2,64,64);const mesh=new THREE.Mesh(fineGeo,material);mesh.frustumCulled=false;scene.add(mesh);
@@ -120,5 +142,7 @@ $('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view
 $('grid').onclick=()=>{grid=!grid;$('grid').setAttribute('aria-pressed',String(grid));dirty=true};$('inspect').onclick=()=>{inspect=!inspect;woodMode=false;$('inspect').setAttribute('aria-pressed',String(inspect));$('chop').setAttribute('aria-pressed','false');dirty=true};$('chop').onclick=()=>{woodMode=!woodMode;inspect=false;$('chop').setAttribute('aria-pressed',String(woodMode));$('inspect').setAttribute('aria-pressed','false');dirty=true};$('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+a,y+b).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/5));if(n>2048)return false;for(let i=0;i<=n;i++)if(!inspectAt(ax+(bx-ax)*i/n,ay+(by-ay)*i/n).walk)return false;return true}});
 window.addEventListener('resize',resize);resize();$('status').hidden=true;$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(32,now-lastFrame||16);lastFrame=now;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}if(!pointers.size)stream()}
+let visibleWater=false,lastWaterFrame=0;
+function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(32,now-lastFrame||16);lastFrame=now;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
