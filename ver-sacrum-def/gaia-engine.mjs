@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
+import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -10,7 +11,8 @@ const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(),ray=new THRE
 const start=forward(13.45,42.25),view={x:start[0],y:start[1],zoom:4,tilt:true};
 let W=1,H=1,dirty=true,lastFrame=0,fps=0,lastHUD=0,lastRender=0,grid=false,inspect=false,woodMode=false,wood=0,selected=null;
 let states={};try{const s=JSON.parse(localStorage.getItem('ver-sacrum-def:nature:v3')||'{}');wood=Number(s.wood)||0;states=Object.fromEntries((s.zones||[]).filter(([k,v])=>v.until>Date.now()))}catch{}
-const coast=await loadCoast(),hydro=makeHydro(coast.rivers),national=await loadNational(),atlasData=new Uint8Array(AT*AT*4),atlas=new THREE.DataTexture(atlasData,AT,AT);
+const coast=await loadCoast(),national=await loadNational(),atlasData=new Uint8Array(AT*AT*4),atlas=new THREE.DataTexture(atlasData,AT,AT);
+let ancient=true,hydro=makeHydro(historicalRivers(coast.rivers,forward,inverse));
 atlas.minFilter=atlas.magFilter=THREE.NearestFilter;atlas.generateMipmaps=false;atlas.colorSpace=THREE.NoColorSpace;atlas.needsUpdate=true;
 const local=new Map(),failed=new Map(),pending=new Map();let ai=0,aj=0,atlasDirty=true,workerBusy=false;
 const worker=new Worker('./gaia-data-worker.js?v=013');
@@ -34,7 +36,7 @@ function stream(){if(view.zoom<.045||streamDisabled||workerBusy)return;const i=M
 function read(x,y){const i=Math.floor(x/REG),j=Math.floor(y/REG),p=local.get(i+':'+j);let data,u,v,n;if(p&&view.zoom>=.045){data=p.data;n=PACK;u=clamp(Math.floor((x-i*REG)/STEP)+PAD,0,n-1);v=clamp(Math.floor(((j+1)*REG-y)/STEP)+PAD,0,n-1)}else{data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1)}let a=(v*n+u)*4;if(!data[a+2]&&p){data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1);a=(v*n+u)*4}return {height:data[a+2]===41||!data[a+2]?0:Math.max(0,data[a]*256+data[a+1]-12000),code:data[a+2],local:!!p&&view.zoom>=.045}}
 const common=String.raw`
 uniform sampler2D nationalMap, localMap, coastMap,riverMap;
-uniform vec2 riverOrigin;uniform float riverSpan;
+uniform vec2 riverOrigin;uniform float riverSpan,waterTime;
 vec3 riverAt(vec2 w){vec2 uv=vec2(w.x-riverOrigin.x,riverOrigin.y-w.y)/riverSpan;if(min(uv.x,uv.y)<0.||max(uv.x,uv.y)>1.)return vec3(0.);return texture2D(riverMap,uv).rgb;}
 uniform vec2 atlasOrigin, center;
 uniform float localOn, detail, gridOn;
@@ -49,8 +51,8 @@ float heightAt(vec2 p){vec4 a=loc(p);float d=localOn>.5&&a.a>.5&&code(a)>.5?8.:9
 float hash(vec2 p){return fract(sin(dot(mod(p,4096.),vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 `;
-const riverSize=256,riverCanvas=document.createElement('canvas');riverCanvas.width=riverCanvas.height=riverSize;const rg=riverCanvas.getContext('2d');const riverTex=new THREE.CanvasTexture(riverCanvas);riverTex.colorSpace=THREE.NoColorSpace;riverTex.flipY=false;riverTex.minFilter=riverTex.magFilter=THREE.LinearFilter;riverTex.generateMipmaps=false;let riverKey='';
-const uniforms={riverMap:{value:riverTex},riverOrigin:{value:new THREE.Vector2()},riverSpan:{value:1},coastMap:{value:coast.t},nationalMap:{value:national.t},localMap:{value:atlas},atlasOrigin:{value:new THREE.Vector2()},center:{value:new THREE.Vector2()},localOn:{value:1},detail:{value:4},gridOn:{value:0},extent:{value:300},baseHeight:{value:0},vertical:{value:1}};
+const riverSize=512,riverCanvas=document.createElement('canvas');riverCanvas.width=riverCanvas.height=riverSize;const rg=riverCanvas.getContext('2d');const riverTex=new THREE.CanvasTexture(riverCanvas);riverTex.colorSpace=THREE.NoColorSpace;riverTex.flipY=false;riverTex.minFilter=riverTex.magFilter=THREE.LinearFilter;riverTex.generateMipmaps=false;let riverKey='';
+const uniforms={waterTime:{value:0},riverMap:{value:riverTex},riverOrigin:{value:new THREE.Vector2()},riverSpan:{value:1},coastMap:{value:coast.t},nationalMap:{value:national.t},localMap:{value:atlas},atlasOrigin:{value:new THREE.Vector2()},center:{value:new THREE.Vector2()},localOn:{value:1},detail:{value:4},gridOn:{value:0},extent:{value:300},baseHeight:{value:0},vertical:{value:1}};
 const material=new THREE.ShaderMaterial({uniforms,side:THREE.DoubleSide,vertexShader:common+String.raw`
 uniform float extent,baseHeight,vertical;
 varying vec2 world;varying vec3 point;varying vec3 groundNormal;
@@ -63,14 +65,14 @@ vec3 rr=riverAt(world);float forest=1.-smoothstep(.0,.13,length(col-vec3(.18,.32
 vec3 normal=normalize(groundNormal);
 float steep=1.-normal.y;float stone=smoothstep(.12,.38,steep);float strata=.5+.5*sin(point.y*.55+noise(world/32.)*5.);vec3 rock=mix(vec3(.33,.31,.26),vec3(.68,.65,.56),strata*.55+noise(world/13.)*.35);
 float shore=0.;if(detail>.18){float sd=d<10.?16.:d;shore=1.-min(min(landAt(world+vec2(sd,0.)),landAt(world-vec2(sd,0.))),min(landAt(world+vec2(0.,sd)),landAt(world-vec2(0.,sd))));}
-float low=1.-smoothstep(4.,15.,heightAt(world));vec3 sand=vec3(.72,.65,.46)+(noise(world/6.)-.5)*.07;col=mix(col,sand,shore*low*(1.-stone)*.78);col=mix(col,rock,max(stone*.92,shore*(1.-low)*.66));crowns*=1.-stone;float light=mix(1.,.45+.78*max(0.,dot(normal,normalize(vec3(-.65,.65,-.4)))),smoothstep(.025,.065,detail));col=(col+land*(n+fine+crowns))*mix(1.,light,land);float wet=rr.g*(1.-rr.r);col=mix(col,vec3(.30,.43,.22),wet*.38);vec3 waterColor=mix(vec3(.20,.39,.45),vec3(.45,.46,.31),rr.b*.8);col=mix(col,waterColor,smoothstep(.25,.65,rr.r));
+float low=1.-smoothstep(4.,15.,heightAt(world));vec3 sand=vec3(.72,.65,.46)+(noise(world/6.)-.5)*.07;col=mix(col,sand,shore*low*(1.-stone)*.78);col=mix(col,rock,max(stone*.92,shore*(1.-low)*.66));crowns*=1.-stone;float light=mix(1.,.45+.78*max(0.,dot(normal,normalize(vec3(-.65,.65,-.4)))),smoothstep(.025,.065,detail));col=(col+land*(n+fine+crowns))*mix(1.,light,land);float wet=rr.g*(1.-rr.r);col=mix(col,vec3(.30,.43,.22),wet*.38);float channel=smoothstep(.18,.9,rr.r);float ripple=sin(world.x*.37+world.y*.63+waterTime*.9+noise(world/7.)*5.);float glint=pow(max(0.,ripple),8.)*.09*smoothstep(.15,1.,detail);vec3 waterColor=mix(vec3(.28,.47,.43),vec3(.12,.29,.35),channel);waterColor+=glint;waterColor=mix(waterColor,vec3(.51,.49,.33),rr.b*.8);col=mix(col,waterColor,smoothstep(.25,.65,rr.r));
 if(gridOn>.5&&detail>.7){float m=detail>2.?5.:20.;vec2 a=abs(fract(world/m-.5)-.5)*m;float line=1.-smoothstep(0.,max(.08,1./detail),min(a.x,a.y));col=mix(col,vec3(.8,.76,.58),line*.22);}
 gl_FragColor=vec4(clamp(col,0.,1.),1.);}
 `});
 const seaMaterial=new THREE.ShaderMaterial({uniforms,vertexShader:common+`
 varying vec2 w;uniform float extent;void main(){w=center+position.xy*extent*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
 `,fragmentShader:common+`
-varying vec2 w;void main(){if(landAt(w)>.5)discard;float rip=(noise(w/18.)-.5)*.025*smoothstep(.1,1.,detail);float edge=0.;if(detail>.1){float d=detail>1.?18.:80.;edge=max(max(landAt(w+vec2(d,0.)),landAt(w-vec2(d,0.))),max(landAt(w+vec2(0.,d)),landAt(w-vec2(0.,d))));}vec3 col=mix(vec3(.19,.35,.42),vec3(.29,.49,.48),edge*.75);gl_FragColor=vec4(col+rip,1.);}
+varying vec2 w;void main(){if(landAt(w)>.5)discard;float rip=(noise(w/18.)-.5)*.035*smoothstep(.1,1.,detail);float wave=sin(w.x*.16+w.y*.22+waterTime*.65+noise(w/23.)*5.);float glint=pow(max(0.,wave),10.)*.075*smoothstep(.15,1.,detail);float edge=0.;if(detail>.1){float d=detail>1.?18.:80.;edge=max(max(landAt(w+vec2(d,0.)),landAt(w-vec2(d,0.))),max(landAt(w+vec2(0.,d)),landAt(w-vec2(0.,d))));}vec3 col=mix(vec3(.10,.25,.34),vec3(.31,.53,.49),edge*.85);float foam=pow(max(0.,wave),12.)*edge*.08;gl_FragColor=vec4(col+rip+glint+foam,1.);}
 `});
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(2,2),seaMaterial);sea.rotation.x=-Math.PI/2;sea.frustumCulled=false;scene.add(sea);
 const fineGeo=new THREE.PlaneGeometry(2,2,128,128),coarseGeo=new THREE.PlaneGeometry(2,2,64,64);const mesh=new THREE.Mesh(fineGeo,material);mesh.frustumCulled=false;scene.add(mesh);
@@ -113,9 +115,10 @@ canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if
 function end(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size&&!drag&&e.type==='pointerup'){selected=screenPoint(e.clientX,e.clientY);if(woodMode){const s=inspectAt(...selected),id=Math.floor(selected[0]/96)+':'+Math.floor(selected[1]/96),now=Date.now(),old=states[id],left=old?.until>now?old.left:20;if(s.forest&&left>0){wood+=Math.min(left,5);states[id]={left:Math.max(0,left-5),until:now+300000};try{localStorage.setItem('ver-sacrum-def:nature:v3',JSON.stringify({wood,zones:Object.entries(states)}))}catch{}$('nature-note').textContent='+5 legna'}else $('nature-note').textContent='Nessun legno disponibile'}dirty=true}if(performance.now()-lastMove>100||e.type!=='pointerup')vx=vy=0}
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end);
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+$('epoch').onclick=()=>{ancient=!ancient;hydro=makeHydro(ancient?historicalRivers(coast.rivers,forward,inverse):coast.rivers);riverKey='';treeKey='';$('epoch').textContent=ancient?'1000 a.C.':'Oggi';$('epoch').title=ancient?historyNote:'Rete moderna Natural Earth';$('geo-source').textContent=ancient?'1000 a.C. indicativo · Po ricostruito':'Idrografia moderna · Natural Earth';dirty=true};
 $('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view.zoom/1.7);$('gamezoom').onclick=()=>setZoom(4);$('reset').onclick=()=>{view.x=0;view.y=-50000;setZoom(Math.min(W,H)/1350000)};$('forest').onclick=()=>{[view.x,view.y]=start;setZoom(4)};$('iso').onclick=()=>{view.tilt=!view.tilt;dirty=true};$('relief').onclick=$('iso').onclick;
 $('grid').onclick=()=>{grid=!grid;$('grid').setAttribute('aria-pressed',String(grid));dirty=true};$('inspect').onclick=()=>{inspect=!inspect;woodMode=false;$('inspect').setAttribute('aria-pressed',String(inspect));$('chop').setAttribute('aria-pressed','false');dirty=true};$('chop').onclick=()=>{woodMode=!woodMode;inspect=false;$('chop').setAttribute('aria-pressed',String(woodMode));$('inspect').setAttribute('aria-pressed','false');dirty=true};$('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+a,y+b).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/5));if(n>2048)return false;for(let i=0;i<=n;i++)if(!inspectAt(ax+(bx-ax)*i/n,ay+(by-ay)*i/n).walk)return false;return true}});
-window.addEventListener('resize',resize);resize();$('status').hidden=true;$('geo-source').textContent='ESA WorldCover · Mapzen DEM · WebGL';
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(32,now-lastFrame||16);lastFrame=now;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;cameraUpdate();updateRiver();updateTrees();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}if(!pointers.size)stream()}
+window.addEventListener('resize',resize);resize();$('status').hidden=true;$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(32,now-lastFrame||16);lastFrame=now;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
