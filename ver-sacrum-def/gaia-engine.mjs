@@ -2,7 +2,7 @@ import {mannequin} from './gaia-mannequin.mjs?v=030';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog,toGrid,toWorld,footprint,cells,validate,model} from './gaia-buildings.mjs?v=029';
+import {catalog,toGrid,toWorld,footprint,cells,validate,model,buildingMaterial} from './gaia-buildings.mjs?v=031';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -137,7 +137,7 @@ const villager={x:start[0],y:start[1],o:mannequin(THREE)};scene.add(villager.o);
 function updateVillager(){const dx=villager.x-view.x,dy=villager.y-view.y;villager.o.visible=view.zoom>=.8&&Math.abs(dx)<W/view.zoom&&Math.abs(dy)<H/view.zoom*2;if(villager.o.visible)villager.o.position.set(dx,(surfaceHeight(villager.x,villager.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.025,-dy);}
 
 let draft=null,ghost=null,dragDraft=false,buildType=null;
-function registerBuilding(def,a,b){const o=model(THREE,def);const foundation=new THREE.Mesh(new THREE.BoxGeometry(def.w*5*.86,.35,def.h*5*.86),new THREE.MeshLambertMaterial({color:0x786447}));foundation.position.y=-.175;o.add(foundation);o.rotation.y=Math.PI/4;buildingRoot.add(o);const [x,y]=toWorld(a+def.w/2,b+def.h/2);buildings.push({id:def.id,a,b,x,y,o});for(const [i,j] of cells(def,a,b))occupied.add(i+':'+j)}
+function registerBuilding(def,a,b){const o=model(THREE,def);const foundation=new THREE.Mesh(new THREE.BoxGeometry(def.w*5*.86,.35,def.h*5*.86),buildingMaterial(THREE,0x705a46,'earth'));foundation.position.y=-.175;o.add(foundation);o.rotation.y=Math.PI/4;buildingRoot.add(o);const [x,y]=toWorld(a+def.w/2,b+def.h/2);buildings.push({id:def.id,a,b,x,y,o});for(const [i,j] of cells(def,a,b))occupied.add(i+':'+j)}
 try{for(const b of JSON.parse(localStorage.getItem('ver-sacrum-def:buildings:v1')||'[]')){const def=catalog.find(d=>d.id===b.id);if(def&&Number.isSafeInteger(b.a)&&Number.isSafeInteger(b.b)&&!cells(def,b.a,b.b).some(([i,j])=>occupied.has(i+':'+j)))registerBuilding(def,b.a,b.b)}}catch{}
 function removeGhost(){if(ghost){scene.remove(ghost);ghost.traverse(o=>{if(o.geometry)o.geometry.dispose()});for(const m of ghost.userData.materials||[])m.dispose();ghost=null}}
 function cancelDraft(){$('build-status').style.color='';$('nature-note').textContent='';$('confirm-build').removeAttribute('aria-invalid');draft=null;buildType=null;removeGhost();$('build-confirm').hidden=true;$('build-status').textContent='Scegli una struttura';}
