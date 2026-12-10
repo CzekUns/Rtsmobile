@@ -16,7 +16,7 @@ export function validate(def,a,b,occupied,terrain){
  const reasons=new Set();for(const [i,j] of cells(def,a,b)){
  if(occupied.has(i+':'+j))reasons.add('Lotto già occupato');
  for(const [u,v] of [[.5,.5],[.05,.05],[.95,.05],[.05,.95],[.95,.95]]){
- const s=terrain(...toWorld(i+u,j+v));if(!s.local){reasons.add('Dati locali non ancora disponibili');continue}if(s.build)continue;
+ const s=terrain(...toWorld(i+u,j+v));if(!s.code){reasons.add('Dati geografici assenti');continue}if(s.build)continue;
  const why=[];if(s.water)why.push('Acqua o fiume');if(s.river?.bank)why.push('Sponda fluviale');if(s.forest)why.push('Bosco');if(s.code===35)why.push('Zona umida');if(s.code===32)why.push('Terreno roccioso');if(s.kind==='Scogliera'||s.kind==='Dirupo')why.push(s.kind);if(s.height>=1500)why.push('Altitudine '+Math.round(s.height)+' m (limite 1500 m)');if(s.slope>=8)why.push('Pendenza '+s.slope.toFixed(1)+'% (richiesta inferiore a 8%)');if(!why.length)why.push('Terreno non edificabile: codice '+s.code);
  for(const reason of why)reasons.add(reason);
  }}return [...reasons].join(' · ');
