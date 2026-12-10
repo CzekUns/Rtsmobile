@@ -21,15 +21,46 @@ export function validate(def,a,b,occupied,terrain){
  for(const reason of why)reasons.add(reason);
  }}return [...reasons].join(' · ');
 }
+// Local-space material patterns: no extra meshes, downloads or texture memory.
+const patterns={
+ clay:'float grain=vsNoise(p*16.0); float patch=vsNoise(p*2.7); float base=1.0-smoothstep(0.0,0.65,p.y+vsHeight); float tone=0.82+0.20*patch+0.09*grain-0.18*base;',
+ wood:'float grain=vsNoise(vec3(p.x*46.0,p.y*3.0,p.z*46.0)); float streak=vsNoise(vec3(p.x*14.0,p.y*0.8,p.z*14.0)); float tone=0.73+0.23*streak+0.17*grain;',
+ board:'float grain=vsNoise(vec3(p.x*3.0,p.y*32.0,p.z*22.0)); float seams=smoothstep(0.035,0.085,abs(fract(p.y/0.22+0.5)-0.5)); float tone=(0.79+0.25*grain)*(0.82+0.18*seams);',
+ straw:'float lane=p.z*22.0; float fiber=vsNoise(vec3(p.z*35.0,p.y*4.0,p.x*4.0)); float bands=0.5+0.5*cos(p.y*24.0+vsNoise(p*3.0)*2.8); float tone=0.78+0.18*fiber+0.12*bands+0.06*vsNoise(vec3(lane,0.0,0.0));',
+ cone:'float angle=atan(p.z,p.x+0.00001); float fiber=0.5+0.5*cos(angle*97.0+vsNoise(p*4.0)*1.8); float bands=0.5+0.5*cos(p.y*28.0+vsNoise(p*3.0)*3.0); float tone=0.76+0.13*fiber+0.11*bands+0.14*vsNoise(p*6.0);',
+ leaves:'float leaf=vsNoise(vec3(p.x*25.0,p.y*18.0,p.z*32.0)); float patch=vsNoise(p*3.8); float tone=0.68+0.27*patch+0.18*leaf;',
+ hide:'float patch=vsNoise(p*3.0); float pores=vsNoise(p*24.0); float seam=smoothstep(0.014,0.045,abs(fract(p.z/0.86+0.5)-0.5)); float tone=(0.79+0.24*patch+0.07*pores)*(0.77+0.23*seam);',
+ earth:'float tone=0.73+0.24*vsNoise(p*5.0)+0.13*vsNoise(p*25.0);'
+};
+export function buildingMaterial(T,color,kind,ghost=false,height=0){
+ const mat=new T.MeshLambertMaterial({color,transparent:ghost,opacity:ghost?.65:1});
+ if(!patterns[kind])return mat;
+ mat.customProgramCacheKey=()=> 'vs-material-031-'+kind;
+ mat.onBeforeCompile=s=>{
+  s.uniforms.vsHeight={value:height};
+  s.vertexShader='varying vec3 vsPosition;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvsPosition=position;');
+  s.fragmentShader=`varying vec3 vsPosition;
+uniform float vsHeight;
+float vsHash(vec3 p){p=fract(p*0.3183099+vec3(0.1,0.2,0.3));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vsNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(vsHash(i),vsHash(i+vec3(1,0,0)),f.x),mix(vsHash(i+vec3(0,1,0)),vsHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(vsHash(i+vec3(0,0,1)),vsHash(i+vec3(1,0,1)),f.x),mix(vsHash(i+vec3(0,1,1)),vsHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+vec3 p=vsPosition;
+${patterns[kind]}
+float vsDetail=1.0-smoothstep(0.035,0.28,length(fwidth(p)));
+diffuseColor.rgb*=mix(0.92,clamp(tone,0.55,1.12),vsDetail);
+`);
+ };
+ return mat;
+}
 export function model(T,def,ghost=false){
  const group=new T.Group(),mats={};
- const mesh=(geo,color,x,y,z,rx=0,rz=0)=>{const key=color;const mat=mats[key]||(mats[key]=new T.MeshLambertMaterial({color,transparent:ghost,opacity:ghost?.65:1}));const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz);group.add(o);return o};
+ const mesh=(geo,color,x,y,z,rx=0,rz=0)=>{const kind=geo.type==='ConeGeometry'?'cone':color===clay?'clay':color===straw?'straw':color===wood||color===0x98734b?'board':color===0x64713c?'leaves':color===0xb19a79?'hide':geo.type==='CylinderGeometry'&&color!==0x975d3c?'wood':color===0x975d3c?'clay':'wood';const key=[color,kind,kind==='clay'?y:0].join(':');const mat=mats[key]||(mats[key]=buildingMaterial(T,color,kind,ghost,y));const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz);group.add(o);return o};
  const box=(w,h,d,c,x,y,z,rz=0)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,0,rz);
- const post=(x,z,h=2)=>mesh(new T.CylinderGeometry(.095,.13,h,6),0x65462e,x,h/2,z);
+ const post=(x,z,h=2)=>mesh(new T.CylinderGeometry(.095,.13,h,6),[0x5b4634,0x6b513b,0x695a48][Math.abs(Math.round(x*13+z*17))%3],x,h/2,z);
  const roof=(w,d,y,c)=>{const shape=new T.Shape();shape.moveTo(-w/2,0);shape.lineTo(0,w*.38);shape.lineTo(w/2,0);shape.closePath();const geo=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false});geo.translate(0,0,-d/2);mesh(geo,c,0,y,0)};
- const clay=0xb18a5e,straw=0xa78a42,wood=0x755332;
- if(def.id==='round'){mesh(new T.CylinderGeometry(1.65,1.75,1.7,12),clay,0,.85,0);mesh(new T.ConeGeometry(2.15,1.85,14),straw,0,2.4,0);box(.72,1.2,.12,0x423021,0,.6,1.72);for(let i=0;i<12;i++){const t=i*Math.PI/6;post(Math.sin(t)*1.69,Math.cos(t)*1.69,1.7)}}
- if(def.id==='long'){box(7.7,2,3.3,clay,0,1,0);roof(4.1,8.5,2,straw);const o=group.children.at(-1);o.rotation.y=Math.PI/2;for(let x=-3.6;x<=3.7;x+=1.2){post(x,1.65);post(x,-1.65)}box(.9,1.5,.1,0x422c20,0,.75,1.7)}
+ const clay=def.id==='long'?0x9c7654:0xb78f68,straw=def.id==='work'?0xb69b61:0xa8894f,wood=0x6e5037;
+ if(def.id==='round'){mesh(new T.CylinderGeometry(1.65,1.75,1.7,12),clay,0,.85,0);mesh(new T.ConeGeometry(2.15,1.85,14),straw,0,2.4,0);box(.72,1.2,.12,0x49382b,0,.6,1.72);for(let i=0;i<12;i++){const t=i*Math.PI/6;post(Math.sin(t)*1.69,Math.cos(t)*1.69,1.7)}}
+ if(def.id==='long'){box(7.7,2,3.3,clay,0,1,0);roof(4.1,8.5,2,straw);const o=group.children.at(-1);o.rotation.y=Math.PI/2;for(let x=-3.6;x<=3.7;x+=1.2){post(x,1.65);post(x,-1.65)}box(.9,1.5,.1,0x49382b,0,.75,1.7)}
  if(def.id==='store'){for(const x of [-1.25,1.25])for(const z of [-1.25,1.25])post(x,z,1.25);box(3, .18,3,wood,0,1.25,0);box(2.8,1.4,2.8,0x98734b,0,2,0);roof(3.6,3.6,2.7,straw);for(let i=0;i<5;i++)box(.65,.09,.16,wood,0,.2+i*.23,2.1-i*.15)}
  if(def.id==='work'){for(const x of [-3.6,0,3.6])for(const z of [-1.6,1.6])post(x,z,2.1);roof(4,8.4,2.1,straw);group.children.at(-1).rotation.y=Math.PI/2;box(2.4,.15,.9,wood,0,.85,0);for(const x of [-.9,.9])box(.13,.85,.13,wood,x,.43,0);mesh(new T.CylinderGeometry(.35,.25,.5,8),0x975d3c,2,.25,0)}
  if(def.id==='lean'){for(const x of [-1.55,1.55])post(x,-1.1,1.9);box(3.6,.15,3.1,0x64713c,0,1.1,0,.0).rotation.x=.55;for(let i=0;i<7;i++)box(.12,.12,3.3,wood,-1.5+i*.5,1.02,0).rotation.x=.55}
