@@ -12,7 +12,15 @@ export const toGrid=(x,y)=>[(x+y)*C/5,(y-x)*C/5];
 export const toWorld=(a,b)=>[(a-b)*5*C,(a+b)*5*C];
 export function footprint(def,x,y){const [a,b]=toGrid(x,y);return {a:Math.floor(a-def.w/2+.5),b:Math.floor(b-def.h/2+.5)}}
 export function cells(def,a,b){const out=[];for(let i=0;i<def.w;i++)for(let j=0;j<def.h;j++)out.push([a+i,b+j]);return out}
-export function validate(def,a,b,occupied,terrain){for(const [i,j] of cells(def,a,b)){if(occupied.has(i+':'+j))return 'Lotto occupato';for(const [u,v] of [[.5,.5],[.05,.05],[.95,.05],[.05,.95],[.95,.95]]){const s=terrain(...toWorld(i+u,j+v));if(!s.local)return 'Attendi dati locali';if(!s.build)return 'Terreno non edificabile'}}return ''}
+export function validate(def,a,b,occupied,terrain){
+ const reasons=new Set();for(const [i,j] of cells(def,a,b)){
+ if(occupied.has(i+':'+j))reasons.add('Lotto già occupato');
+ for(const [u,v] of [[.5,.5],[.05,.05],[.95,.05],[.05,.95],[.95,.95]]){
+ const s=terrain(...toWorld(i+u,j+v));if(!s.local){reasons.add('Dati locali non ancora disponibili');continue}if(s.build)continue;
+ const why=[];if(s.water)why.push('Acqua o fiume');if(s.river?.bank)why.push('Sponda fluviale');if(s.forest)why.push('Bosco');if(s.code===35)why.push('Zona umida');if(s.code===32)why.push('Terreno roccioso');if(s.kind==='Scogliera'||s.kind==='Dirupo')why.push(s.kind);if(s.height>=1500)why.push('Altitudine '+Math.round(s.height)+' m (limite 1500 m)');if(s.slope>=8)why.push('Pendenza '+s.slope.toFixed(1)+'% (richiesta inferiore a 8%)');if(!why.length)why.push('Terreno non edificabile: codice '+s.code);
+ for(const reason of why)reasons.add(reason);
+ }}return [...reasons].join(' · ');
+}
 export function model(T,def,ghost=false){
  const group=new T.Group(),mats={};
  const mesh=(geo,color,x,y,z,rx=0,rz=0)=>{const key=color;const mat=mats[key]||(mats[key]=new T.MeshLambertMaterial({color,transparent:ghost,opacity:ghost?.65:1}));const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz);group.add(o);return o};
