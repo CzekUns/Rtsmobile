@@ -1,5 +1,5 @@
 // Sparse construction: a canonical diagonal lattice, independent of camera.
-export const catalog=[
+const legacyCatalog=[
  {id:'round',name:'Capanna circolare',w:1,h:1,desc:'Paglia e intreccio'},
  {id:'long',name:'Casa rettangolare',w:2,h:1,desc:'Legno e argilla'},
  {id:'store',name:'Granaio rialzato',w:1,h:1,desc:'Pali e legno'},
@@ -7,6 +7,14 @@ export const catalog=[
  {id:'lean',name:'Riparo di frasche',w:1,h:1,desc:'Rami e foglie'},
  {id:'tent',name:'Tenda di pelli',w:1,h:1,desc:'Pelli e pali'}
 ];
+// Three independent choices; materials refer to the dominant wall system.
+export const sizes=[{id:'small',name:'Piccolo',w:1,h:1},{id:'medium',name:'Medio',w:2,h:1},{id:'large',name:'Grande',w:2,h:2}];
+export const qualities=[{id:'basic',name:'Economico'},{id:'standard',name:'Normale'},{id:'rich',name:'Ricco'}];
+export const wallMaterials=[{id:'clay',name:'Intreccio e argilla'},{id:'timber',name:'Legno'},{id:'stone',name:'Pietra a secco'}];
+export const genericCatalog=sizes.flatMap(s=>qualities.flatMap(q=>wallMaterials.map(m=>({id:'generic-'+s.id+'-'+q.id+'-'+m.id,name:s.name+' · '+q.name+' · '+m.name,w:s.w,h:s.h,quality:q.id,wall:m.id,generic:true,desc:'Struttura polifunzionale'}))));
+export const specialCatalog=[{id:'watchtower',name:'Torre di guardia',w:1,h:1,special:true,desc:'Struttura speciale in legno'}];
+export const catalog=[...legacyCatalog,...genericCatalog,...specialCatalog];
+export const uses=[['none','Nessuna'],['home','Abitazione'],['store','Deposito'],['craft','Laboratorio'],['food','Preparazione alimenti'],['meeting','Sala comune']];
 const C=Math.SQRT1_2;
 export const toGrid=(x,y)=>[(x+y)*C/5,(y-x)*C/5];
 export const toWorld=(a,b)=>[(a-b)*5*C,(a+b)*5*C];
@@ -30,6 +38,7 @@ const patterns={
  cone:'float angle=atan(p.z,p.x+0.00001); float fiber=0.5+0.5*cos(angle*97.0+vsNoise(p*4.0)*1.8); float bands=0.5+0.5*cos(p.y*28.0+vsNoise(p*3.0)*3.0); float tone=0.76+0.13*fiber+0.11*bands+0.14*vsNoise(p*6.0);',
  leaves:'float leaf=vsNoise(vec3(p.x*25.0,p.y*18.0,p.z*32.0)); float patch=vsNoise(p*3.8); float tone=0.68+0.27*patch+0.18*leaf;',
  hide:'float patch=vsNoise(p*3.0); float pores=vsNoise(p*24.0); float seam=smoothstep(0.014,0.045,abs(fract(p.z/0.86+0.5)-0.5)); float tone=(0.79+0.24*patch+0.07*pores)*(0.77+0.23*seam);',
+ stone:'vec2 q=vec2(p.x+p.z,p.y); float row=floor(q.y/0.32); q.x+=mod(row,2.0)*0.27; vec2 f=fract(q/vec2(0.54,0.32)); float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y)); float mortar=smoothstep(0.025,0.08,edge); float tone=(0.76+0.29*vsNoise(vec3(floor(q/vec2(0.54,0.32)),0.0))+0.08*vsNoise(p*18.0))*(0.68+0.32*mortar);',
  earth:'float tone=0.73+0.24*vsNoise(p*5.0)+0.13*vsNoise(p*25.0);'
 };
 export function buildingMaterial(T,color,kind,ghost=false,height=0){
@@ -53,6 +62,7 @@ diffuseColor.rgb*=mix(0.92,clamp(tone,0.55,1.12),vsDetail);
  return mat;
 }
 export function model(T,def,ghost=false){
+ if(def.generic||def.special)return genericModel(T,def,ghost);
  const group=new T.Group(),mats={};
  const mesh=(geo,color,x,y,z,rx=0,rz=0)=>{const kind=geo.type==='ConeGeometry'?'cone':color===clay?'clay':color===straw?'straw':color===wood||color===0x8a6747?'board':color===0x657044?'leaves':color===0x9c7c5b?'hide':geo.type==='CylinderGeometry'&&color!==0x975d3c?'wood':color===0x975d3c?'clay':'wood';const key=[color,kind,kind==='clay'?y:0].join(':');const mat=mats[key]||(mats[key]=buildingMaterial(T,color,kind,ghost,y));const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz);group.add(o);return o};
  const box=(w,h,d,c,x,y,z,rz=0)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,0,rz);
@@ -66,4 +76,51 @@ export function model(T,def,ghost=false){
  if(def.id==='lean'){for(const x of [-1.55,1.55])post(x,-1.1,1.9);box(3.6,.15,3.1,0x657044,0,1.1,0,.0).rotation.x=.55;for(let i=0;i<7;i++)box(.12,.12,3.3,wood,-1.5+i*.5,1.02,0).rotation.x=.55}
  if(def.id==='tent'){roof(3.5,3.4,.05,0x9c7c5b);for(const z of [-1.6,1.6])post(0,z,1.45);box(.06,.9,.09,wood,0,.45,1.72)}
  group.userData.materials=Object.values(mats);return group;
+}
+
+function genericModel(T,def,ghost){
+ const group=new T.Group(),mats=new Map();
+ function mesh(geo,color,kind,x,y,z,ry=0){
+  const key=[color,kind,kind==='clay'?y:0].join(':');
+  if(!mats.has(key))mats.set(key,buildingMaterial(T,color,kind,ghost,y));
+  const o=new T.Mesh(geo,mats.get(key));o.position.set(x,y,z);o.rotation.y=ry;group.add(o);return o;
+ }
+ const box=(w,h,d,c,k,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,k,x,y,z);
+ const timber=0x6e533c;
+ const post=(x,z,h,th=.16)=>box(th,h,th,timber,'wood',x,h/2,z);
+ function roof(w,d,y,rise,color){
+  const shape=new T.Shape();shape.moveTo(-w/2,0);shape.lineTo(0,rise);shape.lineTo(w/2,0);shape.closePath();
+  const geo=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false});geo.translate(0,0,-d/2);mesh(geo,color,'straw',0,y,0);
+ }
+ if(def.special){
+  for(const x of [-1.25,1.25])for(const z of [-1.25,1.25])post(x,z,5.1,.22);
+  box(3,.22,3,timber,'board',0,3.8,0);
+  for(const z of [-1.4,1.4])box(2.9,.85,.13,timber,'board',0,4.35,z);
+  for(const x of [-1.4,1.4])box(.13,.85,2.9,timber,'board',x,4.35,0);
+  roof(3.7,3.7,5.1,1.05,0xa18b55);
+  for(const x of [-.35,.35])box(.1,3.7,.1,timber,'wood',x,1.85,1.48);
+  for(let i=1;i<12;i++)box(.75,.09,.13,timber,'board',0,i*.3,1.48);
+ }else{
+  const q=qualities.findIndex(v=>v.id===def.quality),w=def.w*5-1.25,d=def.h*5-1.25,H=1.85+q*.22+(def.w+def.h-2)*.12;
+  const wall={clay:[0x987653,0xb09270,0xc0a480],timber:[0x796044,0x927453,0xa38862],stone:[0x858073,0x999385,0xada597]}[def.wall][q];
+  const kind={clay:'clay',timber:'board',stone:'stone'}[def.wall],th=def.wall==='stone'?.40:.22;
+  const door=.92,front=d/2-th/2,side=(w-door)/2;
+  box(w,H,th,wall,kind,0,H/2,-front);
+  for(const x of [-w/2+th/2,w/2-th/2])box(th,H,d-2*th,wall,kind,x,H/2,0);
+  for(const s of [-1,1])box(side,H,th,wall,kind,s*(door/2+side/2),H/2,front);
+  const dh=Math.min(1.65,H-.2);box(door,H-dh,th,wall,kind,0,(H+dh)/2,front);
+  box(w-2*th,.08,d-2*th,0x887151,'earth',0,.04,0);
+  if(def.wall!=='stone'||q>0)for(const x of [-w/2+.1,w/2-.1])for(const z of [-d/2+.1,d/2-.1])post(x,z,H,.16+q*.035);
+  if(q>0){
+   for(const z of [-d/2,d/2])box(w,.14,.12,timber,'wood',0,H-.12,z);
+   for(const x of [-w/2,w/2])box(.12,.14,d,timber,'wood',x,H-.12,0);
+  }
+  if(q===2){
+   for(const z of [-d/2,d/2])box(w,.32,.16,0x8e8777,'stone',0,.16,z);
+   for(const x of [-w/2,w/2])box(.16,.32,d,0x8e8777,'stone',x,.16,0);
+  }
+  // Keep the entire roof within its assigned lot, even on large buildings.
+  roof(w+.65,d+.65,H,Math.min(w,d)*(.30+q*.035),[0x99804d,0xaa9056,0xb8a16b][q]);
+ }
+ group.userData.materials=[...mats.values()];return group;
 }
