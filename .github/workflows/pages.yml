@@ -51,6 +51,8 @@ jobs:
           node --check ver-sacrum-def/terrain-worker.js
           node --check ver-sacrum-def/gaia-engine.mjs
           node --check ver-sacrum-def/gaia-data-worker.js
+          node --check ver-sacrum-def/gaia-buildings.mjs
+          python -m py_compile ver-sacrum-def/tools/build_world64.py
           python -m py_compile ver-sacrum-def/tools/build_local_geography.py
           node ver-sacrum-def/tools/test_local.cjs
 
@@ -118,6 +120,34 @@ jobs:
           else
             echo "::warning::Local packs missing; on-demand data or coarse fallback will be used"
           fi
+
+      - name: Restore frozen 64m world
+        if: steps.latest.outputs.deploy == 'true'
+        id: world64
+        uses: actions/cache@v4
+        with:
+          path: ver-sacrum-def/data/world64
+          key: ver-sacrum-world64-v1-${{ hashFiles('ver-sacrum-def/tools/build_world64.py') }}
+
+      - name: Generate frozen 64m world
+        if: steps.latest.outputs.deploy == 'true' && steps.world64.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 90
+        run: |
+          python -m pip install --quiet numpy pillow requests rasterio
+          python ver-sacrum-def/tools/build_world64.py
+
+      - name: Report frozen geography
+        if: steps.latest.outputs.deploy == 'true'
+        run: |
+          if [ -f ver-sacrum-def/data/world64/manifest.json ]; then
+            cat ver-sacrum-def/data/world64/manifest.json
+            du -sh ver-sacrum-def/data/world64
+          else
+            echo "::warning::World64 incomplete; national fallback remains available"
+          fi
+          du -sh . --exclude=.git
+          test "$(du -sb --exclude=.git . | cut -f1)" -lt 1000000000
 
       - name: Upload artifact
         if: steps.latest.outputs.deploy == 'true'
