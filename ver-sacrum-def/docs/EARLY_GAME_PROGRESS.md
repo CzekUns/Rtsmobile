@@ -21,3 +21,13 @@ Commit 13cee0a06a348035e60582c8ac76adb11ba4e35f. ID istanza separato dal catalog
 
 ## P6 — Persistenza (logica pura)
 Commit 7dd91334684df59f93e28bebb11443fa50770278. Namespace early-game:v1 separato, nessuna migrazione distruttiva di buildings:v1 e nature:v3. Ordini/cantieri serializzati e riprendibili; verifica riferimenti, occupanti e lotti. Roundtrip e ripresa cantiere senza nuovo addebito, salvataggio malformato rifiutato PASS. Da collegare a storage e UI.
+
+## Integrazione Gaia P1–P6
+- 972e2c1338e5bc4986509c034ce891e1b6e8c905: collegamento simulazione, scene Three.js separate, manichini metrici, schede, MOD/tasto destro, ordini, cantiere, gestione e salvataggio.
+- 79fff666241073168dae61317a6261202354f3d3: interfaccia contestuale 0.34. Griglia soltanto nel ghost; niente costruzione/raccolta globali. Menu partita esplicito, diagnostica e attribuzioni accessibili da Terreno.
+- e014fe4beefeb0b1ca329844f8aa9f86bafb6394 / 8f5824beb0840be02d713c58e7150659977049e1: ricerca spawn limitata, percorso locale memorizzato temporaneamente, niente lavoro nel frame di arrivo.
+- 8bd8862bbda07d5b2a86b19b4e54ca37049f3051 / 20c547ca2518ccbe6b59a2e56650408305b08863: verifica terreno iniziale, ricerca entro 768 m di terreno edificabile con bosco vicino, fallback dati nazionali esistenti, simulazione circa 20 Hz, aggiornamenti geografici solo a camera/atlas variati, scroll touch. Se il territorio raffinato rende un percorso invalido, ordine interrotto (e cantiere rimborsato).
+- b96cdcf69aa979ecf036ebc887ade001c788a85f: sei test ripetibili in tools/test_early_game.mjs. Tutti eseguiti con motore JS del connettore, adattatore assert/test; Node runner non ancora eseguito. Copertura: P1, P2, P3 x2, P4–P6 E2E e esaurimento legna concorrente. Tutti PASS.
+- 78a30a43030e5f84e00be8fdec73c03b6661293a / c1ee773316494a8e4151862931b2e33e1ced2e08: diagnostica sola lettura opt-in e script Playwright baseline + sessione reale desktop/873×393 touch.
+- Verifiche statiche effettuate: sintassi ES module (compilazione corpo async senza import), 44 riferimenti DOM presenti e ID unici. Legacy non sovrascritto; nessuna modifica a mappa, palette, grid, altri giochi. La semantica dei vecchi moduli root è stata studiata e non importata.
+- Limiti: baseline/browser/GPU/FPS non ancora osservati. La rete del container non risolve GitHub e le risorse pubblicate non sono accessibili al browser locale. Le milestone pure hanno superato i gate logici, ma i gate completi UI e DoD restano aperti. Nessun merge/deploy su main finché i test browser non sono verificati. Non implementato Mid Game.
