@@ -9,3 +9,6 @@ Commit 6e4604f65c6aeeca8d08b1bca95f641805f8a182. early-game.mjs: seed LCG, 5 gio
 
 ## P2 — Selezione (logica pura)
 Commit 4b85afc3062fb05df90ddae1e2d36d69fecb441c. Dispatcher centralizzato; MOD tap azzera; box di 10 giovani, ordine move/enter/attack placeholder e singola selezione verificati in fixture JS PASS. Input canvas e schede da collegare e verificare nel browser; non ancora milestone completa.
+
+## P3 — Movimento (logica pura)
+Commit 0af309dfc222193429cec09519c97fc7adc40f70. A* locale 120 m, passo 2 m, limite 2400 nodi, velocità 1,6 m/s (provvisori); segmenti controllati; accesso e uscita con punti di bordo. Test fixture: aggiramento ostacolo, limite distanza, arrivo 15/30/60 Hz, cinque destinazioni distinte, ingresso/uscita PASS. Manca verifica browser/geografia effettiva.
