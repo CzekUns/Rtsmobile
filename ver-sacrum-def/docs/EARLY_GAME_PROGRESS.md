@@ -15,3 +15,6 @@ Commit 0af309dfc222193429cec09519c97fc7adc40f70. A* locale 120 m, passo 2 m, lim
 
 ## P4 — Risorsa e cantiere (logica pura)
 Commit 65b81a3721570c3ae339b46476cce867afb14bab. Legna comune, 5 per raccolta in 4 s, zone 96 m da 20 legna con rigenerazione 5 min, edificio neutro piccolo economico legno 5 legna e 15 s di lavoro (provvisori). Altri cataloghi bloccati, nessuna estrazione inventata. Riserva e addebito al comando, rimborso intero se annullato/interrotto prima del completamento. Test JS raccolta, insufficienza, riserva, annullamento, completamento PASS. UI ancora da integrare.
+
+## P5 — Edificio neutro (logica pura)
+Commit 13cee0a06a348035e60582c8ac76adb11ba4e35f. ID istanza separato dal catalogo, occupanti e gestore, funzione sempre neutra in assenza delle specializzazioni future. Assegnazione solo a occupante, uscita revoca gestione. Fixture JS PASS. Nessuna produzione o addestramento.
