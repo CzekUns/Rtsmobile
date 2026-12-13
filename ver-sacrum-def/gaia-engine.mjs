@@ -394,3 +394,37 @@ let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
+// Read-only diagnostics for explicit automated browser verification; never enabled in normal play.
+if(new URLSearchParams(location.search).get('earlyTest')==='1'){
+ window.VerSacrumEarlyTest=Object.freeze({
+  snapshot:()=>game?JSON.parse(EG.encode(game)):null,
+  selection:()=>JSON.parse(JSON.stringify(selection)),
+  projectUnit:id=>{const u=game?.units.find(u=>u.id===id&&!u.inside);return u?projectUnit(u):null},
+  projectBuilding:id=>{const b=game?.buildings.find(b=>b.id===id);if(!b)return null;const d=definition(b),[x,y]=toWorld(b.a+d.w/2,b.b+d.h/2);const v=new THREE.Vector3(x-view.x,(buildingElevation(d,b.a,b.b)-uniforms.baseHeight.value)*uniforms.vertical.value+1,-(y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]},
+  view:()=>({x:view.x,y:view.y,zoom:view.zoom,fps,localPacks:local.size}),
+  candidate:kind=>{
+   if(!game)return null;const u=selectedBuilder()||game.units.find(v=>selection.units.includes(v.id)&&!v.inside);if(!u)return null;
+   const samples=[];
+   for(let sy=35;sy<H-30;sy+=12)for(let sx=35;sx<W-35;sx+=12){
+    if(document.elementFromPoint(sx,sy)!==canvas)continue;
+    const [x,y]=screenPoint(sx,sy);if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+    const d=Math.hypot(x-u.x,y-u.y);if(d>EG.CONFIG.maxDistance-4||d<2)continue;
+    samples.push({sx,sy,x,y,d});
+   }
+   samples.sort((a,b)=>a.d-b.d);let attempts=0;
+   for(const p of samples){
+    if(kind==='build'||kind==='badLot'){
+     if(!buildType)continue;const f=footprint(buildType,p.x,p.y),reason=EG.constructionReason(game,u,buildType,f.a,f.b,world);
+     if(kind==='badLot'&&reason)return {...p,reason};
+     if(kind==='build'&&!reason){if(++attempts>40)break;const lot={catalogId:buildType.id,a:f.a,b:f.b,status:'site'};if(EG.approach(u,accessPoints(lot),world.withLot(buildType,f.a,f.b)))return p}
+    }else{
+     const target=pickTarget(p.sx,p.sy,p.x,p.y);
+     if(kind==='gather'&&target.kind==='forest'&&EG.zoneLeft(game,EG.zoneKey(p.x,p.y),Date.now())>0||kind==='move'&&target.kind==='ground'&&world.walk(p.x,p.y)){
+      if(++attempts>40)break;if(EG.route(u,p,world.walk,world.segment))return p
+     }
+    }
+   }
+   return null;
+  }
+ });
+}
