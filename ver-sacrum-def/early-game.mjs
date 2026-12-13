@@ -102,3 +102,81 @@ export function exitBuilding(game,u,b,world){
  const p=world.access(b).find(p=>world.walk(p.x,p.y)&&!game.units.some(v=>!v.inside&&distance(v,p)<1));
  if(!p)return false;u.x=p.x;u.y=p.y;u.inside=null;u.order=null;b.occupants=b.occupants.filter(id=>id!==u.id);if(b.managerId===u.id)b.managerId=null;return true;
 }
+
+// P4: one resource, one buildable neutral prototype. All other catalog entries remain visible but locked.
+export function buildCost(def){return def?.id==='generic-small-basic-timber'?CONFIG.woodCost:null}
+export function zoneKey(x,y){return Math.floor(x/CONFIG.zoneSize)+':'+Math.floor(y/CONFIG.zoneSize)}
+export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until>now?z.left:CONFIG.zoneCapacity}
+export function gatherOrder(game,u,target,world,now){
+ if(u.inside||!world.forest(target.x,target.y)||zoneLeft(game,zoneKey(target.x,target.y),now)<=0)return false;
+ const path=route(u,target,world.walk,world.segment);if(!path)return false;
+ cancelOrder(game,u);u.order={type:'gather',path,target:{x:target.x,y:target.y},remaining:CONFIG.gatherSeconds};return true;
+}
+export function cancelOrder(game,u){
+ if(u.order?.type==='build'){
+  const b=game.buildings.find(b=>b.id===u.order.building&&b.status==='site');
+  if(b){game.wood+=b.cost;game.buildings=game.buildings.filter(v=>v!==b)}
+ }
+ u.order=null;
+}
+export function constructionReason(game,u,def,a,b,world){
+ if(!canBuild(u))return 'Serve un costruttore selezionato e disponibile';
+ if(u.order?.type==='build')return 'Costruttore già impegnato: annulla il cantiere prima';
+ const cost=buildCost(def);if(cost===null)return 'Materiali o tecniche non ancora disponibili nell’early game';
+ if(game.wood<cost)return 'Legna insufficiente: '+game.wood+'/'+cost;
+ const reason=world.validate(def,a,b);if(reason)return reason;
+ if(world.unitOnLot(game,def,a,b))return 'Sposta i giovani fuori dal lotto';
+ return '';
+}
+export function startBuild(game,u,def,a,b,world){
+ const reason=constructionReason(game,u,def,a,b,world);if(reason)return reason;
+ const site={id:'b'+game.nextBuilding,catalogId:def.id,a,b,status:'site',cost:buildCost(def),progress:0,builderId:u.id,occupants:[],managerId:null,function:'none'};
+ const path=approach(u,world.access(site),world);if(!path)return 'Lotto non raggiungibile (limite percorso locale '+CONFIG.maxDistance+' m)';
+ // Reserve synchronously before any future orders.
+ cancelOrder(game,u);game.nextBuilding++;game.wood-=site.cost;game.buildings.push(site);u.order={type:'build',building:site.id,path};
+ return '';
+}
+export function execute(game,command,world,now=Date.now()){
+ if(!command)return '';
+ if(command.type==='attack')return 'Ordine attacco previsto, combattimento non implementato';
+ const units=command.units.map(id=>game.units.find(u=>u.id===id&&!u.inside)).filter(Boolean);
+ let count=0;
+ if(command.type==='move'){
+  for(const item of groupTargets(game,units.map(u=>u.id),command.target,world)){
+   if(!item)continue;cancelOrder(game,item.u);item.u.order={type:'move',path:item.path};count++;
+  }
+ }else for(const u of units){
+  if(command.type==='gather'){if(gatherOrder(game,u,command.target,world,now))count++}
+  else if(command.type==='enter'){
+   const b=game.buildings.find(v=>v.id===command.target.id);
+   if(u.order?.type==='build')continue;
+   if(enterOrder(u,b,world))count++;
+  }
+ }
+ return count?count+' ordine/i assegnato/i':'Bersaglio non disponibile o non raggiungibile (max '+CONFIG.maxDistance+' m)';
+}
+export function tick(game,seconds,world,now=Date.now()){
+ let changed=false,events=[];
+ for(const u of game.units){
+  if(!u.order||u.inside)continue;changed=true;
+  const order=u.order,result=advance(u,seconds,world);
+  if(result==='blocked'){cancelOrder(game,u);events.push(u.name+': percorso bloccato');continue}
+  if(result!=='arrived')continue;
+  if(order.type==='move'){u.order=null;continue}
+  if(order.type==='enter'){const b=game.buildings.find(v=>v.id===order.building);if(!finishEnter(u,b))u.order=null;continue}
+  if(order.type==='gather'){
+   if(!world.forest(order.target.x,order.target.y)){u.order=null;continue}
+   order.remaining-=seconds;if(order.remaining>0)continue;
+   const key=zoneKey(order.target.x,order.target.y),left=zoneLeft(game,key,now),amount=Math.min(left,CONFIG.gatherAmount);
+   if(amount){game.wood+=amount;game.zones[key]={left:left-amount,until:now+CONFIG.zoneCooldown};gain(u,'wood');events.push('+'+amount+' legna')}
+   else events.push('Zona esaurita');
+   u.order=null;continue;
+  }
+  if(order.type==='build'){
+   const b=game.buildings.find(v=>v.id===order.building&&v.status==='site');if(!b){u.order=null;continue}
+   b.progress=Math.min(1,b.progress+seconds/CONFIG.workSeconds);
+   if(b.progress>=1){b.status='complete';b.builderId=null;gain(u,'build');u.order=null;events.push('Edificio neutro completato')}
+  }
+ }
+ return {changed,events};
+}
