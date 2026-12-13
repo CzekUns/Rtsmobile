@@ -12,3 +12,6 @@ Commit 4b85afc3062fb05df90ddae1e2d36d69fecb441c. Dispatcher centralizzato; MOD t
 
 ## P3 — Movimento (logica pura)
 Commit 0af309dfc222193429cec09519c97fc7adc40f70. A* locale 120 m, passo 2 m, limite 2400 nodi, velocità 1,6 m/s (provvisori); segmenti controllati; accesso e uscita con punti di bordo. Test fixture: aggiramento ostacolo, limite distanza, arrivo 15/30/60 Hz, cinque destinazioni distinte, ingresso/uscita PASS. Manca verifica browser/geografia effettiva.
+
+## P4 — Risorsa e cantiere (logica pura)
+Commit 65b81a3721570c3ae339b46476cce867afb14bab. Legna comune, 5 per raccolta in 4 s, zone 96 m da 20 legna con rigenerazione 5 min, edificio neutro piccolo economico legno 5 legna e 15 s di lavoro (provvisori). Altri cataloghi bloccati, nessuna estrazione inventata. Riserva e addebito al comando, rimborso intero se annullato/interrotto prima del completamento. Test JS raccolta, insufficienza, riserva, annullamento, completamento PASS. UI ancora da integrare.
