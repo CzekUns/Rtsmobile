@@ -1,8 +1,9 @@
+import * as EG from './early-game.mjs?v=034';
 import {mannequin} from './gaia-mannequin.mjs?v=030';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog,genericCatalog,specialCatalog,sizes,qualities,wallMaterials,uses,toGrid,toWorld,footprint,cells,validate,model,buildingMaterial} from './gaia-buildings.mjs?v=033';
+import {catalog,genericCatalog,specialCatalog,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validate,model,buildingMaterial} from './gaia-buildings.mjs?v=033';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -12,11 +13,11 @@ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setClearColor
 const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(),ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
 const VILLAGE_ZOOM=16,MAX_ZOOM=32;
 const start=forward(13.45,42.25),view={x:start[0],y:start[1],zoom:VILLAGE_ZOOM,tilt:true,iso:true};
-let W=1,H=1,dirty=true,lastFrame=0,fps=0,lastHUD=0,lastRender=0,grid=false,inspect=false,woodMode=false,wood=0,selected=null;
-let states={};try{const s=JSON.parse(localStorage.getItem('ver-sacrum-def:nature:v3')||'{}');wood=Number(s.wood)||0;states=Object.fromEntries((s.zones||[]).filter(([k,v])=>v.until>Date.now()))}catch{}
+let W=1,H=1,dirty=true,lastFrame=0,fps=0,lastHUD=0,lastRender=0,grid=false,inspect=false,selected=null;
 const coast=await loadCoast(),national=await loadNational(),atlasData=new Uint8Array(AT*AT*4),atlas=new THREE.DataTexture(atlasData,AT,AT);
 let ancient=true,hydro=makeHydro(historicalRivers(coast.rivers,forward,inverse));
 atlas.minFilter=atlas.magFilter=THREE.NearestFilter;atlas.generateMipmaps=false;atlas.colorSpace=THREE.NoColorSpace;atlas.needsUpdate=true;
+let gameplaySampling=false;
 const local=new Map(),failed=new Map(),pending=new Map();let ai=0,aj=0,atlasDirty=true,workerBusy=false;
 const worker=new Worker('./gaia-data-worker.js?v=029');
 worker.onmessage=e=>{workerBusy=false;const p=e.data;pending.delete(p.id);if(p.error){failed.set(p.id,Date.now()+60000);while(failed.size>64)failed.delete(failed.keys().next().value)}else{local.set(p.id,p);while(local.size>18)local.delete(local.keys().next().value);atlasDirty=true;treeKey=''}dirty=true;stream()};
@@ -36,7 +37,7 @@ function coastType(x,y,s=read(x,y)){if(waterAt(x,y))return 'Acqua';const d=s.loc
 async function loadNational(){const meta=await fetch('./data/geography-meta.json').then(r=>{if(!r.ok)throw Error('Dati geografici non disponibili');return r.json()});const img=new Image();img.src='./data/geography-data.png';await img.decode();if(img.width!==2048||img.height!==2048||meta.height_offset!==12000)throw Error('Raster geografico incompatibile');const c=document.createElement('canvas');c.width=c.height=2048;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);const bytes=g.getImageData(0,0,2048,2048).data,t=new THREE.DataTexture(bytes,2048,2048);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.NoColorSpace;t.needsUpdate=true;return {bytes,t}}
 function rebuildAtlas(){atlasData.fill(0);for(let j=0;j<3;j++)for(let i=0;i<3;i++){const p=local.get((ai+i)+':'+(aj+j));if(!p)continue;for(let row=0;row<PACK;row++)atlasData.set(p.data.subarray(row*PACK*4,(row+1)*PACK*4),((j*PACK+row)*AT+i*PACK)*4)}atlas.needsUpdate=true;atlasDirty=false}
 function stream(){if(view.zoom<.045||streamDisabled||workerBusy)return;const i=Math.floor(view.x/REG),j=Math.floor(view.y/REG),jobs=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=i+dx,b=j+dy,id=a+':'+b;if(!local.has(id)&&!pending.has(id)&&(failed.get(id)||0)<Date.now())jobs.push({i:a,j:b,id,d:dx*dx+dy*dy})}jobs.sort((a,b)=>a.d-b.d);if(jobs.length){const p=jobs[0];pending.set(p.id,p);workerBusy=true;worker.postMessage(p)}}
-function read(x,y){const i=Math.floor(x/REG),j=Math.floor(y/REG),p=local.get(i+':'+j);let data,u,v,n;if(p&&view.zoom>=.045){data=p.data;n=PACK;u=clamp(Math.floor((x-i*REG)/STEP)+PAD,0,n-1);v=clamp(Math.floor(((j+1)*REG-y)/STEP)+PAD,0,n-1)}else{data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1)}let a=(v*n+u)*4;if(!data[a+2]&&p){data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1);a=(v*n+u)*4}return {height:data[a+2]===41||!data[a+2]?0:Math.max(0,data[a]*256+data[a+1]-12000),code:data[a+2],local:!!p&&view.zoom>=.045}}
+function read(x,y){const i=Math.floor(x/REG),j=Math.floor(y/REG),p=local.get(i+':'+j);let data,u,v,n;if(p&&(view.zoom>=.045||gameplaySampling)){data=p.data;n=PACK;u=clamp(Math.floor((x-i*REG)/STEP)+PAD,0,n-1);v=clamp(Math.floor(((j+1)*REG-y)/STEP)+PAD,0,n-1)}else{data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1)}let a=(v*n+u)*4;if(!data[a+2]&&p){data=national.bytes;n=2048;u=clamp(Math.floor((x+EXT)/2e6*n),0,n-1);v=clamp(Math.floor((EXT-y)/2e6*n),0,n-1);a=(v*n+u)*4}return {height:data[a+2]===41||!data[a+2]?0:Math.max(0,data[a]*256+data[a+1]-12000),code:data[a+2],local:!!p&&(view.zoom>=.045||gameplaySampling)}}
 const common=String.raw`
 uniform sampler2D nationalMap, localMap, coastMap,riverMap;
 uniform vec2 riverOrigin;uniform float riverSpan,waterTime;
@@ -133,56 +134,246 @@ function updateRiver(){const span=Math.max(512,2**Math.ceil(Math.log2(Math.max(W
  riverTex.needsUpdate=true;}
 function projection(){return {yaw:0,pitch:view.tilt&&view.zoom>=.035?Math.PI/4:Math.PI/2-.0001}}
 function cameraUpdate(){const z=view.zoom,span=H/z,aspect=W/H,{pitch,yaw}=projection(),base=read(view.x,view.y).height,dist=Math.max(10000,span*3);camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;camera.near=.1;camera.far=dist*2+20000;camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();mesh.geometry=z<.035?coarseGeo:fineGeo;uniforms.center.value.set(view.x,view.y);uniforms.extent.value=Math.max(Math.max(W,H)/z*1.05,(Math.abs(Math.cos(yaw))*W+Math.abs(Math.sin(yaw))*H/Math.sin(pitch))/(2*z),(Math.abs(Math.sin(yaw))*W+Math.abs(Math.cos(yaw))*H/Math.sin(pitch))/(2*z))+Math.min(1200,span*.4);uniforms.baseHeight.value=base;uniforms.vertical.value=view.tilt&&z>=.035?1.35:0;sea.scale.setScalar(uniforms.extent.value*2);sea.position.y=-base*uniforms.vertical.value-.5;uniforms.detail.value=z;uniforms.localOn.value=z>=.045?1:0;uniforms.gridOn.value=grid&&z>=4?1:0;uniforms.gridIso.value=view.iso?1:0;const i=Math.floor(view.x/REG)-1,j=Math.floor(view.y/REG)-1;if(i!==ai||j!==aj){ai=i;aj=j;atlasDirty=true}if(atlasDirty&&z>=.045)rebuildAtlas();uniforms.atlasOrigin.value.set(ai,aj)}
-const occupied=new Set(),buildings=[],buildingRoot=new THREE.Group();scene.add(buildingRoot);
-const villager={x:start[0],y:start[1],o:mannequin(THREE)};scene.add(villager.o);
-function updateVillager(){const dx=villager.x-view.x,dy=villager.y-view.y;villager.o.visible=view.zoom>=.8&&Math.abs(dx)<W/view.zoom&&Math.abs(dy)<H/view.zoom*2;if(villager.o.visible)villager.o.position.set(dx,(surfaceHeight(villager.x,villager.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.025,-dy);}
-
-let draft=null,ghost=null,dragDraft=false,buildType=null;
-function registerBuilding(def,a,b,use='none'){const o=model(THREE,def);const foundation=new THREE.Mesh(new THREE.BoxGeometry(def.w*5*.86,.35,def.h*5*.86),buildingMaterial(THREE,0x705a46,'earth'));foundation.position.y=-.175;o.add(foundation);o.rotation.y=Math.PI/4;buildingRoot.add(o);const [x,y]=toWorld(a+def.w/2,b+def.h/2);buildings.push({id:def.id,a,b,x,y,o,use:uses.some(([id])=>id===use)?use:'none'});for(const [i,j] of cells(def,a,b))occupied.add(i+':'+j)}
-try{for(const b of JSON.parse(localStorage.getItem('ver-sacrum-def:buildings:v1')||'[]')){const def=catalog.find(d=>d.id===b.id);if(def&&Number.isSafeInteger(b.a)&&Number.isSafeInteger(b.b)&&!cells(def,b.a,b.b).some(([i,j])=>occupied.has(i+':'+j)))registerBuilding(def,b.a,b.b,b.use)}}catch{}
-function removeGhost(){if(ghost){scene.remove(ghost);ghost.traverse(o=>{if(o.geometry)o.geometry.dispose()});for(const m of ghost.userData.materials||[])m.dispose();ghost=null}}
-function cancelDraft(){$('build-status').style.color='';$('nature-note').textContent='';$('confirm-build').removeAttribute('aria-invalid');draft=null;buildType=null;removeGhost();$('build-confirm').hidden=true;$('build-status').textContent='Scegli una struttura';}
-function chooseBuilding(def){cancelDraft();buildType=def;ghost=model(THREE,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';dirty=true}
+// The simulation is independent of Three.js; views are disposable.
+let game=null,selection=EG.emptySelection(),draft=null,ghost=null,buildType=null,builderId=null,chooser=false;
+const unitViews=new Map(),buildingViews=new Map(),buildingRoot=new THREE.Group(),unitRoot=new THREE.Group();
+scene.add(buildingRoot,unitRoot);
+const occupied=new Set();
+const definition=b=>catalog.find(d=>d.id===b.catalogId);
+function gameTerrain(x,y){gameplaySampling=true;try{return inspectAt(x,y)}finally{gameplaySampling=false}}
+function lotContains(def,a,b,x,y){const [i,j]=toGrid(x,y);return i>=a&&i<a+def.w&&j>=b&&j<b+def.h}
+function reserveSet(){occupied.clear();for(const b of game?.buildings||[])for(const [i,j] of cells(definition(b),b.a,b.b))occupied.add(i+':'+j)}
+function walkAt(x,y,extra=null){const t=gameTerrain(x,y),[a,b]=toGrid(x,y);return !!t.code&&t.walk&&!occupied.has(Math.floor(a)+':'+Math.floor(b))&&(!extra||!lotContains(extra.def,extra.a,extra.b,x,y))}
+function segmentAt(ax,ay,bx,by,extra=null){
+ const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.75));if(n>2048)return false;
+ for(let i=0;i<=n;i++)if(!walkAt(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,extra))return false;
+ return true;
+}
+function accessPoints(b){
+ const d=definition(b),a=b.a,c=b.b;
+ const front=[[a+d.w/2,c-.22],[a+d.w/2-.16,c-.22],[a+d.w/2+.16,c-.22]];
+ const sides=[[a-.22,c+d.h/2],[a+d.w+.22,c+d.h/2],[a+d.w/2,c+d.h+.22]];
+ return [...front,...(b.status==='site'?sides:[])].map(([i,j])=>{const [x,y]=toWorld(i,j);return {x,y}});
+}
+const world={
+ walk:(x,y)=>walkAt(x,y),segment:(a,b,c,d)=>segmentAt(a,b,c,d),
+ forest:(x,y)=>{const t=gameTerrain(x,y);return !!t.code&&t.forest&&t.walk},
+ access:accessPoints,validate:(d,a,b)=>validate(d,a,b,occupied,gameTerrain),
+ unitOnLot:(g,d,a,b)=>g.units.some(u=>!u.inside&&lotContains(d,a,b,u.x,u.y)),
+ withLot:(def,a,b)=>({...world,walk:(x,y)=>walkAt(x,y,{def,a,b}),segment:(x,y,X,Y)=>segmentAt(x,y,X,Y,{def,a,b})})
+};
+function disposeObject(o){o.traverse(v=>{v.geometry?.dispose();if(v.material){for(const m of Array.isArray(v.material)?v.material:[v.material])m.dispose()}});o.removeFromParent()}
+function makeUnitView(u){
+ const root=new THREE.Group(),body=mannequin(THREE),ring=new THREE.Mesh(new THREE.RingGeometry(.52,.63,24),new THREE.MeshBasicMaterial({color:0xc2e08a,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;root.add(body,ring);unitRoot.add(root);unitViews.set(u.id,{root,body,ring});return unitViews.get(u.id)
+}
+function updateVillager(){
+ const ids=new Set((game?.units||[]).map(u=>u.id));
+ for(const [id,v] of unitViews)if(!ids.has(id)){disposeObject(v.root);unitViews.delete(id)}
+ for(const u of game?.units||[]){
+  const v=unitViews.get(u.id)||makeUnitView(u),dx=u.x-view.x,dy=u.y-view.y;
+  v.root.visible=!u.inside&&view.zoom>=.8&&Math.abs(dx)<W/view.zoom&&Math.abs(dy)<H/view.zoom*2;
+  v.ring.visible=selection.units.includes(u.id);
+  if(v.root.visible){v.root.position.set(dx,(surfaceHeight(u.x,u.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.025,-dy);
+   const p=u.order?.path?.[0];if(p)v.body.rotation.y=Math.atan2(p.x-u.x,-(p.y-u.y));
+  }
+ }
+}
+function makeBuildingView(b){
+ const d=definition(b),root=new THREE.Group();
+ if(b.status==='site'){
+  const base=new THREE.Mesh(new THREE.BoxGeometry(d.w*5*.87,.18,d.h*5*.87),buildingMaterial(THREE,0x80674d,'earth'));base.position.y=.09;root.add(base);
+  for(const x of [-d.w*2,d.w*2])for(const z of [-d.h*2,d.h*2]){const stake=new THREE.Mesh(new THREE.BoxGeometry(.13,.9,.13),buildingMaterial(THREE,0x6e533c,'wood'));stake.position.set(x,.45,z);root.add(stake)}
+  const frame=model(THREE,d,true);frame.traverse(o=>{if(o.material){o.material.opacity=.24;o.material.depthWrite=false}});root.add(frame);
+ }else{
+  root.add(model(THREE,d));
+  const foundation=new THREE.Mesh(new THREE.BoxGeometry(d.w*5*.86,.35,d.h*5*.86),buildingMaterial(THREE,0x705a46,'earth'));foundation.position.y=-.175;root.add(foundation);
+ }
+ root.rotation.y=Math.PI/4;root.userData.buildingId=b.id;buildingRoot.add(root);
+ const v={root,status:b.status};buildingViews.set(b.id,v);return v;
+}
+function removeGhost(){if(ghost){disposeObject(ghost);ghost=null}}
+function cancelDraft(){draft=null;buildType=null;builderId=null;chooser=false;grid=false;removeGhost();$('build-menu').hidden=true;$('build-confirm').hidden=true;dirty=true}
+const selectedBuilder=()=>selection.units.length===1?game?.units.find(u=>u.id===selection.units[0]):null;
+function openChooser(){const u=selectedBuilder();if(!EG.canBuild(u)||u.order?.type==='build')return;cancelDraft();chooser=true;builderId=u.id;$('build-menu').hidden=false;$('build-catalog').hidden=false;$('build-status').textContent='Scegli una struttura';$('build-confirm').hidden=true;updateChoice();renderPanel(true)}
+function chooseBuilding(def){
+ const u=selectedBuilder();if(!chooser||!EG.canBuild(u)||u.id!==builderId)return;
+ if(EG.buildCost(def)===null){$('build-status').textContent='Materiali o tecniche non ancora disponibili nell’early game';return}
+ removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
+}
 function moveDraft(x,y){if(!buildType)return;draft=footprint(buildType,x,y);dirty=true}
 const smooth=t=>t*t*(3-2*t);
 function groundDEM(x,y){const s=read(x,y),d=s.local&&s.code?8:976.5625,o=d===8?4:-1000000+976.5625*.5,qx=Math.floor((x-o)/d)*d+o,qy=Math.floor((y-o)/d)*d+o,fx=smooth((x-qx)/d),fy=smooth((y-qy)/d);const a=read(qx,qy).height,b=read(qx+d,qy).height,c=read(qx,qy+d).height,e=read(qx+d,qy+d).height;return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+e*fx)*fy}
 function groundVertex(x,y){return waterAt(x,y)?0:groundDEM(x,y)}
 function surfaceHeight(x,y){const extent=uniforms.extent.value,n=view.zoom<.035?64:128,step=2*extent/n,x0=view.x-extent,y0=view.y-extent,ix=Math.floor((x-x0)/step),iy=Math.floor((y-y0)/step),qx=x0+ix*step,qy=y0+iy*step,u=(x-qx)/step,v=(y-qy)/step;const a=groundVertex(qx,qy),b=groundVertex(qx+step,qy),c=groundVertex(qx,qy+step),d=groundVertex(qx+step,qy+step);return v<=u?a+(b-a)*u+(d-b)*v:a+(d-c)*u+(c-a)*v}
 function buildingElevation(def,a,b){let top=-Infinity;for(let i=0;i<=def.w*2;i++)for(let j=0;j<=def.h*2;j++){const [x,y]=toWorld(a+i/2,b+j/2);top=Math.max(top,surfaceHeight(x,y))}return top}
-function updateBuildings(){const base=uniforms.baseHeight.value,v=uniforms.vertical.value,rad=Math.max(W,H)/view.zoom*1.6;for(const b of buildings){b.o.visible=view.zoom>=.2&&Math.abs(b.x-view.x)<rad&&Math.abs(b.y-view.y)<rad;if(b.o.visible)b.o.position.set(b.x-view.x,(buildingElevation(catalog.find(d=>d.id===b.id),b.a,b.b)-base)*v+.08,-(b.y-view.y))}
-if(!draft||!ghost||!grid)return;const [x,y]=toWorld(draft.a+buildType.w/2,draft.b+buildType.h/2);ghost.visible=true;ghost.position.set(x-view.x,(buildingElevation(buildType,draft.a,draft.b)-base)*v+.08,-(y-view.y));const reason=validate(buildType,draft.a,draft.b,occupied,inspectAt);$('confirm-build').disabled=false;$('confirm-build').setAttribute('aria-invalid',String(!!reason));$('build-status').textContent=buildType.name+' · '+(reason?'NON EDIFICABILE: '+reason:'Lotto libero — conferma');$('build-status').style.color=reason?'#ffb3a5':'#cde5aa';for(const m of ghost.userData.materials){m.emissive.setHex(reason?0x992222:0x225522);m.emissiveIntensity=.65}}
+function updateBuildings(){
+ const base=uniforms.baseHeight.value,v=uniforms.vertical.value,rad=Math.max(W,H)/view.zoom*1.6,ids=new Set((game?.buildings||[]).map(b=>b.id));
+ for(const [id,o] of buildingViews)if(!ids.has(id)){disposeObject(o.root);buildingViews.delete(id)}
+ for(const b of game?.buildings||[]){
+  const d=definition(b),[x,y]=toWorld(b.a+d.w/2,b.b+d.h/2);
+  let o=buildingViews.get(b.id);if(o&&o.status!==b.status){disposeObject(o.root);buildingViews.delete(b.id);o=null}
+  o=o||makeBuildingView(b);o.root.visible=view.zoom>=.2&&Math.abs(x-view.x)<rad&&Math.abs(y-view.y)<rad;
+  if(o.root.visible)o.root.position.set(x-view.x,(buildingElevation(d,b.a,b.b)-base)*v+.08,-(y-view.y));
+ }
+ if(!draft||!ghost||!grid)return;
+ const [x,y]=toWorld(draft.a+buildType.w/2,draft.b+buildType.h/2);
+ ghost.visible=true;ghost.position.set(x-view.x,(buildingElevation(buildType,draft.a,draft.b)-base)*v+.08,-(y-view.y));
+ const reason=EG.constructionReason(game,selectedBuilder(),buildType,draft.a,draft.b,world);
+ $('confirm-build').disabled=false;$('confirm-build').setAttribute('aria-invalid',String(!!reason));
+ $('build-status').textContent=reason?'NON EDIFICABILE: '+reason:'Lotto libero · 5 legna · conferma';
+ $('build-status').style.color=reason?'#ffb3a5':'#cde5aa';
+ for(const m of ghost.userData.materials){m.emissive.setHex(reason?0x992222:0x225522);m.emissiveIntensity=.65}
+}
 function addChoice(id,options){const select=$(id);for(const d of options){const o=document.createElement('option');o.value=d.id;o.textContent=d.name;select.append(o)}}
 addChoice('build-size',sizes.map(s=>({...s,name:s.name+' · '+s.w*s.h*25+' m²'})));addChoice('build-quality',qualities);addChoice('build-material',wallMaterials);
+$('build-material').value='timber';
 function currentDefinition(){return genericCatalog.find(d=>d.id==='generic-'+$('build-size').value+'-'+$('build-quality').value+'-'+$('build-material').value)}
-$('build-generic').onclick=()=>{const d=currentDefinition();if(d)chooseBuilding(d)};
-for(const d of specialCatalog){const b=document.createElement('button');b.textContent=d.name;b.title=d.desc;b.onclick=()=>chooseBuilding(d);$('special-buildings').append(b)}
-let managed=null;
-function saveBuildings(){try{localStorage.setItem('ver-sacrum-def:buildings:v1',JSON.stringify(buildings.map(({id,a,b,use})=>({id,a,b,use}))))}catch{}}
-function closeManage(){managed=null;$('building-manage').hidden=true}
-function manageAt(x,y){const [a,b]=toGrid(x,y);const hit=buildings.find(o=>{const d=catalog.find(c=>c.id===o.id);return a>=o.a&&a<o.a+d.w&&b>=o.b&&b<o.b+d.h});if(!hit){closeManage();return}managed=hit;const d=catalog.find(c=>c.id===hit.id);$('manage-title').textContent=d.name;$('manage-area').textContent='Lotto: '+d.w*d.h*25+' m²';$('manage-use').value=hit.use;$('manage-use').disabled=!!d.special;$('manage-use-label').hidden=!!d.special;$('manage-use').hidden=!!d.special;$('building-manage').hidden=false}
-for(const [id,name] of uses){const o=document.createElement('option');o.value=id;o.textContent=name;$('manage-use').append(o)}
-$('manage-use').onchange=()=>{if(managed){managed.use=$('manage-use').value;saveBuildings()}};
-$('manage-close').onclick=closeManage;
-$('confirm-build').onclick=()=>{if(!grid||!draft||!buildType)return;const reason=validate(buildType,draft.a,draft.b,occupied,inspectAt);if(reason){$('build-status').textContent='PIAZZAMENTO BLOCCATO: '+reason;$('build-status').style.color='#ffb3a5';$('nature-note').textContent='Costruzione non eseguita: '+reason;return} $('nature-note').textContent='';registerBuilding(buildType,draft.a,draft.b);saveBuildings();cancelDraft();$('build-catalog').hidden=false;$('build-status').textContent='Costruzione completata';dirty=true};
-$('cancel-build').onclick=()=>{cancelDraft();$('build-catalog').hidden=false;dirty=true};
-function syncBuild(){const allowed=view.zoom>=4;if(grid||!allowed)closeManage();if(!allowed)grid=false;if(!grid&&buildType)cancelDraft();$('build-menu').hidden=!grid;$('build-catalog').hidden=!grid||!!buildType;$('grid').hidden=!allowed;$('iso').hidden=true;view.iso=true;$('grid').setAttribute('aria-pressed',String(grid));$('grid').textContent=grid?'Costruzione ON':'Costruzione';}
+function updateChoice(){const d=currentDefinition(),cost=EG.buildCost(d);$('build-choice-note').textContent=cost===null?'Non disponibile: materiali o tecniche da definire':cost+' legna · '+EG.CONFIG.workSeconds+' s di lavoro';$('build-generic').disabled=cost===null}
+for(const id of ['build-size','build-quality','build-material'])$(id).onchange=updateChoice;
+$('build-generic').onclick=()=>chooseBuilding(currentDefinition());
+for(const d of [...catalog.filter(d=>!d.generic&&!d.special),...specialCatalog]){const b=document.createElement('button');b.textContent=d.name+' · non disponibile';b.disabled=true;b.title='Materiali e tecniche non ancora implementati';$('special-buildings').append(b)}
+$('confirm-build').onclick=()=>{
+ if(!game||!grid||!draft||!buildType||selectedBuilder()?.id!==builderId)return;
+ const reason=EG.startBuild(game,selectedBuilder(),buildType,draft.a,draft.b,world);
+ if(reason){$('build-status').textContent='PIAZZAMENTO BLOCCATO: '+reason;$('build-status').style.color='#ffb3a5';notice(reason);return}
+ reserveSet();cancelDraft();saveGame();renderPanel(true);notice('Cantiere riservato. Il costruttore si avvicina.');dirty=true;
+};
+$('cancel-build').onclick=()=>{cancelDraft();renderPanel(true)};
+function syncBuild(){if(view.zoom<4&&grid)cancelDraft();view.iso=true}
 function setZoom(z){view.zoom=clamp(z,Math.min(W,H)/1500000,MAX_ZOOM);syncBuild();dirty=true}
 function screenPoint(x,y){ptr.set(x/W*2-1,1-y/H*2);ray.setFromCamera(ptr,camera);const o=ray.ray.origin,d=ray.ray.direction;let t=-o.y/d.y;for(let i=0;i<5;i++){const x=view.x+o.x+d.x*t,y=view.y-o.z-d.z*t,h=(surfaceHeight(x,y)-uniforms.baseHeight.value)*uniforms.vertical.value;t=(h-o.y)/d.y}return [view.x+o.x+d.x*t,view.y-o.z-d.z*t]}
 function pan(dx,dy){const {yaw,pitch}=projection(),a=dx/view.zoom,b=dy/(view.zoom*Math.sin(pitch)),c=Math.cos(yaw),s=Math.sin(yaw);view.x=clamp(view.x-a*c-b*s,-950000,950000);view.y=clamp(view.y-a*s+b*c,-950000,850000);dirty=true}
 function inspectAt(x,y){const river=hydro.at(x,y);const s=read(x,y),d=s.local?16:976.5625,dx=(read(x+d,y).height-read(x-d,y).height)/(2*d),dy=(read(x,y+d).height-read(x,y-d).height)/(2*d),slope=Math.hypot(dx,dy)*100,water=waterAt(x,y),forest=s.code===25,kind=coastType(x,y,s),walk=(!water||river.ford)&&(!river.river||river.ford)&&kind!=='Scogliera'&&kind!=='Dirupo'&&s.height<1500&&slope<35,build=walk&&!river.bank&&!water&&!forest&&s.code!==35&&s.code!==32&&slope<8;const biome=habitat({...s,water},river,inverse(x,y)[1],slope);return {...s,slope,walk,build,forest,water:water||river.river,kind:river.ford?'Guado':river.river?'Fiume':river.bank?'Sponda fluviale':kind,biome,river,resources:resources({...s,water},river,biome)}}
-function hud(now){if(now-lastHUD<180)return;lastHUD=now;const [lon,lat]=inverse(view.x,view.y),s=inspectAt(...(selected||[view.x,view.y])),n=85/view.zoom,p=10**Math.floor(Math.log10(n)),m=[1,2,5].map(x=>x*p).filter(x=>x<=n).pop()||p/2;$('coords').textContent=lat.toFixed(5)+'° N · '+lon.toFixed(5)+'° E';$('bar').style.width=m*view.zoom+'px';$('scale').textContent=(m>=1000?m/1000+' km':m+' m')+' · '+(view.tilt?'3D':'Piana')+(grid?(view.iso?' · Griglia diagonale':' · Griglia ortogonale'):'');$('wood').textContent='Legna: '+wood;$('biome').textContent=s.kind||s.biome;$('patch-count').textContent=(s.local?'Mappa statica 64 m':'Mappa nazionale · stima')+' · '+(fps?Math.round(fps)+' FPS (render)':'fermo');$('terrain-result').textContent=inspect?Math.round(s.height)+' m · '+s.slope.toFixed(1)+'% · '+(s.walk?'Percorribile':'Bloccato')+' · '+(s.build?'Edificabile':'Non edificabile')+' · '+(s.resources.join(', ')||'Nessuna risorsa rilevata'):''}
-let pointers=new Map(),drag=false,vx=0,vy=0,lastMove=0;
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);if(!pointers.size){drag=false;vx=vy=0;dragDraft=!!(grid&&buildType&&draft)}pointers.set(e.pointerId,[e.clientX,e.clientY]);lastMove=performance.now()});
-canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old)return;const next=[e.clientX,e.clientY],dx=next[0]-old[0],dy=next[1]-old[1],now=performance.now(),dt=Math.max(8,now-lastMove);lastMove=now;if(Math.abs(dx)+Math.abs(dy)>2)drag=true;if(pointers.size===1&&dragDraft){moveDraft(...screenPoint(e.clientX,e.clientY));vx=vy=0}else if(pointers.size===1){pan(dx,dy);vx=.5*vx+.5*dx/dt;vy=.5*vy+.5*dy/dt}else if(pointers.size===2){drag=true;vx=vy=0;const other=[...pointers].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old[0]-other[0],old[1]-other[1]),after=Math.hypot(next[0]-other[0],next[1]-other[1]);if(before>4)setZoom(view.zoom*after/before);pan(dx/2,dy/2)}pointers.set(e.pointerId,next)});
-function end(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size&&!drag&&e.type==='pointerup'){selected=screenPoint(e.clientX,e.clientY);if(grid&&buildType){moveDraft(...selected)}else if(!grid&&!inspect&&!woodMode&&view.zoom>=4){manageAt(...selected)}else if(woodMode){const s=inspectAt(...selected),id=Math.floor(selected[0]/96)+':'+Math.floor(selected[1]/96),now=Date.now(),old=states[id],left=old?.until>now?old.left:20;if(s.forest&&left>0){wood+=Math.min(left,5);states[id]={left:Math.max(0,left-5),until:now+300000};try{localStorage.setItem('ver-sacrum-def:nature:v3',JSON.stringify({wood,zones:Object.entries(states)}))}catch{}$('nature-note').textContent='+5 legna'}else $('nature-note').textContent='Nessun legno disponibile'}dirty=true}if(performance.now()-lastMove>100||e.type!=='pointerup')vx=vy=0}
+function hud(now){if(now-lastHUD<180)return;lastHUD=now;
+ if(!$('info').hidden){const [lon,lat]=inverse(view.x,view.y),s=inspectAt(...(selected||[view.x,view.y])),n=85/view.zoom,p=10**Math.floor(Math.log10(n)),m=[1,2,5].map(x=>x*p).filter(x=>x<=n).pop()||p/2;
+ $('coords').textContent=lat.toFixed(5)+'° N · '+lon.toFixed(5)+'° E';$('bar').style.width=m*view.zoom+'px';$('scale').textContent=(m>=1000?m/1000+' km':m+' m')+' · '+(view.tilt?'3D':'Piana');
+ $('biome').textContent=s.kind||s.biome;$('patch-count').textContent=(s.local?'Mappa statica 64 m':'Mappa nazionale · stima')+' · '+(fps?Math.round(fps)+' FPS (render)':'fermo');
+ $('terrain-result').textContent=Math.round(s.height)+' m · '+s.slope.toFixed(1)+'% · '+(s.walk?'Percorribile':'Bloccato')+' · '+(s.build?'Edificabile':'Non edificabile')+' · '+(s.resources.join(', ')||'Nessuna risorsa rilevata');
+ }
+ renderPanel();
+}
+let panelSignature='',toastTimer=0;
+function notice(message){$('early-toast').textContent=message;$('early-toast').hidden=!message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('early-toast').hidden=true,3600)}
+function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b}
+function line(parent,text){const p=document.createElement('div');p.textContent=text;parent.append(p);return p}
+function deselect(){selection=EG.emptySelection();cancelDraft();renderPanel(true);dirty=true}
+function changeSelection(s){selection=s;cancelDraft();renderPanel(true);dirty=true}
+function renderPanel(force=false){
+ const panel=$('early-panel'),body=$('early-body');
+ const units=(game?.units||[]).filter(u=>selection.units.includes(u.id)&&!u.inside),b=game?.buildings.find(b=>b.id===selection.building);
+ if(selection.units.length!==units.length)selection.units=units.map(u=>u.id);
+ if(selection.building&&!b)selection.building=null;
+ if(!units.length&&!b){panel.hidden=true;panelSignature='';return}
+ panel.hidden=chooser;
+ const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,EG.activity(u)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants,b.managerId],game.wood,chooser]);
+ if(!force&&sig===panelSignature)return;panelSignature=sig;body.replaceChildren();
+ $('early-title').textContent=units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
+ line(body,'Legna del gruppo: '+game.wood);
+ if(units.length===1){
+  const u=units[0];line(body,'ID '+u.id+' · '+EG.activity(u));line(body,'Forza '+u.stats.STR+' · Intelligenza '+u.stats.INT+' · Stamina '+u.stats.STA);
+  line(body,'HP '+u.hp+'/'+u.maxHp+' · Total Level '+EG.formatSkill(EG.totalLevel(u)));
+  for(const [key,label] of Object.entries(EG.SKILLS))line(body,label+': '+EG.formatSkill(u.skills[key]));
+  line(body,'Tocca il terreno per muoverti, il bosco per raccogliere, un edificio per entrare.');
+  if(EG.canBuild(u)&&u.order?.type!=='build')button(body,'Costruisci',openChooser);
+  else if(!EG.canBuild(u))line(body,'Costruzione: soglia provvisoria 3,00');
+ }else if(units.length>1){for(const u of units)line(body,u.name+' · '+EG.activity(u))}
+ if(units.some(u=>u.order))button(body,'Annulla ordine / cantiere',()=>{for(const u of units)EG.cancelOrder(game,u);reserveSet();saveGame();renderPanel(true);dirty=true});
+ if(b){
+  const d=definition(b);line(body,d.w*d.h*25+' m² · '+(b.status==='site'?'Cantiere '+Math.floor(b.progress*100)+'%':'Completato'));
+  line(body,'Funzione: neutra');line(body,'Gestore: '+(b.managerId?game.units.find(u=>u.id===b.managerId)?.name:'nessuno'));
+  line(body,'Occupanti: '+b.occupants.length);
+  for(const id of b.occupants){
+   const u=game.units.find(u=>u.id===id);if(!u)continue;line(body,u.name);
+   button(body,'Fai uscire '+u.name,()=>{if(!EG.exitBuilding(game,u,b,world))notice('Nessun punto di uscita libero');saveGame();renderPanel(true);dirty=true});
+   if(b.managerId!==id)button(body,'Assegna gestione a '+u.name,()=>{EG.setManager(game,b,id);saveGame();renderPanel(true)});
+  }
+  if(b.managerId)button(body,'Revoca gestione',()=>{EG.setManager(game,b,null);saveGame();renderPanel(true)});
+ }
+}
+$('early-close').onclick=deselect;
+function projectUnit(u){const v=new THREE.Vector3(u.x-view.x,(surfaceHeight(u.x,u.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.85,-(u.y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]}
+function pickTarget(sx,sy,x,y){
+ let hit=null,best=Infinity;
+ if(view.zoom>=.8)for(const u of game?.units||[]){if(u.inside||!unitViews.get(u.id)?.root.visible)continue;const [px,py]=projectUnit(u),d=Math.hypot(sx-px,sy-py);if(Math.abs(sx-px)<=Math.max(9,view.zoom*.4)&&Math.abs(sy-py)<=Math.max(10,view.zoom*.85)&&d<best){hit=u;best=d}}
+ if(hit)return {kind:'unit',id:hit.id,x:hit.x,y:hit.y};
+ const objects=[...buildingViews.values()].map(v=>v.root).filter(o=>o.visible);
+ ptr.set(sx/W*2-1,1-sy/H*2);ray.setFromCamera(ptr,camera);
+ const hits=ray.intersectObjects(objects,true);
+ if(hits.length){let o=hits[0].object;while(o&&!o.userData.buildingId)o=o.parent;if(o)return {kind:'building',id:o.userData.buildingId,x,y}}
+ const b=game?.buildings.find(b=>lotContains(definition(b),b.a,b.b,x,y));if(b)return {kind:'building',id:b.id,x,y};
+ return {kind:world.forest(x,y)?'forest':'ground',x,y};
+}
+function mapTap(sx,sy,modified){
+ if(!game||!$('start-game').hidden)return;
+ if(modified){deselect();return}
+ const [x,y]=screenPoint(sx,sy);selected=[x,y];
+ if(grid&&buildType){moveDraft(x,y);return}
+ if(chooser)return;
+ const target=pickTarget(sx,sy,x,y);
+ const result=EG.dispatch(game,selection,target);
+ if(result.command){notice(EG.execute(game,result.command,world));reserveSet();saveGame();renderPanel(true)}
+ else changeSelection(result.selection);
+ dirty=true;
+}
+let pointers=new Map(),drag=false,vx=0,vy=0,lastMove=0,gesture=null,modPointer=null;
+const mod=$('mod');
+function setMod(active){mod.setAttribute('aria-pressed',String(active));if(!active)modPointer=null}
+mod.addEventListener('pointerdown',e=>{if(modPointer!==null)return;modPointer=e.pointerId;mod.setPointerCapture(e.pointerId);setMod(true);e.preventDefault()});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])mod.addEventListener(type,e=>{if(e.pointerId===modPointer)setMod(false)});
+function resetGesture(){pointers.clear();gesture=null;drag=false;vx=vy=0;$('selection-box').hidden=true}
+addEventListener('blur',()=>{setMod(false);resetGesture()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setMod(false);resetGesture();saveGame()}});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0&&e.button!==2)return;canvas.setPointerCapture(e.pointerId);
+ if(!pointers.size){drag=false;vx=vy=0;gesture={modified:e.button===2||modPointer!==null,start:[e.clientX,e.clientY],draft:grid&&!!draft};}
+ else {drag=true;gesture.modified=false;gesture.draft=false;gesture.pinch=true;$('selection-box').hidden=true}
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);lastMove=performance.now();e.preventDefault();
+});
+canvas.addEventListener('pointermove',e=>{
+ const old=pointers.get(e.pointerId);if(!old||!gesture)return;
+ const next=[e.clientX,e.clientY],dx=next[0]-old[0],dy=next[1]-old[1],now=performance.now(),dt=Math.max(8,now-lastMove);lastMove=now;
+ if(Math.hypot(next[0]-gesture.start[0],next[1]-gesture.start[1])>5)drag=true;
+ if(pointers.size===2){drag=true;vx=vy=0;const other=[...pointers].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old[0]-other[0],old[1]-other[1]),after=Math.hypot(next[0]-other[0],next[1]-other[1]);if(before>4)setZoom(view.zoom*after/before);pan(dx/2,dy/2)}
+ else if(gesture.modified&&drag){const b=$('selection-box'),[x,y]=gesture.start;b.hidden=false;Object.assign(b.style,{left:Math.min(x,next[0])+'px',top:Math.min(y,next[1])+'px',width:Math.abs(next[0]-x)+'px',height:Math.abs(next[1]-y)+'px'})}
+ else if(!gesture.modified&&drag&&!gesture.pinch){if(gesture.draft)moveDraft(...screenPoint(...next));else{pan(dx,dy);vx=.5*vx+.5*dx/dt;vy=.5*vy+.5*dy/dt}}
+ pointers.set(e.pointerId,next);
+});
+function end(e){
+ if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+ if(e.type!=='pointerup'){resetGesture();return}
+ if(pointers.size)return;
+ if(gesture&&game&&$('start-game').hidden){
+  if(gesture.modified&&drag&&!gesture.pinch){changeSelection(EG.selectBox(game,projectUnit,[...gesture.start,e.clientX,e.clientY]));vx=vy=0}
+  else if(!drag&&!gesture.pinch)mapTap(e.clientX,e.clientY,gesture.modified)
+ }
+ $('selection-box').hidden=true;gesture=null;
+ if(performance.now()-lastMove>100)vx=vy=0;
+}
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end);
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+let lastSave=0,savePending=false;
+function saveGame(){if(!game)return;try{localStorage.setItem(EG.SAVE_KEY,EG.encode(game));$('storage-warning').hidden=true;lastSave=performance.now();savePending=false}catch(e){$('storage-warning').textContent='Salvataggio non riuscito: '+e.message;$('storage-warning').hidden=false}}
+function centerGroup(){if(!game){setZoom(VILLAGE_ZOOM);return}const u=game.units.find(u=>selection.units.includes(u.id)&&!u.inside)||game.units.find(u=>!u.inside)||game.units[0];view.x=u.x;view.y=u.y;setZoom(VILLAGE_ZOOM)}
+function loadSession(g){game=g;deselect();reserveSet();$('start-game').hidden=true;centerGroup();saveGame();dirty=true}
+function showMenu(){cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
+$('game-menu').onclick=showMenu;
+$('resume-game').onclick=()=>{try{if(game){$('start-game').hidden=true;renderPanel(true);dirty=true;return}loadSession(EG.decode(localStorage.getItem(EG.SAVE_KEY),catalog))}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}};
+$('new-game').onclick=()=>{try{
+ let hasSave=!!game;try{hasSave=hasSave||!!localStorage.getItem(EG.SAVE_KEY)}catch{}
+ if(hasSave&&!confirm('Iniziare una nuova partita? Il salvataggio early game corrente verrà sostituito.'))return;
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+ loadSession(EG.createGame(seed,{x:start[0],y:start[1]},gameTerrain));
+ }catch(e){$('session-note').textContent=e.message}};
+addEventListener('pagehide',saveGame);
 $('epoch').onclick=()=>{ancient=!ancient;hydro=makeHydro(ancient?historicalRivers(coast.rivers,forward,inverse):coast.rivers);riverKey='';treeKey='';$('epoch').textContent=ancient?'1000 a.C.':'Oggi';$('epoch').title=ancient?historyNote:'Rete moderna Natural Earth';$('geo-source').textContent=ancient?'1000 a.C. indicativo · Po ricostruito':'Idrografia moderna · Natural Earth';dirty=true};
-$('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view.zoom/1.7);$('gamezoom').onclick=()=>setZoom(VILLAGE_ZOOM);$('reset').onclick=()=>{view.x=0;view.y=-50000;setZoom(Math.min(W,H)/1350000)};$('forest').onclick=()=>{[view.x,view.y]=start;setZoom(4)};$('iso').onclick=()=>{view.iso=!view.iso;$('iso').textContent=view.iso?'Rombi':'Quadrati';$('iso').setAttribute('aria-pressed',String(view.iso));dirty=true};$('relief').onclick=()=>{view.tilt=!view.tilt;$('relief').setAttribute('aria-pressed',String(view.tilt));dirty=true};
-$('grid').onclick=()=>{if(view.zoom<4)return;grid=!grid;if(grid){inspect=false;woodMode=false;$('inspect').setAttribute('aria-pressed','false');$('chop').setAttribute('aria-pressed','false')}syncBuild();dirty=true};$('inspect').onclick=()=>{grid=false;syncBuild();inspect=!inspect;woodMode=false;$('inspect').setAttribute('aria-pressed',String(inspect));$('chop').setAttribute('aria-pressed','false');dirty=true};$('chop').onclick=()=>{grid=false;syncBuild();woodMode=!woodMode;inspect=false;$('chop').setAttribute('aria-pressed',String(woodMode));$('inspect').setAttribute('aria-pressed','false');dirty=true};$('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
+$('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view.zoom/1.7);$('gamezoom').onclick=centerGroup;$('reset').onclick=()=>{view.x=0;view.y=-50000;setZoom(Math.min(W,H)/1350000)};
+$('relief').onclick=()=>{view.tilt=!view.tilt;$('relief').setAttribute('aria-pressed',String(view.tilt));dirty=true};
+$('inspect').onclick=()=>{const show=$('info').hidden;$('info').hidden=!show;$('source').hidden=!show;$('inspect').setAttribute('aria-pressed',String(show));dirty=true};
+$('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+(view.iso?(a-b)*Math.SQRT1_2:a),y+(view.iso?(a+b)*Math.SQRT1_2:b)).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2.5));if(n>2048)return false;for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n,[a,b]=toGrid(x,y);if(!inspectAt(x,y).walk||occupied.has(Math.floor(a)+':'+Math.floor(b)))return false;}return true}});
-window.addEventListener('resize',resize);resize();$('status').hidden=true;$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
+window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
 let visibleWater=false,lastWaterFrame=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(32,now-lastFrame||16);lastFrame=now;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();updateBuildings();updateVillager();visibleWater=detectWater();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){const before=game.buildings.length;const sim=EG.tick(game,dt/1000,world);if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();updateBuildings();updateVillager();visibleWater=detectWater();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
