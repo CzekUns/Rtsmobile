@@ -360,27 +360,61 @@ function loadSession(g){game=g;deselect();reserveSet();$('start-game').hidden=tr
 function showMenu(){cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
 $('game-menu').onclick=showMenu;
 $('resume-game').onclick=()=>{try{if(game){$('start-game').hidden=true;renderPanel(true);dirty=true;return}loadSession(EG.decode(localStorage.getItem(EG.SAVE_KEY),catalog))}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}};
-// Pick the starting terrain from measured classifications; do not generate artificial land.
-function findSpawnOrigin(){
- const def=genericCatalog.find(d=>d.id==='generic-small-basic-timber'),empty=new Set();
- const candidate=(x,y)=>{const t=gameTerrain(x,y);if(!t.code||t.code===1||!t.build)return false;const f=footprint(def,x,y);if(validate(def,f.a,f.b,empty,gameTerrain))return false;
-  for(const radius of [16,32,64,96])for(let i=0;i<8;i++){const a=i*Math.PI/4;if(world.forest(x+Math.cos(a)*radius,y+Math.sin(a)*radius))return true}
-  return false
- };
- for(let r=0;r<=768;r+=32){const n=r===0?1:Math.min(96,Math.ceil(2*Math.PI*r/32));for(let i=0;i<n;i++){const a=i*Math.PI*2/n,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(candidate(x,y))return {x,y}}}
- return {x:start[0],y:start[1]};
+// Find a viable starter from the existing geography, not a fixed mountain coordinate.
+// National raster is used only to shortlist nearby packs; detailed terrain verifies each candidate.
+function starterCandidates(){
+ const n=2048,step=2*EXT/n,bytes=national.bytes,ix=Math.floor((start[0]+EXT)/step),iy=Math.floor((EXT-start[1])/step),out=[];
+ const at=(i,j)=>{if(i<0||j<0||i>=n||j>=n)return {code:0,height:0};const k=(j*n+i)*4;return {code:bytes[k+2],height:Math.max(0,bytes[k]*256+bytes[k+1]-12000)}};
+ for(let j=iy-64;j<=iy+64;j++)for(let i=ix-64;i<=ix+64;i++){
+  const t=at(i,j);if(![12,26,27,29].includes(t.code)||t.height>=1250)continue;
+  const x=-EXT+(i+.5)*step,y=EXT-(j+.5)*step;if(!coastLand(x,y))continue;
+  const slope=Math.hypot(at(i+1,j).height-at(i-1,j).height,at(i,j+1).height-at(i,j-1).height)/(2*step);if(slope>.16)continue;
+  let forest=Infinity;for(let b=-3;b<=3;b++)for(let a=-3;a<=3;a++)if(at(i+a,j+b).code===25)forest=Math.min(forest,Math.hypot(a,b));
+  if(!Number.isFinite(forest))continue;
+  out.push({x,y,score:Math.hypot(x-start[0],y-start[1])+forest*1600+slope*10000+t.height*.8,key:Math.floor(x/REG)+':'+Math.floor(y/REG)});
+ }
+ out.sort((a,b)=>a.score-b.score);
+ const seen=new Set(),result=[];for(const p of out){if(seen.has(p.key))continue;seen.add(p.key);result.push(p);if(result.length>=8)break}return result;
 }
-async function prepareTerrain(){
- view.x=start[0];view.y=start[1];setZoom(VILLAGE_ZOOM);stream();
+function findSpawnOrigin(origin,seed){
+ const def=genericCatalog.find(d=>d.id==='generic-small-basic-timber'),empty=new Set();
+ const walk=(x,y)=>{const t=gameTerrain(x,y);return !!t.code&&t.walk&&!t.water&&t.code!==1};
+ const segment=(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;return true};
+ const candidate=(x,y)=>{
+  const t=gameTerrain(x,y);if(!t.code||!t.local||t.code===1||!t.build)return null;
+  const f=footprint(def,x,y);if(validate(def,f.a,f.b,empty,gameTerrain))return null;
+  // Require a reachable wooded point within the prototype order radius.
+  for(const radius of [16,32,48,64,80,96])for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,fx=x+Math.cos(a)*radius,fy=y+Math.sin(a)*radius,s=gameTerrain(fx,fy);
+   if(!s.local||!s.forest||!s.walk||s.water||!segment(x,y,fx,fy))continue;
+   try{const g=EG.createGame(seed,{x,y},gameTerrain);if(g.units.every(u=>Math.hypot(u.x-x,u.y-y)<12))return g}catch{}
+  }
+  return null;
+ };
+ for(let r=0;r<=1536;r+=32){const n=r===0?1:Math.min(128,Math.ceil(2*Math.PI*r/32));for(let i=0;i<n;i++){
+  const a=i*Math.PI*2/n,g=candidate(origin.x+Math.cos(a)*r,origin.y+Math.sin(a)*r);if(g)return g
+ }}
+ return null;
+}
+async function prepareTerrain(origin){
+ view.x=origin.x;view.y=origin.y;setZoom(VILLAGE_ZOOM);stream();
  const key=Math.floor(view.x/REG)+':'+Math.floor(view.y/REG);
- for(let i=0;i<80&&!local.has(key)&&!streamDisabled&&!(failed.get(key)>Date.now());i++)await new Promise(r=>setTimeout(r,100));
+ for(let i=0;i<100&&!local.has(key)&&!streamDisabled&&!(failed.get(key)>Date.now());i++)await new Promise(r=>setTimeout(r,100));
+ return local.has(key);
 }
 $('new-game').onclick=async()=>{const btn=$('new-game');btn.disabled=true;$('resume-game').disabled=true;try{
  let hasSave=!!game;try{hasSave=hasSave||!!localStorage.getItem(EG.SAVE_KEY)}catch{}
  if(hasSave&&!confirm('Iniziare una nuova partita? Il salvataggio early game corrente verrà sostituito.'))return;
- $('session-note').textContent='Verifica del terreno iniziale…';await prepareTerrain();
- const seed=crypto.getRandomValues(new Uint32Array(1))[0],origin=findSpawnOrigin();
- loadSession(EG.createGame(seed,origin,gameTerrain));
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0],candidates=starterCandidates();
+ if(!candidates.length)throw Error('Nessuna zona iniziale individuata nei dati geografici');
+ for(let i=0;i<candidates.length;i++){
+  $('session-note').textContent='Ricerca di terreno e bosco raggiungibile ('+(i+1)+'/'+candidates.length+')…';
+  if(!await prepareTerrain(candidates[i]))continue;
+  const g=findSpawnOrigin(candidates[i],seed);
+  if(g){loadSession(g);return}
+  await new Promise(r=>setTimeout(r,0));
+ }
+ throw Error('Nessun terreno iniziale verificato. Riprova Nuova partita dopo il caricamento dei dati locali.');
  }catch(e){$('session-note').textContent=e.message}finally{btn.disabled=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}}};
 addEventListener('pagehide',saveGame);
 $('epoch').onclick=()=>{ancient=!ancient;hydro=makeHydro(ancient?historicalRivers(coast.rivers,forward,inverse):coast.rivers);riverKey='';treeKey='';$('epoch').textContent=ancient?'1000 a.C.':'Oggi';$('epoch').title=ancient?historyNote:'Rete moderna Natural Earth';$('geo-source').textContent=ancient?'1000 a.C. indicativo · Po ricostruito':'Idrografia moderna · Natural Earth';dirty=true};
