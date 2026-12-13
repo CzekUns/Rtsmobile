@@ -180,3 +180,13 @@ export function tick(game,seconds,world,now=Date.now()){
  }
  return {changed,events};
 }
+
+// P5: no freely chosen function; a manager must actually be inside.
+export function setManager(game,b,id){
+ if(b.status!=='complete')return false;
+ if(id===null){b.managerId=null;b.function='none';return true}
+ const u=game.units.find(u=>u.id===id&&u.inside===b.id);
+ if(!u||!b.occupants.includes(id))return false;
+ b.managerId=id;b.function='none';return true;
+}
+export function activity(u){return u.inside?'All’interno':({move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna',build:'Costruzione'}[u.order?.type]||'Disponibile')}
