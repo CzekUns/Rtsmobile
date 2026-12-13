@@ -196,6 +196,7 @@ function cancelDraft(){draft=null;buildType=null;builderId=null;chooser=false;gr
 const selectedBuilder=()=>selection.units.length===1?game?.units.find(u=>u.id===selection.units[0]):null;
 function openChooser(){const u=selectedBuilder();if(!EG.canBuild(u)||u.order?.type==='build')return;cancelDraft();chooser=true;builderId=u.id;$('build-menu').hidden=false;$('build-catalog').hidden=false;$('build-status').textContent='Scegli una struttura';$('build-confirm').hidden=true;updateChoice();renderPanel(true)}
 function chooseBuilding(def){
+ if(!def)return;
  const u=selectedBuilder();if(!chooser||!EG.canBuild(u)||u.id!==builderId)return;
  if(EG.buildCost(def)===null){$('build-status').textContent='Materiali o tecniche non ancora disponibili nell’early game';return}
  removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
@@ -344,7 +345,7 @@ function end(e){
  if(e.type!=='pointerup'){resetGesture();return}
  if(pointers.size)return;
  if(gesture&&game&&$('start-game').hidden){
-  if(gesture.modified&&drag&&!gesture.pinch){changeSelection(EG.selectBox(game,projectUnit,[...gesture.start,e.clientX,e.clientY]));vx=vy=0}
+  if(gesture.modified&&drag&&!gesture.pinch){changeSelection(view.zoom>=.8?EG.selectBox(game,projectUnit,[...gesture.start,e.clientX,e.clientY]):EG.emptySelection());vx=vy=0}
   else if(!drag&&!gesture.pinch)mapTap(e.clientX,e.clientY,gesture.modified)
  }
  $('selection-box').hidden=true;gesture=null;
@@ -359,12 +360,28 @@ function loadSession(g){game=g;deselect();reserveSet();$('start-game').hidden=tr
 function showMenu(){cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
 $('game-menu').onclick=showMenu;
 $('resume-game').onclick=()=>{try{if(game){$('start-game').hidden=true;renderPanel(true);dirty=true;return}loadSession(EG.decode(localStorage.getItem(EG.SAVE_KEY),catalog))}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}};
-$('new-game').onclick=()=>{try{
+// Pick the starting terrain from measured classifications; do not generate artificial land.
+function findSpawnOrigin(){
+ const def=genericCatalog.find(d=>d.id==='generic-small-basic-timber'),empty=new Set();
+ const candidate=(x,y)=>{const t=gameTerrain(x,y);if(!t.code||t.code===1||!t.build)return false;const f=footprint(def,x,y);if(validate(def,f.a,f.b,empty,gameTerrain))return false;
+  for(const radius of [16,32,64,96])for(let i=0;i<8;i++){const a=i*Math.PI/4;if(world.forest(x+Math.cos(a)*radius,y+Math.sin(a)*radius))return true}
+  return false
+ };
+ for(let r=0;r<=768;r+=32){const n=r===0?1:Math.min(96,Math.ceil(2*Math.PI*r/32));for(let i=0;i<n;i++){const a=i*Math.PI*2/n,x=start[0]+Math.cos(a)*r,y=start[1]+Math.sin(a)*r;if(candidate(x,y))return {x,y}}}
+ return {x:start[0],y:start[1]};
+}
+async function prepareTerrain(){
+ view.x=start[0];view.y=start[1];setZoom(VILLAGE_ZOOM);stream();
+ const key=Math.floor(view.x/REG)+':'+Math.floor(view.y/REG);
+ for(let i=0;i<80&&!local.has(key)&&!streamDisabled&&!(failed.get(key)>Date.now());i++)await new Promise(r=>setTimeout(r,100));
+}
+$('new-game').onclick=async()=>{const btn=$('new-game');btn.disabled=true;$('resume-game').disabled=true;try{
  let hasSave=!!game;try{hasSave=hasSave||!!localStorage.getItem(EG.SAVE_KEY)}catch{}
  if(hasSave&&!confirm('Iniziare una nuova partita? Il salvataggio early game corrente verrà sostituito.'))return;
- const seed=crypto.getRandomValues(new Uint32Array(1))[0];
- loadSession(EG.createGame(seed,{x:start[0],y:start[1]},gameTerrain));
- }catch(e){$('session-note').textContent=e.message}};
+ $('session-note').textContent='Verifica del terreno iniziale…';await prepareTerrain();
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0],origin=findSpawnOrigin();
+ loadSession(EG.createGame(seed,origin,gameTerrain));
+ }catch(e){$('session-note').textContent=e.message}finally{btn.disabled=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}}};
 addEventListener('pagehide',saveGame);
 $('epoch').onclick=()=>{ancient=!ancient;hydro=makeHydro(ancient?historicalRivers(coast.rivers,forward,inverse):coast.rivers);riverKey='';treeKey='';$('epoch').textContent=ancient?'1000 a.C.':'Oggi';$('epoch').title=ancient?historyNote:'Rete moderna Natural Earth';$('geo-source').textContent=ancient?'1000 a.C. indicativo · Po ricostruito':'Idrografia moderna · Natural Earth';dirty=true};
 $('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view.zoom/1.7);$('gamezoom').onclick=centerGroup;$('reset').onclick=()=>{view.x=0;view.y=-50000;setZoom(Math.min(W,H)/1350000)};
@@ -373,7 +390,7 @@ $('inspect').onclick=()=>{const show=$('info').hidden;$('info').hidden=!show;$('
 $('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
 window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+(view.iso?(a-b)*Math.SQRT1_2:a),y+(view.iso?(a+b)*Math.SQRT1_2:b)).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2.5));if(n>2048)return false;for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n,[a,b]=toGrid(x,y);if(!inspectAt(x,y).walk||occupied.has(Math.floor(a)+':'+Math.floor(b)))return false;}return true}});
 window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
-let visibleWater=false,lastWaterFrame=0;
+let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){const before=game.buildings.length;const sim=EG.tick(game,dt/1000,world);if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;cameraUpdate();updateRiver();updateTrees();updateBuildings();updateVillager();visibleWater=detectWater();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
