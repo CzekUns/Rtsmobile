@@ -190,3 +190,34 @@ export function setManager(game,b,id){
  b.managerId=id;b.function='none';return true;
 }
 export function activity(u){return u.inside?'All’interno':({move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna',build:'Costruzione'}[u.order?.type]||'Disponibile')}
+
+// P6: dedicated save namespace; old geography sandbox saves remain untouched.
+export const SAVE_KEY='ver-sacrum-def:early-game:v1';
+export function encode(game){return JSON.stringify(game)}
+export function decode(raw,catalog){
+ const g=JSON.parse(raw);
+ if(g?.version!==1||!Number.isInteger(g.seed)||!Array.isArray(g.units)||!g.units.length||!Array.isArray(g.buildings)||!Number.isInteger(g.wood)||g.wood<0||!Number.isInteger(g.nextBuilding)||g.nextBuilding<1||!g.zones||typeof g.zones!=='object')throw Error('Salvataggio early game non valido');
+ const ids=new Set(),lots=new Set(),buildingIds=new Set(),defs=new Map(catalog.map(d=>[d.id,d]));
+ const range=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+ for(const u of g.units){
+  if(typeof u.id!=='string'||ids.has(u.id)||!Number.isFinite(u.x)||!Number.isFinite(u.y)||typeof u.name!=='string'||!['STR','INT','STA'].every(k=>range(u.stats?.[k],0,100))||!Object.keys(SKILLS).every(k=>range(u.skills?.[k],0,CONFIG.skillMax))||u.maxHp!==Math.max(1,u.stats.STR+u.stats.STA)||!range(u.hp,0,u.maxHp))throw Error('Unità non valida');
+  ids.add(u.id);
+ }
+ for(const b of g.buildings){
+  const d=defs.get(b.catalogId);
+  if(!d||typeof b.id!=='string'||!/^b[1-9][0-9]*$/.test(b.id)||Number(b.id.slice(1))>=g.nextBuilding||buildingIds.has(b.id)||!Number.isSafeInteger(b.a)||!Number.isSafeInteger(b.b)||!['site','complete'].includes(b.status)||!Array.isArray(b.occupants)||!Number.isFinite(b.progress)||b.progress<0||b.progress>1||b.function!=='none'||b.cost!==buildCost(d)||b.cost===null)throw Error('Edificio non valido');
+  buildingIds.add(b.id);
+  for(let i=0;i<d.w;i++)for(let j=0;j<d.h;j++){const k=(b.a+i)+':'+(b.b+j);if(lots.has(k))throw Error('Lotti sovrapposti');lots.add(k)}
+  if(new Set(b.occupants).size!==b.occupants.length||b.occupants.some(id=>!g.units.some(u=>u.id===id&&u.inside===b.id))||(b.managerId!==null&&!b.occupants.includes(b.managerId)))throw Error('Occupanti non validi');
+  if(b.status==='site'&&(b.occupants.length||b.managerId!==null||!g.units.some(u=>u.id===b.builderId&&!u.inside&&u.order?.type==='build'&&u.order.building===b.id)))throw Error('Cantiere non valido');
+ }
+ for(const u of g.units){
+  if(u.inside!==null&&!g.buildings.some(b=>b.status==='complete'&&b.id===u.inside&&b.occupants.includes(u.id)))throw Error('Posizione interna non valida');
+  const o=u.order;if(o&&(!['move','enter','gather','build'].includes(o.type)||u.inside||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))))throw Error('Ordine non valido');
+  if(o?.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&b.builderId===u.id))throw Error('Ordine cantiere non valido');
+  if(o?.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'))throw Error('Ingresso non valido');
+  if(o?.type==='gather'&&(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)||!Number.isFinite(o.remaining)))throw Error('Raccolta non valida');
+ }
+ for(const [key,z] of Object.entries(g.zones))if(!/^-?[0-9]+:-?[0-9]+$/.test(key)||!range(z?.left,0,CONFIG.zoneCapacity)||!Number.isFinite(z.until))throw Error('Zona non valida');
+ return g;
+}
