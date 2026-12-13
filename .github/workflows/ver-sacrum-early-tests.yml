@@ -1,0 +1,71 @@
+name: Ver Sacrum Early Game verification
+on:
+  push:
+    branches: [early-game-p1-p6]
+    paths:
+      - 'ver-sacrum-def/**'
+      - '.github/workflows/ver-sacrum-early-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ver-sacrum-early-tests
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node tests and module syntax
+        run: |
+          node --check ver-sacrum-def/gaia-engine.mjs
+          node --check ver-sacrum-def/gaia-buildings.mjs
+          node --test ver-sacrum-def/tools/test_early_game.mjs
+      - name: Restore existing national geography (no rebuild)
+        uses: actions/cache/restore@v4
+        with:
+          path: ver-sacrum-def/data/geography-*
+          key: ver-sacrum-real-geography-v2-${{ hashFiles('ver-sacrum-def/tools/build_real_geography.py') }}
+      - name: Restore existing static world (no rebuild)
+        uses: actions/cache/restore@v4
+        with:
+          path: ver-sacrum-def/data/world64
+          key: ver-sacrum-world64-v1-${{ hashFiles('ver-sacrum-def/tools/build_world64.py') }}
+      - name: Require actual existing geography
+        run: |
+          test -s ver-sacrum-def/data/geography-data.png
+          test -s ver-sacrum-def/data/geography-meta.json
+          test -s ver-sacrum-def/data/world64/manifest.json
+      - name: Prepare baseline from unchanged main commit
+        run: |
+          git worktree add --detach /tmp/ver-sacrum-baseline 25b08988df9479870505b348c94919c28fa0cb95
+          for p in geography-data.png geography-meta.json geography-render.png world64; do
+            if [ -e "$PWD/ver-sacrum-def/data/$p" ] && [ ! -e "/tmp/ver-sacrum-baseline/ver-sacrum-def/data/$p" ]; then
+              ln -s "$PWD/ver-sacrum-def/data/$p" "/tmp/ver-sacrum-baseline/ver-sacrum-def/data/$p"
+            fi
+          done
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0 three@0.170.0
+          npx playwright install --with-deps chromium
+      - name: Baseline and early game on desktop and touch
+        run: |
+          python -m http.server 8000 --bind 127.0.0.1 >/tmp/ver-sacrum-current-http.log 2>&1 &
+          python -m http.server 8001 --bind 127.0.0.1 --directory /tmp/ver-sacrum-baseline >/tmp/ver-sacrum-base-http.log 2>&1 &
+          node ver-sacrum-def/tools/test_early_browser.mjs
+      - name: Upload browser observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ver-sacrum-early-browser
+          path: |
+            /tmp/ver-sacrum-browser/
+            /tmp/ver-sacrum-current-http.log
+            /tmp/ver-sacrum-base-http.log
+          if-no-files-found: ignore
