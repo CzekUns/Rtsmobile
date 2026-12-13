@@ -10,11 +10,11 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function createGame(seed,origin,terrain,count=CONFIG.count){
  const rng=random(seed),int=(a,b)=>a+Math.floor(rng()*(b-a+1)),units=[];
  // Deterministic search, bounded to 1 km; no fabricated land.
- for(let ring=0;ring<=1000&&units.length<count;ring+=CONFIG.spacing){
-  const n=ring===0?1:Math.max(8,Math.ceil(2*Math.PI*ring/CONFIG.spacing));
+ for(let ring=0;ring<=1000&&units.length<count;ring+=ring<24?CONFIG.spacing:32){
+  const n=ring===0?1:Math.min(96,Math.max(8,Math.ceil(2*Math.PI*ring/CONFIG.spacing)));
   for(let i=0;i<n&&units.length<count;i++){
    const angle=i*2*Math.PI/n,p={x:origin.x+Math.cos(angle)*ring,y:origin.y+Math.sin(angle)*ring};
-   const t=terrain(p.x,p.y);if(!t.code||!t.walk||t.water||units.some(u=>distance(u,p)<CONFIG.spacing-.001))continue;
+   const t=terrain(p.x,p.y);if(!t.code||t.code===1||!t.walk||t.water||units.some(u=>distance(u,p)<CONFIG.spacing-.001))continue;
    const stats={STR:int(CONFIG.statMin,CONFIG.statMax),INT:int(CONFIG.statMin,CONFIG.statMax),STA:int(CONFIG.statMin,CONFIG.statMax)};
    const hp=Math.max(1,stats.STR+stats.STA);
    units.push({id:'u'+(units.length+1),name:'Giovane '+(units.length+1),...p,stats,skills:{build:int(0,CONFIG.initialSkillMax),wood:int(0,CONFIG.initialSkillMax)},hp,maxHp:hp,inside:null,order:null});
@@ -96,7 +96,7 @@ export function enterOrder(u,b,world){
  if(!b||b.status!=='complete'||u.inside)return false;
  const path=approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};return true;
 }
-export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside)return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
+export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside||b.occupants.includes(u.id))return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
 export function exitBuilding(game,u,b,world){
  if(u.inside!==b.id)return false;
  const p=world.access(b).find(p=>world.walk(p.x,p.y)&&!game.units.some(v=>!v.inside&&distance(v,p)<1));
@@ -131,7 +131,7 @@ export function constructionReason(game,u,def,a,b,world){
 export function startBuild(game,u,def,a,b,world){
  const reason=constructionReason(game,u,def,a,b,world);if(reason)return reason;
  const site={id:'b'+game.nextBuilding,catalogId:def.id,a,b,status:'site',cost:buildCost(def),progress:0,builderId:u.id,occupants:[],managerId:null,function:'none'};
- const path=approach(u,world.access(site),world);if(!path)return 'Lotto non raggiungibile (limite percorso locale '+CONFIG.maxDistance+' m)';
+ const path=approach(u,world.access(site),world.withLot?world.withLot(def,a,b):world);if(!path)return 'Lotto non raggiungibile (limite percorso locale '+CONFIG.maxDistance+' m)';
  // Reserve synchronously before any future orders.
  cancelOrder(game,u);game.nextBuilding++;game.wood-=site.cost;game.buildings.push(site);u.order={type:'build',building:site.id,path};
  return '';
@@ -159,9 +159,10 @@ export function tick(game,seconds,world,now=Date.now()){
  let changed=false,events=[];
  for(const u of game.units){
   if(!u.order||u.inside)continue;changed=true;
-  const order=u.order,result=advance(u,seconds,world);
+  const order=u.order,wasMoving=!!order.path?.length,result=advance(u,seconds,world);
   if(result==='blocked'){cancelOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
+  if(wasMoving&&(order.type==='gather'||order.type==='build'))continue;
   if(order.type==='move'){u.order=null;continue}
   if(order.type==='enter'){const b=game.buildings.find(v=>v.id===order.building);if(!finishEnter(u,b))u.order=null;continue}
   if(order.type==='gather'){
