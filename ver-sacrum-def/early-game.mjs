@@ -24,3 +24,19 @@ export function createGame(seed,origin,terrain,count=CONFIG.count){
  if(!units.some(canBuild))units[0].skills.build=CONFIG.builderMin;
  return {version:1,seed:seed>>>0,units,buildings:[],wood:0,zones:{},nextBuilding:1};
 }
+
+// P2: one selection and one order dispatcher; UI gestures do not mutate simulation.
+export const emptySelection=()=>({units:[],building:null});
+export function selectBox(game,project,rect){
+ const [x0,y0,x1,y1]=rect;return {building:null,units:game.units.filter(u=>!u.inside).filter(u=>{const [x,y]=project(u);return x>=Math.min(x0,x1)&&x<=Math.max(x0,x1)&&y>=Math.min(y0,y1)&&y<=Math.max(y0,y1)}).map(u=>u.id)};
+}
+export function dispatch(game,selection,target,modified=false){
+ if(modified)return {selection:emptySelection(),command:null};
+ if(selection.units.length){
+  const type=target.kind==='enemy'?'attack':target.kind==='building'?'enter':target.kind==='forest'?'gather':'move';
+  return {selection,command:{type,units:[...selection.units],target}};
+ }
+ if(target.kind==='unit'&&game.units.some(u=>u.id===target.id&&!u.inside))return {selection:{units:[target.id],building:null},command:null};
+ if(target.kind==='building')return {selection:{units:[],building:target.id},command:null};
+ return {selection:emptySelection(),command:null};
+}
