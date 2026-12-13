@@ -18,3 +18,6 @@ Commit 65b81a3721570c3ae339b46476cce867afb14bab. Legna comune, 5 per raccolta in
 
 ## P5 — Edificio neutro (logica pura)
 Commit 13cee0a06a348035e60582c8ac76adb11ba4e35f. ID istanza separato dal catalogo, occupanti e gestore, funzione sempre neutra in assenza delle specializzazioni future. Assegnazione solo a occupante, uscita revoca gestione. Fixture JS PASS. Nessuna produzione o addestramento.
+
+## P6 — Persistenza (logica pura)
+Commit 7dd91334684df59f93e28bebb11443fa50770278. Namespace early-game:v1 separato, nessuna migrazione distruttiva di buildings:v1 e nature:v3. Ordini/cantieri serializzati e riprendibili; verifica riferimenti, occupanti e lotti. Roundtrip e ripresa cantiere senza nuovo addebito, salvataggio malformato rifiutato PASS. Da collegare a storage e UI.
