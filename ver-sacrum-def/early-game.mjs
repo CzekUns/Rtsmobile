@@ -44,16 +44,18 @@ export function dispatch(game,selection,target,modified=false){
 // P3: bounded local A*, metric movement, no teleportation.
 export function route(from,to,walk,segment){
  if(!Number.isFinite(to.x)||!Number.isFinite(to.y)||distance(from,to)>CONFIG.maxDistance)return null;
- if(!walk(to.x,to.y))return null;
+ if(!walk(from.x,from.y)||!walk(to.x,to.y))return null;
  if(segment(from.x,from.y,to.x,to.y))return [{x:to.x,y:to.y}];
  const step=CONFIG.step,key=(x,y)=>x+':'+y,point=(x,y)=>({x:from.x+x*step,y:from.y+y*step});
- const open=[{i:0,j:0,g:0,f:distance(from,to),prev:null}],best=new Map([['0:0',0]]);
+ const open=[{i:0,j:0,g:0,f:distance(from,to),prev:null}],best=new Map([['0:0',0]]),passable=new Map(),edges=new Map();
+ const cellWalk=(i,j,p)=>{const k=key(i,j);if(!passable.has(k))passable.set(k,walk(p.x,p.y));return passable.get(k)};
+ const edgeWalk=(a,b,p,q)=>{const k=a<b?a+'|'+b:b+'|'+a;if(!edges.has(k))edges.set(k,segment(p.x,p.y,q.x,q.y));return edges.get(k)};
  for(let count=0;open.length&&count<2400;count++){
   open.sort((a,b)=>a.f-b.f);const n=open.shift(),p=point(n.i,n.j);
   if(n.g!==best.get(key(n.i,n.j)))continue;
   if(distance(p,to)<=step*2&&segment(p.x,p.y,to.x,to.y)){const out=[{x:to.x,y:to.y}];let q=n;while(q.prev){out.unshift(point(q.i,q.j));q=q.prev}return out}
   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
-   const i=n.i+di,j=n.j+dj,next=point(i,j);if(distance(from,next)>CONFIG.maxDistance+12||!walk(next.x,next.y)||!segment(p.x,p.y,next.x,next.y))continue;
+   const i=n.i+di,j=n.j+dj,next=point(i,j);if(distance(from,next)>CONFIG.maxDistance+12||!cellWalk(i,j,next)||!edgeWalk(key(n.i,n.j),key(i,j),p,next))continue;
    const g=n.g+Math.hypot(di,dj)*step,k=key(i,j);if(g>=(best.get(k)??Infinity))continue;best.set(k,g);open.push({i,j,g,f:g+distance(next,to),prev:n});
   }
  }
@@ -84,7 +86,8 @@ export function advance(u,seconds,world){
 export function groupTargets(game,ids,target,world){
  const chosen=[];return ids.map((id,i)=>{
   const u=game.units.find(v=>v.id===id&&!v.inside);if(!u)return null;
-  for(let n=0;n<64;n++){
+  if(distance(u,target)>CONFIG.maxDistance+10)return null;
+  for(let n=0;n<8;n++){
    const k=i+n,angle=k*2.39996323,r=k===0?0:CONFIG.spacing*Math.sqrt(k),p={x:target.x+Math.cos(angle)*r,y:target.y+Math.sin(angle)*r};
    if(chosen.some(q=>distance(p,q)<1.2))continue;
    const path=route(u,p,world.walk,world.segment);if(path){chosen.push(p);return {u,path}}
@@ -156,6 +159,7 @@ export function execute(game,command,world,now=Date.now()){
  return count?count+' ordine/i assegnato/i':'Bersaglio non disponibile o non raggiungibile (max '+CONFIG.maxDistance+' m)';
 }
 export function tick(game,seconds,world,now=Date.now()){
+ if(!Number.isFinite(seconds)||seconds<=0)return {changed:false,events:[]};
  let changed=false,events=[];
  for(const u of game.units){
   if(!u.order||u.inside)continue;changed=true;
@@ -210,6 +214,7 @@ export function decode(raw,catalog){
   buildingIds.add(b.id);
   for(let i=0;i<d.w;i++)for(let j=0;j<d.h;j++){const k=(b.a+i)+':'+(b.b+j);if(lots.has(k))throw Error('Lotti sovrapposti');lots.add(k)}
   if(new Set(b.occupants).size!==b.occupants.length||b.occupants.some(id=>!g.units.some(u=>u.id===id&&u.inside===b.id))||(b.managerId!==null&&!b.occupants.includes(b.managerId)))throw Error('Occupanti non validi');
+  if(b.status==='complete'&&(b.progress!==1||b.builderId!==null))throw Error('Edificio completo non valido');
   if(b.status==='site'&&(b.occupants.length||b.managerId!==null||!g.units.some(u=>u.id===b.builderId&&!u.inside&&u.order?.type==='build'&&u.order.building===b.id)))throw Error('Cantiere non valido');
  }
  for(const u of g.units){
