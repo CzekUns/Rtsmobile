@@ -16,7 +16,7 @@ async function open(url,viewport,touch,label){
  await context.route('https://cdn.jsdelivr.net/npm/three@0.170.0/build/**',async route=>{
   const name=new URL(route.request().url()).pathname.split('/').pop();
   if(!/^[a-zA-Z0-9._-]+$/.test(name))return route.abort();
-  try{await route.fulfill({path:path.resolve('node_modules/three/build',name),contentType:'text/javascript'})}catch{await route.abort()}
+  try{await route.fulfill({path:path.resolve('node_modules/three/build',name),contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}})}catch{await route.abort()}
  });
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
@@ -50,7 +50,7 @@ async function pinch(s){
 async function baseline(viewport,touch){
  const s=await open(base,viewport,touch,'baseline-'+viewport.width),p=s.page;
  try{
-  await s.control('reset');await p.waitForTimeout(400);await s.control('gamezoom');
+  await s.control('reset');await p.waitForTimeout(400);await s.control('forest');await s.control('gamezoom');
   await p.waitForTimeout(1500);
   await s.control('inspect');await drag(s,viewport.width*.55,viewport.height*.48,viewport.width*.65,viewport.height*.55);
   await p.waitForTimeout(250);metrics.push({label:s.label,observed:await p.locator('#patch-count').textContent()});
