@@ -6,3 +6,6 @@ Baseline statica: codice e UI ispezionati; browser reale, FPS e dispositivo fisi
 
 ## P1 — Modello dati
 Commit 6e4604f65c6aeeca8d08b1bca95f641805f8a182. early-game.mjs: seed LCG, 5 giovani, stat 20–50, skill 0–10,00, HP STR+STA, soglia costruzione 3,00 e incremento 0,25 (temporanei). Test JS eseguiti: riproducibilità, ID, range, HP, Total Level, cap, zero edifici/legna PASS. Spawn cerca terreno valido a distanza minima 2 m. Rendering e verifica su geografia effettiva da integrare/verificare, non DoD.
+
+## P2 — Selezione (logica pura)
+Commit 4b85afc3062fb05df90ddae1e2d36d69fecb441c. Dispatcher centralizzato; MOD tap azzera; box di 10 giovani, ordine move/enter/attack placeholder e singola selezione verificati in fixture JS PASS. Input canvas e schede da collegare e verificare nel browser; non ancora milestone completa.
