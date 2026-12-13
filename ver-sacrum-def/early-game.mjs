@@ -40,3 +40,65 @@ export function dispatch(game,selection,target,modified=false){
  if(target.kind==='building')return {selection:{units:[],building:target.id},command:null};
  return {selection:emptySelection(),command:null};
 }
+
+// P3: bounded local A*, metric movement, no teleportation.
+export function route(from,to,walk,segment){
+ if(!Number.isFinite(to.x)||!Number.isFinite(to.y)||distance(from,to)>CONFIG.maxDistance)return null;
+ if(!walk(to.x,to.y))return null;
+ if(segment(from.x,from.y,to.x,to.y))return [{x:to.x,y:to.y}];
+ const step=CONFIG.step,key=(x,y)=>x+':'+y,point=(x,y)=>({x:from.x+x*step,y:from.y+y*step});
+ const open=[{i:0,j:0,g:0,f:distance(from,to),prev:null}],best=new Map([['0:0',0]]);
+ for(let count=0;open.length&&count<2400;count++){
+  open.sort((a,b)=>a.f-b.f);const n=open.shift(),p=point(n.i,n.j);
+  if(n.g!==best.get(key(n.i,n.j)))continue;
+  if(distance(p,to)<=step*2&&segment(p.x,p.y,to.x,to.y)){const out=[{x:to.x,y:to.y}];let q=n;while(q.prev){out.unshift(point(q.i,q.j));q=q.prev}return out}
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+   const i=n.i+di,j=n.j+dj,next=point(i,j);if(distance(from,next)>CONFIG.maxDistance+12||!walk(next.x,next.y)||!segment(p.x,p.y,next.x,next.y))continue;
+   const g=n.g+Math.hypot(di,dj)*step,k=key(i,j);if(g>=(best.get(k)??Infinity))continue;best.set(k,g);open.push({i,j,g,f:g+distance(next,to),prev:n});
+  }
+ }
+ return null;
+}
+export function approach(unit,candidates,world){
+ for(const p of [...candidates].sort((a,b)=>distance(unit,a)-distance(unit,b))){
+  if(!world.walk(p.x,p.y))continue;const path=route(unit,p,world.walk,world.segment);if(path)return path;
+ }
+ return null;
+}
+export function moveOrder(u,target,world){
+ const path=route(u,target,world.walk,world.segment);if(!path)return false;
+ u.order={type:'move',path};return true;
+}
+export function advance(u,seconds,world){
+ if(!u.order)return 'idle';
+ const path=u.order.path;let budget=CONFIG.speed*seconds;
+ while(path?.length){
+  const next=path[0],d=distance(u,next);
+  if(d<1e-6){path.shift();continue}
+  const f=Math.min(1,budget/d),x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f;
+  if(!world.segment(u.x,u.y,x,y))return 'blocked';
+  u.x=x;u.y=y;budget-=d*f;if(f<1)return 'moving';path.shift();if(budget<=1e-8&&path.length)return 'moving';
+ }
+ return 'arrived';
+}
+export function groupTargets(game,ids,target,world){
+ const chosen=[];return ids.map((id,i)=>{
+  const u=game.units.find(v=>v.id===id&&!v.inside);if(!u)return null;
+  for(let n=0;n<64;n++){
+   const k=i+n,angle=k*2.39996323,r=k===0?0:CONFIG.spacing*Math.sqrt(k),p={x:target.x+Math.cos(angle)*r,y:target.y+Math.sin(angle)*r};
+   if(chosen.some(q=>distance(p,q)<1.2))continue;
+   const path=route(u,p,world.walk,world.segment);if(path){chosen.push(p);return {u,path}}
+  }
+  return null;
+ });
+}
+export function enterOrder(u,b,world){
+ if(!b||b.status!=='complete'||u.inside)return false;
+ const path=approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};return true;
+}
+export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside)return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
+export function exitBuilding(game,u,b,world){
+ if(u.inside!==b.id)return false;
+ const p=world.access(b).find(p=>world.walk(p.x,p.y)&&!game.units.some(v=>!v.inside&&distance(v,p)<1));
+ if(!p)return false;u.x=p.x;u.y=p.y;u.inside=null;u.order=null;b.occupants=b.occupants.filter(id=>id!==u.id);if(b.managerId===u.id)b.managerId=null;return true;
+}
