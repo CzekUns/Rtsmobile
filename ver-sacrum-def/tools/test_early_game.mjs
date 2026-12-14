@@ -1,3 +1,4 @@
+import {motionPose} from '../gaia-mannequin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../early-game.mjs';
@@ -118,4 +119,11 @@ test('Stamina: walking free, outdoor fallback before first shelter, cancellation
  until(g,w,()=>!u.resting);assert.equal(u.stamina,u.stats.STA);
  const old=JSON.parse(E.encode(g));for(const unit of old.units){delete unit.stamina;delete unit.resting;delete unit.pausedOrder;delete unit.restRetry}
  const migrated=E.decode(JSON.stringify(old),catalog);assert(migrated.units.every(v=>v.stamina===v.stats.STA&&!v.resting));
+});
+
+test('Mannequin animation: opposing strides, idle reset, work gestures and lying rest',()=>{
+ const a=motionPose('walk',Math.PI/2),b=motionPose('walk',Math.PI*1.5);
+ assert.equal(a.legs[0],-a.legs[1]);assert(a.legs[0]*b.legs[0]<0);assert(a.legs[0]*a.arms[0]<0);
+ const idle=motionPose('idle'),sleep=motionPose('sleep');assert(idle.legs.every(x=>x===0));assert.equal(sleep.tilt,-Math.PI/2);assert(sleep.height<idle.height);
+ assert.notEqual(motionPose('work',0).elbows[0],motionPose('work',Math.PI).elbows[0]);
 });
