@@ -1,9 +1,9 @@
-import * as EG from './early-game.mjs?v=034';
+import * as EG from './early-game.mjs?v=037';
 import {mannequin} from './gaia-mannequin.mjs?v=030';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog,genericCatalog,specialCatalog,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=036';
+import {catalog,genericCatalog,specialCatalog,housingDefinition,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=037';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -153,7 +153,7 @@ function accessPoints(b){
  const d=definition(b),a=b.a,c=b.b;
  const front=[[a+d.w/2,c-.22],[a+d.w/2-.16,c-.22],[a+d.w/2+.16,c-.22]];
  const sides=[[a-.22,c+d.h/2],[a+d.w+.22,c+d.h/2],[a+d.w/2,c+d.h+.22]];
- return [...front,...(b.status==='site'?sides:[])].map(([i,j])=>{const [x,y]=toWorld(i,j);return {x,y}});
+ return [...front,...(b.status==='site'||EG.isHousing(b)?sides:[])].map(([i,j])=>{const [x,y]=toWorld(i,j);return {x,y}});
 }
 const world={
  walk:(x,y)=>walkAt(x,y),segment:(a,b,c,d)=>segmentAt(a,b,c,d),
@@ -199,23 +199,22 @@ function makeBuildingView(b){
  if(b.status==='site'){
   const base=new THREE.Mesh(new THREE.BoxGeometry(d.w*5*.87,.18,d.h*5*.87),buildingMaterial(THREE,0x80674d,'earth'));base.position.y=.09;root.add(base);
   for(const x of [-d.w*2,d.w*2])for(const z of [-d.h*2,d.h*2]){const stake=new THREE.Mesh(new THREE.BoxGeometry(.13,.9,.13),buildingMaterial(THREE,0x6e533c,'wood'));stake.position.set(x,.45,z);root.add(stake)}
-  const frame=model(THREE,d,true);frame.traverse(o=>{if(o.material){o.material.opacity=.24;o.material.depthWrite=false}});root.add(frame);
+  const frame=model(THREE,d,true,b.huts);frame.traverse(o=>{if(o.material){o.material.opacity=.24;o.material.depthWrite=false}});root.add(frame);
  }else{
-  root.add(model(THREE,d));
+  root.add(model(THREE,d,false,b.huts));
 
  }
  attachFoundation(root,d);root.rotation.y=Math.PI/4;root.userData.buildingId=b.id;buildingRoot.add(root);
- const v={root,status:b.status};buildingViews.set(b.id,v);return v;
+ const v={root,status:b.status,huts:b.huts?.join(',')};buildingViews.set(b.id,v);return v;
 }
 function removeGhost(){if(ghost){disposeObject(ghost);ghost=null}}
 function cancelDraft(){draft=null;buildType=null;builderId=null;chooser=false;grid=false;removeGhost();$('build-menu').hidden=true;$('build-confirm').hidden=true;dirty=true}
 const selectedBuilder=()=>selection.units.length===1?game?.units.find(u=>u.id===selection.units[0]):null;
-function openChooser(){const u=selectedBuilder();if(!EG.canBuild(u)||u.order?.type==='build')return;cancelDraft();chooser=true;builderId=u.id;$('build-menu').hidden=false;$('build-catalog').hidden=false;$('build-status').textContent='Scegli una struttura';$('build-confirm').hidden=true;updateChoice();renderPanel(true)}
+function openChooser(){const u=selectedBuilder();if(!EG.canBuild(u)||EG.busyBuilder(u))return;cancelDraft();chooser=true;builderId=u.id;$('build-menu').hidden=false;$('build-catalog').hidden=false;$('build-status').textContent='Scegli una struttura';$('build-confirm').hidden=true;updateChoice();renderPanel(true)}
 function chooseBuilding(def){
  if(!def)return;
  const u=selectedBuilder();if(!chooser||!EG.canBuild(u)||u.id!==builderId)return;
- if(EG.buildCost(def)===null){$('build-status').textContent='Materiali o tecniche non ancora disponibili nell’early game';return}
- removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);attachFoundation(ghost,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
+ removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);attachFoundation(ghost,def,true);if(EG.buildCost(def)===null)for(const m of ghost.userData.materials){m.opacity=.92;m.depthWrite=true;}ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa'+(EG.buildCost(def)===null?' · solo anteprima':'');$('confirm-build').textContent=EG.buildCost(def)===null?'Solo anteprima':'✓ Piazza edificio';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
 }
 function moveDraft(x,y){if(!buildType)return;draft=footprint(buildType,x,y);dirty=true}
 const smooth=t=>t*t*(3-2*t);
@@ -228,30 +227,31 @@ function updateBuildings(){
  for(const [id,o] of buildingViews)if(!ids.has(id)){disposeObject(o.root);buildingViews.delete(id)}
  for(const b of game?.buildings||[]){
   const d=definition(b),[x,y]=toWorld(b.a+d.w/2,b.b+d.h/2);
-  let o=buildingViews.get(b.id);if(o&&o.status!==b.status){disposeObject(o.root);buildingViews.delete(b.id);o=null}
+  let o=buildingViews.get(b.id);if(o&&(o.status!==b.status||o.huts!==b.huts?.join(','))){disposeObject(o.root);buildingViews.delete(b.id);o=null}
   o=o||makeBuildingView(b);o.root.visible=view.zoom>=.2&&Math.abs(x-view.x)<rad&&Math.abs(y-view.y)<rad;
   if(o.root.visible)positionOnFoundation(o.root,d,b.a,b.b,x,y);
  }
  if(!draft||!ghost||!grid)return;
  const [x,y]=toWorld(draft.a+buildType.w/2,draft.b+buildType.h/2);
  ghost.visible=true;positionOnFoundation(ghost,buildType,draft.a,draft.b,x,y);
- const reason=EG.constructionReason(game,selectedBuilder(),buildType,draft.a,draft.b,world);
+ const previewOnly=EG.buildCost(buildType)===null;const reason=previewOnly?world.validate(buildType,draft.a,draft.b):EG.constructionReason(game,selectedBuilder(),buildType,draft.a,draft.b,world);
  const profile=foundationProfile(buildType,draft.a,draft.b,foundationTerrainHeight);
- $('confirm-build').disabled=false;$('confirm-build').setAttribute('aria-invalid',String(!!reason));
- $('build-status').textContent=reason?'NON EDIFICABILE: '+reason:'Lotto libero · 5 legna · dislivello '+(profile?.relief??0).toFixed(2)+' m · conferma';
+ $('confirm-build').disabled=previewOnly;$('confirm-build').setAttribute('aria-invalid',String(!previewOnly&&!!reason));
+ $('build-status').textContent=previewOnly?buildType.name+' · Solo anteprima, nessuna costruzione'+(reason?' · '+reason:''):reason?'NON EDIFICABILE: '+reason:'Lotto libero · '+EG.buildCost(buildType)+' legna · dislivello '+(profile?.relief??0).toFixed(2)+' m · conferma';
  $('build-status').style.color=reason?'#ffb3a5':'#cde5aa';
- for(const m of ghost.userData.materials){m.emissive.setHex(reason?0x992222:0x225522);m.emissiveIntensity=.65}
+ for(const m of ghost.userData.materials){m.emissive.setHex(previewOnly?0x000000:reason?0x992222:0x225522);m.emissiveIntensity=previewOnly?0:.65}
 }
 function addChoice(id,options){const select=$(id);for(const d of options){const o=document.createElement('option');o.value=d.id;o.textContent=d.name;select.append(o)}}
 addChoice('build-size',sizes.map(s=>({...s,name:s.name+' · '+s.w*s.h*25+' m²'})));addChoice('build-quality',qualities);addChoice('build-material',wallMaterials);
 $('build-material').value='timber';
 function currentDefinition(){return genericCatalog.find(d=>d.id==='generic-'+$('build-size').value+'-'+$('build-quality').value+'-'+$('build-material').value)}
-function updateChoice(){const d=currentDefinition(),cost=EG.buildCost(d);$('build-choice-note').textContent=cost===null?'Non disponibile: materiali o tecniche da definire':cost+' legna · '+EG.CONFIG.workSeconds+' s di lavoro';$('build-generic').disabled=cost===null}
+function updateChoice(){const d=currentDefinition(),cost=EG.buildCost(d);$('build-choice-note').textContent=cost===null?'Solo anteprima: costruzione non ancora disponibile':cost+' legna · '+EG.CONFIG.workSeconds+' s di lavoro';$('build-generic').disabled=false;$('build-generic').textContent=cost===null?'Visualizza modello':'Scegli edificio'}
 for(const id of ['build-size','build-quality','build-material'])$(id).onchange=updateChoice;
 $('build-generic').onclick=()=>chooseBuilding(currentDefinition());
-for(const d of [...catalog.filter(d=>!d.generic&&!d.special),...specialCatalog]){const b=document.createElement('button');b.textContent=d.name+' · non disponibile';b.disabled=true;b.title='Materiali e tecniche non ancora implementati';$('special-buildings').append(b)}
+$('build-housing').onclick=()=>chooseBuilding(housingDefinition);
+for(const d of [...catalog.filter(d=>!d.generic&&!d.special&&!d.housing),...specialCatalog]){const b=document.createElement('button');b.textContent=d.name+' · non disponibile';b.disabled=true;b.title='Materiali e tecniche non ancora implementati';$('special-buildings').append(b)}
 $('confirm-build').onclick=()=>{
- if(!game||!grid||!draft||!buildType||selectedBuilder()?.id!==builderId)return;
+ if(!game||!grid||!draft||!buildType||EG.buildCost(buildType)===null||selectedBuilder()?.id!==builderId)return;
  const reason=EG.startBuild(game,selectedBuilder(),buildType,draft.a,draft.b,world);
  if(reason){$('build-status').textContent='PIAZZAMENTO BLOCCATO: '+reason;$('build-status').style.color='#ffb3a5';notice(reason);return}
  reserveSet();cancelDraft();saveGame();renderPanel(true);notice('Cantiere riservato. Il costruttore si avvicina.');dirty=true;
@@ -283,7 +283,7 @@ function renderPanel(force=false){
  if(selection.building&&!b)selection.building=null;
  if(!units.length&&!b){panel.hidden=true;panelSignature='';return}
  panel.hidden=chooser;
- const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,EG.activity(u)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants,b.managerId],game.wood,chooser]);
+ const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,EG.activity(u)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants,b.managerId,b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100)],EG.isHousing(b)?game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser]);
  if(!force&&sig===panelSignature)return;panelSignature=sig;body.replaceChildren();
  $('early-title').textContent=units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
  line(body,'Legna del gruppo: '+game.wood);
@@ -292,18 +292,37 @@ function renderPanel(force=false){
   line(body,'HP '+u.hp+'/'+u.maxHp+' · Total Level '+EG.formatSkill(EG.totalLevel(u)));
   for(const [key,label] of Object.entries(EG.SKILLS))line(body,label+': '+EG.formatSkill(u.skills[key]));
   line(body,'Tocca il terreno per muoverti, il bosco per raccogliere, un edificio per entrare.');
-  if(EG.canBuild(u)&&u.order?.type!=='build')button(body,'Costruisci',openChooser);
+  if(EG.canBuild(u)&&!EG.busyBuilder(u))button(body,'Costruisci',openChooser);
   else if(!EG.canBuild(u))line(body,'Costruzione: soglia provvisoria 3,00');
  }else if(units.length>1){for(const u of units)line(body,u.name+' · '+EG.activity(u))}
  if(units.some(u=>u.order))button(body,'Annulla ordine / cantiere',()=>{for(const u of units)EG.cancelOrder(game,u);reserveSet();saveGame();renderPanel(true);dirty=true});
  if(b){
   const d=definition(b);line(body,d.w*d.h*25+' m² · '+(b.status==='site'?'Cantiere '+Math.floor(b.progress*100)+'%':'Completato'));
-  line(body,'Funzione: neutra');line(body,'Gestore: '+(b.managerId?game.units.find(u=>u.id===b.managerId)?.name:'nessuno'));
-  line(body,'Occupanti: '+b.occupants.length);
+  if(EG.isHousing(b)){
+   line(body,'Residenziale · '+b.huts.filter(n=>n>0).length+'/4 capanne');
+   if(b.status==='complete'){
+    const builders=game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u));
+    let chosen=builders[0]?.id;
+    if(builders.length){const picker=document.createElement('select');picker.setAttribute('aria-label','Costruttore per il lotto');for(const u of builders){const o=document.createElement('option');o.value=u.id;o.textContent=u.name;picker.append(o)}picker.onchange=()=>{chosen=picker.value};body.append(picker)}
+    for(let i=0;i<4;i++){
+     const level=b.huts[i],job=b.housingJob?.slot===i?b.housingJob:null;
+     line(body,'Spazio '+(i+1)+' · '+(level?'Capanna livello '+level:'Libero')+(job?' · Lavori '+Math.floor(job.progress*100)+'%':''));
+     if(level<EG.CONFIG.hutMaxLevel&&!b.housingJob)button(body,(level?'Migliora al livello '+(level+1):'Costruisci capanna')+' · '+EG.hutCost(level+1)+' legna',()=>{
+      const u=game.units.find(v=>v.id===chosen);const reason=EG.startHousing(game,u,b,i,world);
+      if(reason)notice(reason);else{saveGame();renderPanel(true);dirty=true;notice('Lavori residenziali assegnati')}
+     },!builders.length||game.wood<EG.hutCost(level+1));
+    }
+    if(b.housingJob)button(body,'Annulla lavori residenziali',()=>{const u=game.units.find(v=>v.id===b.housingJob?.builderId);if(u){EG.cancelOrder(game,u);saveGame();renderPanel(true);dirty=true}});
+   }
+   line(body,'Occupanti: '+b.occupants.length+'/'+(b.status==='complete'?EG.housingCapacity(b):0));
+  }else{
+   line(body,'Funzione: neutra');line(body,'Gestore: '+(b.managerId?game.units.find(u=>u.id===b.managerId)?.name:'nessuno'));
+   line(body,'Occupanti: '+b.occupants.length);
+  }
   for(const id of b.occupants){
    const u=game.units.find(u=>u.id===id);if(!u)continue;line(body,u.name);
    button(body,'Fai uscire '+u.name,()=>{if(!EG.exitBuilding(game,u,b,world))notice('Nessun punto di uscita libero');saveGame();renderPanel(true);dirty=true});
-   if(b.managerId!==id)button(body,'Assegna gestione a '+u.name,()=>{EG.setManager(game,b,id);saveGame();renderPanel(true)});
+   if(!EG.isHousing(b)&&b.managerId!==id)button(body,'Assegna gestione a '+u.name,()=>{EG.setManager(game,b,id);saveGame();renderPanel(true)});
   }
   if(b.managerId)button(body,'Revoca gestione',()=>{EG.setManager(game,b,null);saveGame();renderPanel(true)});
  }
