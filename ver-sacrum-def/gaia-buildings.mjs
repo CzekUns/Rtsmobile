@@ -25,10 +25,37 @@ export function validate(def,a,b,occupied,terrain){
  if(occupied.has(i+':'+j))reasons.add('Lotto già occupato');
  for(const [u,v] of [[.5,.5],[.05,.05],[.95,.05],[.05,.95],[.95,.95]]){
  const s=terrain(...toWorld(i+u,j+v));if(!s.code){reasons.add('Dati geografici assenti');continue}if(s.build)continue;
- const why=[];if(s.water)why.push('Acqua o fiume');if(s.river?.bank)why.push('Sponda fluviale');if(s.forest)why.push('Bosco');if(s.code===35)why.push('Zona umida');if(s.code===32)why.push('Terreno roccioso');if(s.kind==='Scogliera'||s.kind==='Dirupo')why.push(s.kind);if(s.height>=1500)why.push('Altitudine '+Math.round(s.height)+' m (limite 1500 m)');if(s.slope>=8)why.push('Pendenza '+s.slope.toFixed(1)+'% (richiesta inferiore a 8%)');if(!why.length)why.push('Terreno non edificabile: codice '+s.code);
+ const why=[];if(s.water)why.push('Acqua o fiume');if(s.river?.bank)why.push('Sponda fluviale');if(s.forest)why.push('Bosco');if(s.code===35)why.push('Zona umida');if(s.code===32)why.push('Terreno roccioso');if(s.kind==='Scogliera'||s.kind==='Dirupo')why.push(s.kind);if(s.height>=1500)why.push('Altitudine '+Math.round(s.height)+' m (limite 1500 m)');if(s.slope>=(s.buildSlopeLimit??8))why.push('Pendenza '+s.slope.toFixed(1)+'% (richiesta inferiore a '+(s.buildSlopeLimit??8)+'%)');if(!why.length)why.push('Terreno non edificabile: codice '+s.code);
  for(const reason of why)reasons.add(reason);
  }}return [...reasons].join(' · ');
 }
+
+ // Early-game levelling: physical metres, independent of camera tilt/zoom.
+export const FOUNDATION_RULES=Object.freeze({maxSlope:25,maxRelief:2,embed:.35,cap:.10,clearance:.08});
+export function foundationProfile(def,a,b,heightAt){
+ let min=Infinity,max=-Infinity;
+ for(let i=0;i<=def.w*4;i++)for(let j=0;j<=def.h*4;j++){
+  const h=heightAt(...toWorld(a+i/4,b+j/4));if(!Number.isFinite(h))return null;
+  min=Math.min(min,h);max=Math.max(max,h);
+ }
+ return {min,max,relief:max-min};
+}
+export function foundationLayout(profile,vertical=1){
+ const r=FOUNDATION_RULES,depth=Math.max(r.embed,profile.relief*vertical+r.embed);
+ return {depth,center:-r.cap-depth/2,capCenter:-r.cap/2,top:profile.max};
+}
+export function validateLevelled(def,a,b,occupied,terrain,heightAt){
+ const reason=validate(def,a,b,occupied,(x,y)=>{
+  const s=terrain(x,y);
+  const build=!!s.code&&s.walk&&!s.water&&!s.river?.bank&&!s.forest&&s.code!==35&&s.code!==32&&s.kind!=='Scogliera'&&s.kind!=='Dirupo'&&s.height<1500&&Number.isFinite(s.slope)&&s.slope<FOUNDATION_RULES.maxSlope;
+  return {...s,build,buildSlopeLimit:FOUNDATION_RULES.maxSlope};
+ });
+ if(reason)return reason;
+ const profile=foundationProfile(def,a,b,heightAt);
+ if(!profile)return 'Quote del terreno non disponibili';
+ return profile.relief>FOUNDATION_RULES.maxRelief+1e-6?'Dislivello '+profile.relief.toFixed(2)+' m (basamento massimo '+FOUNDATION_RULES.maxRelief+' m)':'';
+}
+
 // Local-space material patterns: no extra meshes, downloads or texture memory.
 const patterns={
  clay:'float grain=vsNoise(p*16.0); float patch=vsNoise(p*2.7); float base=1.0-smoothstep(0.0,0.65,p.y+vsHeight); float tone=0.82+0.20*patch+0.09*grain-0.18*base;',
