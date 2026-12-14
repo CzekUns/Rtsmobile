@@ -81,3 +81,19 @@ test('Levelled stone foundations: moderate slopes, burial, maximum relief and ex
  assert.equal(validateLevelled(def,0,0,new Set(),terrain,()=>200),'');
  assert.match(validateLevelled(def,0,0,new Set(),terrain,()=>NaN),/Quote/);
 });
+
+test('Residential lot: one initial hut, timed expansion and upgrade, refund, capacity, resume',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);
+ g.wood=30;assert.equal(E.startBuild(g,u,home,4,0,w),'');
+ until(g,w,()=>g.buildings[0].status==='complete');
+ const b=g.buildings[0];assert.deepEqual(b.huts,[1,0,0,0]);assert.equal(g.wood,25);assert.equal(E.housingCapacity(b),1);
+ assert.equal(E.startHousing(g,u,b,1,w),'');assert.equal(g.wood,20);
+ E.cancelOrder(g,u);assert.equal(g.wood,25);assert.equal(b.housingJob,null);
+ assert.equal(E.startHousing(g,u,b,1,w),'');until(g,w,()=>b.housingJob?.progress>.2);
+ Object.assign(g,E.decode(E.encode(g),catalog));const restored=g.buildings[0],builder=g.units.find(v=>v.id===u.id);
+ until(g,w,()=>!restored.housingJob);assert.deepEqual(restored.huts,[1,1,0,0]);assert.equal(g.wood,20);
+ assert.equal(E.startHousing(g,builder,restored,0,w),'');until(g,w,()=>!restored.housingJob);
+ assert.deepEqual(restored.huts,[2,1,0,0]);assert.equal(g.wood,10);assert.equal(E.housingCapacity(restored),2);
+ assert(E.finishEnter(g.units[0],restored));assert(E.finishEnter(g.units[1],restored));assert.equal(E.finishEnter(g.units[2],restored),false);assert.equal(E.setManager(g,restored,g.units[0].id),false);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
