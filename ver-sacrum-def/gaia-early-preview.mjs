@@ -1,5 +1,5 @@
 import * as EG from './early-game.mjs?v=038';
-import {mannequin} from './gaia-mannequin.mjs?v=030';
+import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
@@ -164,20 +164,41 @@ const world={
 };
 function disposeObject(o){o.traverse(v=>{v.geometry?.dispose();if(v.material){for(const m of Array.isArray(v.material)?v.material:[v.material])m.dispose()}});o.removeFromParent()}
 function makeUnitView(u){
- const root=new THREE.Group(),body=mannequin(THREE),ring=new THREE.Mesh(new THREE.RingGeometry(.52,.63,24),new THREE.MeshBasicMaterial({color:0xc2e08a,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;root.add(body,ring);unitRoot.add(root);unitViews.set(u.id,{root,body,ring});return unitViews.get(u.id)
+ const root=new THREE.Group(),body=mannequin(THREE),ring=new THREE.Mesh(new THREE.RingGeometry(.52,.63,24),new THREE.MeshBasicMaterial({color:0xc2e08a,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;root.add(body,ring);unitRoot.add(root);unitViews.set(u.id,{root,body,ring,lastX:u.x,lastY:u.y,phase:0,mode:null,lastPoseTime:0,transitionUntil:0});return unitViews.get(u.id)
 }
-function updateVillager(){
+// Animation is purely visual: phase advances by metres actually travelled, not by frame count.
+const outdoorRest=u=>u.resting&&!u.inside&&u.order?.type!=='rest';
+function updateVillager(now){
  const ids=new Set((game?.units||[]).map(u=>u.id));
  for(const [id,v] of unitViews)if(!ids.has(id)){disposeObject(v.root);unitViews.delete(id)}
  for(const u of game?.units||[]){
   const v=unitViews.get(u.id)||makeUnitView(u),dx=u.x-view.x,dy=u.y-view.y;
+  const travelled=Math.hypot(u.x-v.lastX,u.y-v.lastY);v.lastX=u.x;v.lastY=u.y;
+  const wasVisible=v.root.visible;
   v.root.visible=!u.inside&&view.zoom>=.8&&Math.abs(dx)<W/view.zoom&&Math.abs(dy)<H/view.zoom*2;
   v.ring.visible=selection.units.includes(u.id);
-  if(v.root.visible){v.root.position.set(dx,(surfaceHeight(u.x,u.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.025,-dy);
-   const p=u.order?.path?.[0];if(p)v.body.rotation.y=Math.atan2(p.x-u.x,-(p.y-u.y));
+  if(!v.root.visible){v.mode=null;continue}
+  const ground=surfaceHeight(u.x,u.y),vertical=uniforms.vertical.value;
+  v.root.position.set(dx,(ground-uniforms.baseHeight.value)*vertical+.025,-dy);
+  const p=u.order?.path?.[0],moving=!!p&&Math.hypot(p.x-u.x,p.y-u.y)>.001;
+  if(moving){v.body.rotation.y=Math.atan2(p.x-u.x,-(p.y-u.y));v.phase=(v.phase+travelled*Math.PI*2/1.35)%(Math.PI*2)}
+  const mode=outdoorRest(u)?'sleep':moving?'walk':!u.resting&&['gather','build','housing'].includes(u.order?.type)?'work':'idle';
+  const elapsed=Math.max(0,Math.min(100,now-v.lastPoseTime||16));v.lastPoseTime=now;
+  if(mode!==v.mode){v.transitionUntil=v.mode===null||!wasVisible?0:now+280;v.mode=mode;if(mode==='idle')v.phase=0;}
+  let slope={tilt:0,offset:0};
+  if(mode==='sleep'){
+   // Fit the lying body to the local rendered terrain without changing gameplay coordinates.
+   const yaw=v.body.rotation.y,sx=Math.sin(yaw),sy=-Math.cos(yaw),r=.8;
+   const feet=surfaceHeight(u.x+sx*r,u.y+sy*r),head=surfaceHeight(u.x-sx*r,u.y-sy*r);
+   slope.tilt=Math.atan2((head-feet)*vertical,2*r);
+   slope.offset=Math.max(0,((head+feet)*.5-ground)*vertical);
   }
+  const blending=now<v.transitionUntil,blend=blending?1-Math.exp(-elapsed/65):1;
+  animateMannequin(v.body,mode,mode==='work'?now*.007:v.phase,slope,blend);
+  if(blending&&$('start-game').hidden)dirty=true;
  }
 }
+
 // A stone prism extends below the lowest sampled ground; a thin cap meets the floor.
 function attachFoundation(root,def,preview=false){
  const r=FOUNDATION_RULES,w=def.w*5*.94,d=def.h*5*.94;
@@ -335,10 +356,10 @@ function renderPanel(force=false){
  }
 }
 $('early-close').onclick=deselect;
-function projectUnit(u){const v=new THREE.Vector3(u.x-view.x,(surfaceHeight(u.x,u.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.85,-(u.y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]}
+function projectUnit(u){const v=new THREE.Vector3(u.x-view.x,(surfaceHeight(u.x,u.y)-uniforms.baseHeight.value)*uniforms.vertical.value+(outdoorRest(u)?.18:.85),-(u.y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]}
 function pickTarget(sx,sy,x,y){
  let hit=null,best=Infinity;
- if(view.zoom>=.8)for(const u of game?.units||[]){if(u.inside||!unitViews.get(u.id)?.root.visible)continue;const [px,py]=projectUnit(u),d=Math.hypot(sx-px,sy-py);if(Math.abs(sx-px)<=Math.max(9,view.zoom*.4)&&Math.abs(sy-py)<=Math.max(10,view.zoom*.85)&&d<best){hit=u;best=d}}
+ if(view.zoom>=.8)for(const u of game?.units||[]){if(u.inside||!unitViews.get(u.id)?.root.visible)continue;const [px,py]=projectUnit(u),d=Math.hypot(sx-px,sy-py);if(Math.abs(sx-px)<=Math.max(9,view.zoom*(outdoorRest(u)?.9:.4))&&Math.abs(sy-py)<=Math.max(10,view.zoom*.85)&&d<best){hit=u;best=d}}
  if(hit)return {kind:'unit',id:hit.id,x:hit.x,y:hit.y};
  const objects=[...buildingViews.values()].map(v=>v.root).filter(o=>o.visible);
  ptr.set(sx/W*2-1,1-sy/H*2);ray.setFromCamera(ptr,camera);
@@ -469,7 +490,7 @@ window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[
 window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
 let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager();renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager(now);renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
 // Read-only diagnostics for explicit automated browser verification; never enabled in normal play.
 if(new URLSearchParams(location.search).get('earlyTest')==='1'){
