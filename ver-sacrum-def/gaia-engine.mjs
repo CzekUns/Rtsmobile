@@ -3,7 +3,7 @@ import {mannequin} from './gaia-mannequin.mjs?v=030';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog,genericCatalog,specialCatalog,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validate,model,buildingMaterial} from './gaia-buildings.mjs?v=033';
+import {catalog,genericCatalog,specialCatalog,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=036';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -158,7 +158,7 @@ function accessPoints(b){
 const world={
  walk:(x,y)=>walkAt(x,y),segment:(a,b,c,d)=>segmentAt(a,b,c,d),
  forest:(x,y)=>{const t=gameTerrain(x,y);return !!t.code&&t.forest&&t.walk},
- access:accessPoints,validate:(d,a,b)=>validate(d,a,b,occupied,gameTerrain),
+ access:accessPoints,validate:(d,a,b)=>validateLevelled(d,a,b,occupied,gameTerrain,foundationTerrainHeight),
  unitOnLot:(g,d,a,b)=>g.units.some(u=>!u.inside&&lotContains(d,a,b,u.x,u.y)),
  withLot:(def,a,b)=>({...world,walk:(x,y)=>walkAt(x,y,{def,a,b}),segment:(x,y,X,Y)=>segmentAt(x,y,X,Y,{def,a,b})})
 };
@@ -178,6 +178,22 @@ function updateVillager(){
   }
  }
 }
+// A stone prism extends below the lowest sampled ground; a thin cap meets the floor.
+function attachFoundation(root,def,preview=false){
+ const r=FOUNDATION_RULES,w=def.w*5*.94,d=def.h*5*.94;
+ const mat=buildingMaterial(THREE,0x8c8981,'stone',preview);
+ const prism=new THREE.Mesh(new THREE.BoxGeometry(w,1,d),mat);
+ const cap=new THREE.Mesh(new THREE.BoxGeometry(w,r.cap,d),mat);
+ cap.position.y=-r.cap/2;root.add(prism,cap);root.userData.foundation=prism;
+ if(preview)root.userData.materials.push(mat);
+}
+function positionOnFoundation(root,def,a,b,x,y){
+ const profile=foundationProfile(def,a,b,surfaceHeight);if(!profile)return;
+ const v=uniforms.vertical.value,layout=foundationLayout(profile,v);
+ root.position.set(x-view.x,(layout.top-uniforms.baseHeight.value)*v+FOUNDATION_RULES.clearance,-(y-view.y));
+ const prism=root.userData.foundation;if(prism){prism.scale.y=layout.depth;prism.position.y=layout.center;}
+}
+function foundationTerrainHeight(x,y){gameplaySampling=true;try{return groundDEM(x,y)}finally{gameplaySampling=false}}
 function makeBuildingView(b){
  const d=definition(b),root=new THREE.Group();
  if(b.status==='site'){
@@ -186,9 +202,9 @@ function makeBuildingView(b){
   const frame=model(THREE,d,true);frame.traverse(o=>{if(o.material){o.material.opacity=.24;o.material.depthWrite=false}});root.add(frame);
  }else{
   root.add(model(THREE,d));
-  const foundation=new THREE.Mesh(new THREE.BoxGeometry(d.w*5*.86,.35,d.h*5*.86),buildingMaterial(THREE,0x705a46,'earth'));foundation.position.y=-.175;root.add(foundation);
+
  }
- root.rotation.y=Math.PI/4;root.userData.buildingId=b.id;buildingRoot.add(root);
+ attachFoundation(root,d);root.rotation.y=Math.PI/4;root.userData.buildingId=b.id;buildingRoot.add(root);
  const v={root,status:b.status};buildingViews.set(b.id,v);return v;
 }
 function removeGhost(){if(ghost){disposeObject(ghost);ghost=null}}
@@ -199,14 +215,14 @@ function chooseBuilding(def){
  if(!def)return;
  const u=selectedBuilder();if(!chooser||!EG.canBuild(u)||u.id!==builderId)return;
  if(EG.buildCost(def)===null){$('build-status').textContent='Materiali o tecniche non ancora disponibili nell’early game';return}
- removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
+ removeGhost();buildType=def;draft=null;grid=true;ghost=model(THREE,def,true);attachFoundation(ghost,def,true);ghost.rotation.y=Math.PI/4;ghost.visible=false;scene.add(ghost);$('build-catalog').hidden=true;$('build-confirm').hidden=false;$('confirm-build').disabled=true;$('build-status').textContent=def.name+' · Tocca la mappa';if(view.zoom<4)setZoom(VILLAGE_ZOOM);dirty=true;
 }
 function moveDraft(x,y){if(!buildType)return;draft=footprint(buildType,x,y);dirty=true}
 const smooth=t=>t*t*(3-2*t);
 function groundDEM(x,y){const s=read(x,y),d=s.local&&s.code?8:976.5625,o=d===8?4:-1000000+976.5625*.5,qx=Math.floor((x-o)/d)*d+o,qy=Math.floor((y-o)/d)*d+o,fx=smooth((x-qx)/d),fy=smooth((y-qy)/d);const a=read(qx,qy).height,b=read(qx+d,qy).height,c=read(qx,qy+d).height,e=read(qx+d,qy+d).height;return (a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+e*fx)*fy}
 function groundVertex(x,y){return waterAt(x,y)?0:groundDEM(x,y)}
 function surfaceHeight(x,y){const extent=uniforms.extent.value,n=view.zoom<.035?64:128,step=2*extent/n,x0=view.x-extent,y0=view.y-extent,ix=Math.floor((x-x0)/step),iy=Math.floor((y-y0)/step),qx=x0+ix*step,qy=y0+iy*step,u=(x-qx)/step,v=(y-qy)/step;const a=groundVertex(qx,qy),b=groundVertex(qx+step,qy),c=groundVertex(qx,qy+step),d=groundVertex(qx+step,qy+step);return v<=u?a+(b-a)*u+(d-b)*v:a+(d-c)*u+(c-a)*v}
-function buildingElevation(def,a,b){let top=-Infinity;for(let i=0;i<=def.w*2;i++)for(let j=0;j<=def.h*2;j++){const [x,y]=toWorld(a+i/2,b+j/2);top=Math.max(top,surfaceHeight(x,y))}return top}
+function buildingElevation(def,a,b){return foundationProfile(def,a,b,surfaceHeight)?.max??0}
 function updateBuildings(){
  const base=uniforms.baseHeight.value,v=uniforms.vertical.value,rad=Math.max(W,H)/view.zoom*1.6,ids=new Set((game?.buildings||[]).map(b=>b.id));
  for(const [id,o] of buildingViews)if(!ids.has(id)){disposeObject(o.root);buildingViews.delete(id)}
@@ -214,14 +230,15 @@ function updateBuildings(){
   const d=definition(b),[x,y]=toWorld(b.a+d.w/2,b.b+d.h/2);
   let o=buildingViews.get(b.id);if(o&&o.status!==b.status){disposeObject(o.root);buildingViews.delete(b.id);o=null}
   o=o||makeBuildingView(b);o.root.visible=view.zoom>=.2&&Math.abs(x-view.x)<rad&&Math.abs(y-view.y)<rad;
-  if(o.root.visible)o.root.position.set(x-view.x,(buildingElevation(d,b.a,b.b)-base)*v+.08,-(y-view.y));
+  if(o.root.visible)positionOnFoundation(o.root,d,b.a,b.b,x,y);
  }
  if(!draft||!ghost||!grid)return;
  const [x,y]=toWorld(draft.a+buildType.w/2,draft.b+buildType.h/2);
- ghost.visible=true;ghost.position.set(x-view.x,(buildingElevation(buildType,draft.a,draft.b)-base)*v+.08,-(y-view.y));
+ ghost.visible=true;positionOnFoundation(ghost,buildType,draft.a,draft.b,x,y);
  const reason=EG.constructionReason(game,selectedBuilder(),buildType,draft.a,draft.b,world);
+ const profile=foundationProfile(buildType,draft.a,draft.b,foundationTerrainHeight);
  $('confirm-build').disabled=false;$('confirm-build').setAttribute('aria-invalid',String(!!reason));
- $('build-status').textContent=reason?'NON EDIFICABILE: '+reason:'Lotto libero · 5 legna · conferma';
+ $('build-status').textContent=reason?'NON EDIFICABILE: '+reason:'Lotto libero · 5 legna · dislivello '+(profile?.relief??0).toFixed(2)+' m · conferma';
  $('build-status').style.color=reason?'#ffb3a5':'#cde5aa';
  for(const m of ghost.userData.materials){m.emissive.setHex(reason?0x992222:0x225522);m.emissiveIntensity=.65}
 }
@@ -244,7 +261,7 @@ function syncBuild(){if(view.zoom<4&&grid)cancelDraft();view.iso=true}
 function setZoom(z){view.zoom=clamp(z,Math.min(W,H)/1500000,MAX_ZOOM);syncBuild();dirty=true}
 function screenPoint(x,y){ptr.set(x/W*2-1,1-y/H*2);ray.setFromCamera(ptr,camera);const o=ray.ray.origin,d=ray.ray.direction;let t=-o.y/d.y;for(let i=0;i<5;i++){const x=view.x+o.x+d.x*t,y=view.y-o.z-d.z*t,h=(surfaceHeight(x,y)-uniforms.baseHeight.value)*uniforms.vertical.value;t=(h-o.y)/d.y}return [view.x+o.x+d.x*t,view.y-o.z-d.z*t]}
 function pan(dx,dy){const {yaw,pitch}=projection(),a=dx/view.zoom,b=dy/(view.zoom*Math.sin(pitch)),c=Math.cos(yaw),s=Math.sin(yaw);view.x=clamp(view.x-a*c-b*s,-950000,950000);view.y=clamp(view.y-a*s+b*c,-950000,850000);dirty=true}
-function inspectAt(x,y){const river=hydro.at(x,y);const s=read(x,y),d=s.local?16:976.5625,dx=(read(x+d,y).height-read(x-d,y).height)/(2*d),dy=(read(x,y+d).height-read(x,y-d).height)/(2*d),slope=Math.hypot(dx,dy)*100,water=waterAt(x,y),forest=s.code===25,kind=coastType(x,y,s),walk=(!water||river.ford)&&(!river.river||river.ford)&&kind!=='Scogliera'&&kind!=='Dirupo'&&s.height<1500&&slope<35,build=walk&&!river.bank&&!water&&!forest&&s.code!==35&&s.code!==32&&slope<8;const biome=habitat({...s,water},river,inverse(x,y)[1],slope);return {...s,slope,walk,build,forest,water:water||river.river,kind:river.ford?'Guado':river.river?'Fiume':river.bank?'Sponda fluviale':kind,biome,river,resources:resources({...s,water},river,biome)}}
+function inspectAt(x,y){const river=hydro.at(x,y);const s=read(x,y),d=s.local?16:976.5625,dx=(read(x+d,y).height-read(x-d,y).height)/(2*d),dy=(read(x,y+d).height-read(x,y-d).height)/(2*d),slope=Math.hypot(dx,dy)*100,water=waterAt(x,y),forest=s.code===25,kind=coastType(x,y,s),walk=(!water||river.ford)&&(!river.river||river.ford)&&kind!=='Scogliera'&&kind!=='Dirupo'&&s.height<1500&&slope<35,build=walk&&!river.bank&&!water&&!forest&&s.code!==35&&s.code!==32&&slope<FOUNDATION_RULES.maxSlope;const biome=habitat({...s,water},river,inverse(x,y)[1],slope);return {...s,slope,walk,build,forest,water:water||river.river,kind:river.ford?'Guado':river.river?'Fiume':river.bank?'Sponda fluviale':kind,biome,river,resources:resources({...s,water},river,biome)}}
 function hud(now){if(now-lastHUD<180)return;lastHUD=now;
  if(!$('info').hidden){const [lon,lat]=inverse(view.x,view.y),s=inspectAt(...(selected||[view.x,view.y])),n=85/view.zoom,p=10**Math.floor(Math.log10(n)),m=[1,2,5].map(x=>x*p).filter(x=>x<=n).pop()||p/2;
  $('coords').textContent=lat.toFixed(5)+'° N · '+lon.toFixed(5)+'° E';$('bar').style.width=m*view.zoom+'px';$('scale').textContent=(m>=1000?m/1000+' km':m+' m')+' · '+(view.tilt?'3D':'Piana');
@@ -382,7 +399,7 @@ function findSpawnOrigin(origin,seed){
  const segment=(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;return true};
  const candidate=(x,y)=>{
   const t=gameTerrain(x,y);if(!t.code||!t.local||t.code===1||!t.build)return null;
-  const f=footprint(def,x,y);if(validate(def,f.a,f.b,empty,gameTerrain))return null;
+  const f=footprint(def,x,y);if(validateLevelled(def,f.a,f.b,empty,gameTerrain,foundationTerrainHeight))return null;
   // Require a reachable wooded point within the prototype order radius.
   for(const radius of [16,32,48,64,80,96])for(let i=0;i<16;i++){
    const a=i*Math.PI/8,fx=x+Math.cos(a)*radius,fy=y+Math.sin(a)*radius,s=gameTerrain(fx,fy);
