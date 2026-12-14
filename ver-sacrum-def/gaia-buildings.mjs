@@ -13,7 +13,8 @@ export const qualities=[{id:'basic',name:'Economico'},{id:'standard',name:'Norma
 export const wallMaterials=[{id:'clay',name:'Intreccio e argilla'},{id:'timber',name:'Legno'},{id:'stone',name:'Pietra a secco'}];
 export const genericCatalog=sizes.flatMap(s=>qualities.flatMap(q=>wallMaterials.map(m=>({id:'generic-'+s.id+'-'+q.id+'-'+m.id,name:s.name+' · '+q.name+' · '+m.name,w:s.w,h:s.h,quality:q.id,wall:m.id,generic:true,desc:'Struttura polifunzionale'}))));
 export const specialCatalog=[{id:'watchtower',name:'Torre di guardia',w:1,h:1,special:true,desc:'Struttura speciale in legno'}];
-export const catalog=[...legacyCatalog,...genericCatalog,...specialCatalog];
+export const housingDefinition={id:'housing-lot',name:'Lotto residenziale',w:1,h:1,housing:true,desc:'Quattro spazi per capanne, migliorabili individualmente'};
+export const catalog=[...legacyCatalog,...genericCatalog,...specialCatalog,housingDefinition];
 export const uses=[['none','Nessuna'],['home','Abitazione'],['store','Deposito'],['craft','Laboratorio'],['food','Preparazione alimenti'],['meeting','Sala comune']];
 const C=Math.SQRT1_2;
 export const toGrid=(x,y)=>[(x+y)*C/5,(y-x)*C/5];
@@ -88,7 +89,8 @@ diffuseColor.rgb*=mix(0.92,clamp(tone,0.55,1.12),vsDetail);
  };
  return mat;
 }
-export function model(T,def,ghost=false){
+export function model(T,def,ghost=false,huts=[1,0,0,0]){
+ if(def.housing)return housingModel(T,ghost,huts);
  if(def.generic||def.special)return genericModel(T,def,ghost);
  const group=new T.Group(),mats={};
  const mesh=(geo,color,x,y,z,rx=0,rz=0)=>{const kind=geo.type==='ConeGeometry'?'cone':color===clay?'clay':color===straw?'straw':color===wood||color===0x8a6747?'board':color===0x657044?'leaves':color===0x9c7c5b?'hide':geo.type==='CylinderGeometry'&&color!==0x975d3c?'wood':color===0x975d3c?'clay':'wood';const key=[color,kind,kind==='clay'?y:0].join(':');const mat=mats[key]||(mats[key]=buildingMaterial(T,color,kind,ghost,y));const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,0,rz);group.add(o);return o};
@@ -148,6 +150,29 @@ function genericModel(T,def,ghost){
   }
   // Keep the entire roof within its assigned lot, even on large buildings.
   roof(w+.65,d+.65,H,Math.min(w,d)*(.30+q*.035),[0x99804d,0xaa9056,0xb8a16b][q]);
+ }
+ group.userData.materials=[...mats.values()];return group;
+}
+
+function housingModel(T,ghost,huts){
+ const group=new T.Group(),mats=new Map();
+ function mesh(geo,color,kind,x,y,z){
+  const key=color+':'+kind;if(!mats.has(key))mats.set(key,buildingMaterial(T,color,kind,ghost));
+  const o=new T.Mesh(geo,mats.get(key));o.position.set(x,y,z);group.add(o);return o;
+ }
+ const box=(w,h,d,c,k,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,k,x,y,z);
+ box(4.5,.07,4.5,0x897755,'earth',0,.035,0);
+ // Four 2.5 m sub-lots, in the same 5 m grid cell. Never extend beyond it.
+ for(let i=0;i<4;i++){
+  const x=i%2?1.12:-1.12,z=i<2? -1.12:1.12,level=huts[i]||0;
+  if(!level){box(1.7,.025,1.7,0x9c8c6b,'earth',x,.08,z);continue}
+  const wallR=[0,.79,.87,.94][level],wallH=[0,1.02,1.23,1.43][level],roofH=[0,.76,.82,.92][level],roofR=wallR+.13;
+  const wallColor=[0,0x817c57,0xb19771,0xb9a58a][level],roofColor=[0,0x777b4c,0xa88d54,0xb49b61][level];
+  mesh(new T.CylinderGeometry(wallR*.94,wallR,wallH,12),wallColor,level===1?'leaves':'clay',x,.07+wallH/2,z);
+  mesh(new T.ConeGeometry(roofR,roofH,14),roofColor,level===1?'leaves':'cone',x,.07+wallH+roofH/2,z);
+  box(.46,Math.min(wallH-.12,1.15),.08,0x4c3b2b,'wood',x,.07+Math.min(wallH-.12,1.15)/2,z+wallR*.98);
+  if(level>=2)for(let k=0;k<6;k++){const a=k*Math.PI/3;mesh(new T.CylinderGeometry(.035,.045,wallH,5),0x6e533c,'wood',x+Math.sin(a)*wallR*.96,.07+wallH/2,z+Math.cos(a)*wallR*.96)}
+  if(level===3)mesh(new T.CylinderGeometry(wallR*1.01,wallR*1.03,.22,12),0x88847b,'stone',x,.18,z);
  }
  group.userData.materials=[...mats.values()];return group;
 }
