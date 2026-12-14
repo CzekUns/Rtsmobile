@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../early-game.mjs';
-import {catalog,cells,toGrid,toWorld,validate} from '../gaia-buildings.mjs';
+import {catalog,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES} from '../gaia-buildings.mjs';
 const def=catalog.find(d=>d.id==='generic-small-basic-timber');
 const land=()=>({code:26,walk:true,build:true,forest:false,water:false});
 const origin={x:0,y:0};
@@ -64,4 +64,20 @@ test('P4–P6 from zero: gather, validate, reserve, cancel, reload mid-site, com
 });
 test('P4 no resource duplication when multiple units exhaust a zone',()=>{
  const {g,w}=fixture();for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>g.units.every(u=>!u.order));assert.equal(g.wood,E.CONFIG.zoneCapacity);assert.equal(E.zoneLeft(g,E.zoneKey(4,6),10000),0);
+});
+
+test('Levelled stone foundations: moderate slopes, burial, maximum relief and existing hazards',()=>{
+ const terrain=()=>({code:26,walk:true,height:200,water:false,forest:false,slope:18,build:false});
+ const height=(x,y)=>200+x*.18,profile=foundationProfile(def,0,0,height);
+ assert(Math.abs(profile.relief-1.272792206)<1e-6);
+ assert.equal(validateLevelled(def,0,0,new Set(),terrain,height),'');
+ const layout=foundationLayout(profile,1.35);
+ assert(layout.center-layout.depth/2+FOUNDATION_RULES.clearance < -profile.relief*1.35);
+ assert(Math.abs(layout.center+layout.depth/2+FOUNDATION_RULES.cap)<1e-9);
+ assert.match(validateLevelled(def,0,0,new Set(),terrain,(x,y)=>200+x*.4),/Dislivello/);
+ assert.match(validateLevelled(def,0,0,new Set(),()=>({...terrain(),slope:26}),()=>200),/Pendenza/);
+ assert.match(validateLevelled(def,0,0,new Set(),()=>({...terrain(),water:true}),()=>200),/Acqua/);
+ assert.match(validateLevelled(def,0,0,new Set(['0:0']),terrain,height),/occupato/);
+ assert.equal(validateLevelled(def,0,0,new Set(),terrain,()=>200),'');
+ assert.match(validateLevelled(def,0,0,new Set(),terrain,()=>NaN),/Quote/);
 });
