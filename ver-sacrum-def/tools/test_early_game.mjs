@@ -97,3 +97,25 @@ test('Residential lot: one initial hut, timed expansion and upgrade, refund, cap
  assert(E.finishEnter(g.units[0],restored));assert(E.finishEnter(g.units[1],restored));assert.equal(E.finishEnter(g.units[2],restored),false);assert.equal(E.setManager(g,restored,g.units[0].id),false);
  assert.deepEqual(E.decode(E.encode(g),catalog),g);
 });
+
+test('Stamina work cycle: no HP loss, auto rest in hut, persisted interrupted work and resume',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);g.wood=30;
+ assert.equal(E.startBuild(g,u,home,4,0,w),'');until(g,w,()=>g.buildings[0].status==='complete');
+ const b=g.buildings[0],hp=u.hp;u.stamina=2;
+ assert.equal(E.startHousing(g,u,b,1,w),'');
+ until(g,w,()=>u.inside===b.id&&u.resting);
+ assert.equal(u.stamina,0);assert.equal(u.hp,hp);assert.equal(u.pausedOrder.type,'housing');assert(b.housingJob.progress>0);assert.equal(g.wood,20);
+ assert.equal(E.exitBuilding(g,u,b,w),false);
+ Object.assign(g,E.decode(E.encode(g),catalog));const restored=g.units.find(v=>v.id===u.id),lot=g.buildings[0];
+ until(g,w,()=>!lot.housingJob);assert.deepEqual(lot.huts,[1,1,0,0]);assert.equal(restored.hp,hp);assert.equal(restored.inside,null);assert.equal(restored.pausedOrder,null);assert.equal(g.wood,20);
+});
+test('Stamina: walking free, outdoor fallback before first shelter, cancellation refunds once, legacy saves migrate',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);g.wood=5;
+ const energy=u.stamina;assert(E.moveOrder(u,{x:2,y:4},w));until(g,w,()=>!u.order);assert.equal(u.stamina,energy);
+ u.stamina=1;assert.equal(E.startBuild(g,u,home,4,0,w),'');
+ until(g,w,()=>u.resting);assert.equal(u.pausedOrder.type,'build');assert.equal(g.wood,0);
+ E.cancelOrder(g,u);E.cancelOrder(g,u);assert.equal(g.wood,5);assert.equal(g.buildings.length,0);
+ until(g,w,()=>!u.resting);assert.equal(u.stamina,u.stats.STA);
+ const old=JSON.parse(E.encode(g));for(const unit of old.units){delete unit.stamina;delete unit.resting;delete unit.pausedOrder;delete unit.restRetry}
+ const migrated=E.decode(JSON.stringify(old),catalog);assert(migrated.units.every(v=>v.stamina===v.stats.STA&&!v.resting));
+});
