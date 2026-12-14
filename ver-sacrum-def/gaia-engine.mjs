@@ -1,4 +1,4 @@
-import * as EG from './early-game.mjs?v=037';
+import * as EG from './early-game.mjs?v=038';
 import {mannequin} from './gaia-mannequin.mjs?v=030';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
@@ -276,6 +276,12 @@ function button(parent,label,fn,disabled=false){const b=document.createElement('
 function line(parent,text){const p=document.createElement('div');p.textContent=text;parent.append(p);return p}
 function deselect(){selection=EG.emptySelection();cancelDraft();renderPanel(true);dirty=true}
 function changeSelection(s){selection=s;cancelDraft();renderPanel(true);dirty=true}
+function staminaBar(parent,u){
+ const wrap=document.createElement('div'),label=document.createElement('span'),track=document.createElement('progress');
+ wrap.className='stamina-row';label.textContent='Stamina '+Math.ceil(u.stamina)+'/'+u.stats.STA;
+ track.max=Math.max(1,u.stats.STA);track.value=u.stamina;track.setAttribute('aria-label','Stamina residua');
+ wrap.append(label,track);parent.append(wrap);
+}
 function renderPanel(force=false){
  const panel=$('early-panel'),body=$('early-body');
  const units=(game?.units||[]).filter(u=>selection.units.includes(u.id)&&!u.inside),b=game?.buildings.find(b=>b.id===selection.building);
@@ -283,19 +289,19 @@ function renderPanel(force=false){
  if(selection.building&&!b)selection.building=null;
  if(!units.length&&!b){panel.hidden=true;panelSignature='';return}
  panel.hidden=chooser;
- const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,EG.activity(u)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants,b.managerId,b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100)],EG.isHousing(b)?game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser]);
+ const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,Math.ceil(u.stamina),EG.activity(u),u.pausedOrder?.type]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants.map(id=>{const u=game.units.find(v=>v.id===id);return [id,Math.ceil(u?.stamina||0),u?.resting,u?.pausedOrder?.type]}),b.managerId,b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100)],EG.isHousing(b)?game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser]);
  if(!force&&sig===panelSignature)return;panelSignature=sig;body.replaceChildren();
  $('early-title').textContent=units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
  line(body,'Legna del gruppo: '+game.wood);
  if(units.length===1){
-  const u=units[0];line(body,'ID '+u.id+' · '+EG.activity(u));line(body,'Forza '+u.stats.STR+' · Intelligenza '+u.stats.INT+' · Stamina '+u.stats.STA);
+  const u=units[0];line(body,'ID '+u.id+' · '+EG.activity(u));line(body,'Forza '+u.stats.STR+' · Intelligenza '+u.stats.INT+' · STA max '+u.stats.STA);staminaBar(body,u);if(u.pausedOrder)line(body,'Lavoro sospeso durante il riposo');
   line(body,'HP '+u.hp+'/'+u.maxHp+' · Total Level '+EG.formatSkill(EG.totalLevel(u)));
   for(const [key,label] of Object.entries(EG.SKILLS))line(body,label+': '+EG.formatSkill(u.skills[key]));
   line(body,'Tocca il terreno per muoverti, il bosco per raccogliere, un edificio per entrare.');
   if(EG.canBuild(u)&&!EG.busyBuilder(u))button(body,'Costruisci',openChooser);
-  else if(!EG.canBuild(u))line(body,'Costruzione: soglia provvisoria 3,00');
- }else if(units.length>1){for(const u of units)line(body,u.name+' · '+EG.activity(u))}
- if(units.some(u=>u.order))button(body,'Annulla ordine / cantiere',()=>{for(const u of units)EG.cancelOrder(game,u);reserveSet();saveGame();renderPanel(true);dirty=true});
+  else if(u.resting)line(body,'Stamina esaurita: recupero in corso.');else if(!EG.canBuild(u))line(body,'Costruzione: soglia provvisoria 3,00');
+ }else if(units.length>1){for(const u of units)line(body,u.name+' · '+EG.activity(u)+' · STA '+Math.ceil(u.stamina)+'/'+u.stats.STA)}
+ if(units.some(u=>u.pausedOrder||u.order&&!u.resting))button(body,'Annulla ordine / cantiere',()=>{for(const u of units)EG.cancelOrder(game,u);reserveSet();saveGame();renderPanel(true);dirty=true});
  if(b){
   const d=definition(b);line(body,d.w*d.h*25+' m² · '+(b.status==='site'?'Cantiere '+Math.floor(b.progress*100)+'%':'Completato'));
   if(EG.isHousing(b)){
@@ -320,8 +326,9 @@ function renderPanel(force=false){
    line(body,'Occupanti: '+b.occupants.length);
   }
   for(const id of b.occupants){
-   const u=game.units.find(u=>u.id===id);if(!u)continue;line(body,u.name);
-   button(body,'Fai uscire '+u.name,()=>{if(!EG.exitBuilding(game,u,b,world))notice('Nessun punto di uscita libero');saveGame();renderPanel(true);dirty=true});
+   const u=game.units.find(u=>u.id===id);if(!u)continue;line(body,u.name+' · '+EG.activity(u));staminaBar(body,u);
+   button(body,'Fai uscire '+u.name,()=>{if(!EG.exitBuilding(game,u,b,world))notice('Nessun punto di uscita libero');saveGame();renderPanel(true);dirty=true},u.resting);
+   if(u.pausedOrder)button(body,'Annulla lavoro sospeso',()=>{EG.cancelOrder(game,u);reserveSet();saveGame();renderPanel(true);dirty=true});
    if(!EG.isHousing(b)&&b.managerId!==id)button(body,'Assegna gestione a '+u.name,()=>{EG.setManager(game,b,id);saveGame();renderPanel(true)});
   }
   if(b.managerId)button(body,'Revoca gestione',()=>{EG.setManager(game,b,null);saveGame();renderPanel(true)});
