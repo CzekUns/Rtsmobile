@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -71,7 +71,54 @@ export function moveOrder(u,target,world){
  const path=route(u,target,world.walk,world.segment);if(!path)return false;
  u.order={type:'move',path};return true;
 }
-export function advance(u,seconds,world){
+// Physical separation in metres, not exclusive occupation of a 5 m tile.
+const bodyRadius=u=>u.resting&&!u.inside&&u.order?.type!=='rest'?CONFIG.sleepRadius:CONFIG.bodyRadius;
+const clearance=(u,v)=>Math.max(CONFIG.unitSpacing,bodyRadius(u)+bodyRadius(v)+.08);
+function freePoint(game,u,p,extra=[]){
+ return !extra.some(q=>distance(p,q)<CONFIG.unitSpacing-1e-6)&&!game.units.some(v=>{
+  if(v===u||v.inside)return false;
+  const end=v.order?.path?.at(-1);return distance(v,p)<clearance(u,v)-1e-6||end&&distance(end,p)<clearance(u,v)-1e-6;
+ });
+}
+function candidatePoints(p,rings=4){
+ const out=[{x:p.x,y:p.y}];
+ for(let k=1;k<=rings;k++){const r=k*CONFIG.unitSpacing,n=Math.ceil(2*Math.PI*k);for(let i=0;i<n;i++){const a=i*2*Math.PI/n;out.push({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)})}}
+ return out;
+}
+function freeApproach(game,u,points,world,extra=[]){
+ return approach(u,points.filter(p=>freePoint(game,u,p,extra)),world);
+}
+function gatherPath(game,u,target,world){
+ const key=zoneKey(target.x,target.y);
+ const points=candidatePoints(target,4).filter(p=>zoneKey(p.x,p.y)===key&&world.forest(p.x,p.y));
+ return freeApproach(game,u,points,world);
+}
+function collisionFree(game,u,x,y){
+ if(!game)return true;
+ const dx=x-u.x,dy=y-u.y,len=dx*dx+dy*dy;
+ for(const v of game.units){
+  if(v===u||v.inside)continue;
+  const min=clearance(u,v),before=distance(u,v),after=Math.hypot(x-v.x,y-v.y);
+  if(before<min-1e-6){if(after<=before+1e-7)return false;continue}
+  const t=len?Math.max(0,Math.min(1,((v.x-u.x)*dx+(v.y-u.y)*dy)/len)):0;
+  if(Math.hypot(u.x+dx*t-v.x,u.y+dy*t-v.y)<min-1e-6)return false;
+ }
+ return true;
+}
+// Old saves and a change to the larger lying footprint can contain overlapping bodies.
+// Separate locally on legal terrain; never push a person through a wall or off land.
+export function separateUnits(game,world){
+ let changed=false;
+ for(const u of game.units){
+  if(u.inside)continue;
+  if(!game.units.some(v=>v!==u&&!v.inside&&distance(u,v)<clearance(u,v)-1e-6))continue;
+  const points=candidatePoints(u,3).slice(1);
+  const p=points.find(p=>world.walk(p.x,p.y)&&world.segment(u.x,u.y,p.x,p.y)&&game.units.every(v=>v===u||v.inside||distance(p,v)>=clearance(u,v)-1e-6));
+  if(p){u.x=p.x;u.y=p.y;changed=true}
+ }
+ return changed;
+}
+export function advance(u,seconds,world,game=null){
  if(!u.order)return 'idle';
  const path=u.order.path;let budget=CONFIG.speed*seconds;
  while(path?.length){
@@ -79,6 +126,15 @@ export function advance(u,seconds,world){
   if(d<1e-6){path.shift();continue}
   const f=Math.min(1,budget/d),x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f;
   if(!world.segment(u.x,u.y,x,y))return 'blocked';
+  if(!collisionFree(game,u,x,y)){
+   // Local steering around another body; wait rather than cancel when no legal step exists.
+   const angle=Math.atan2(next.y-u.y,next.x-u.x),step=Math.min(budget,d,.25);
+   for(const turn of [Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*2/3,-Math.PI*2/3]){
+    const X=u.x+Math.cos(angle+turn)*step,Y=u.y+Math.sin(angle+turn)*step;
+    if(world.segment(u.x,u.y,X,Y)&&collisionFree(game,u,X,Y)){u.x=X;u.y=Y;return 'moving'}
+   }
+   return 'waiting';
+  }
   u.x=x;u.y=y;budget-=d*f;if(f<1)return 'moving';path.shift();if(budget<=1e-8&&path.length)return 'moving';
  }
  return 'arrived';
@@ -89,7 +145,7 @@ export function groupTargets(game,ids,target,world){
   if(distance(u,target)>CONFIG.maxDistance+10)return null;
   for(let n=0;n<8;n++){
    const k=i+n,angle=k*2.39996323,r=k===0?0:CONFIG.spacing*Math.sqrt(k),p={x:target.x+Math.cos(angle)*r,y:target.y+Math.sin(angle)*r};
-   if(chosen.some(q=>distance(p,q)<1.2))continue;
+   if(!freePoint(game,u,p,chosen))continue;
    const path=route(u,p,world.walk,world.segment);if(path){chosen.push(p);return {u,path}}
   }
   return null;
@@ -102,7 +158,7 @@ export function enterOrder(u,b,world){
 export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside||b.occupants.includes(u.id)||b.occupants.length>=housingCapacity(b))return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
 export function exitBuilding(game,u,b,world){
  if(u.inside!==b.id||u.resting)return false;
- const p=world.access(b).find(p=>world.walk(p.x,p.y)&&!game.units.some(v=>!v.inside&&distance(v,p)<1));
+ const p=world.access(b).find(p=>world.walk(p.x,p.y)&&freePoint(game,u,p));
  if(!p)return false;u.x=p.x;u.y=p.y;u.inside=null;u.order=null;b.occupants=b.occupants.filter(id=>id!==u.id);if(b.managerId===u.id)b.managerId=null;return true;
 }
 
@@ -127,7 +183,7 @@ export function housingReason(game,u,b,slot){
 }
 export function startHousing(game,u,b,slot,world){
  const reason=housingReason(game,u,b,slot);if(reason)return reason;
- const path=approach(u,world.access(b),world);if(!path)return 'Lotto non raggiungibile';
+ const path=freeApproach(game,u,world.access(b),world);if(!path)return 'Lotto non raggiungibile';
  const level=b.huts[slot]+1,cost=hutCost(level);
  stopOrder(game,u);game.wood-=cost;
  b.housingJob={slot,level,cost,progress:0,builderId:u.id};
@@ -137,8 +193,8 @@ export function zoneKey(x,y){return Math.floor(x/CONFIG.zoneSize)+':'+Math.floor
 export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until>now?z.left:CONFIG.zoneCapacity}
 export function gatherOrder(game,u,target,world,now){
  if(u.inside||u.resting||u.stamina<=0||!world.forest(target.x,target.y)||zoneLeft(game,zoneKey(target.x,target.y),now)<=0)return false;
- const path=route(u,target,world.walk,world.segment);if(!path)return false;
- stopOrder(game,u);u.order={type:'gather',path,target:{x:target.x,y:target.y},remaining:CONFIG.gatherSeconds};return true;
+ const path=gatherPath(game,u,target,world);if(!path)return false;
+ stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds};return true;
 }
 // Leaving a site and demolishing a site are distinct operations.
 export function cancelSite(game,b){
@@ -174,8 +230,8 @@ function crewPlans(game,units,site,world){
  const plans=[];
  for(const u of [...new Map(units.filter(availableWorker).map(u=>[u.id,u])).values()]){
   if(constructionCrew(site).includes(u.id))continue;
-  const points=world.access(site),free=points.filter(p=>used.every(q=>distance(p,q)>.55));
-  const path=approach(u,free,world)||approach(u,points,world);if(!path)continue;
+  const points=world.access(site);
+  const path=freeApproach(game,u,points,world,used);if(!path)continue;
   used.push(path.at(-1));plans.push({u,path});
  }
  return plans;
@@ -218,7 +274,7 @@ export function execute(game,command,world,now=Date.now()){
   else if(command.type==='enter'){
    const b=game.buildings.find(v=>v.id===command.target.id);
    if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b))continue;
-   const path=approach(u,world.access(b),world);if(!path)continue;
+   const path=freeApproach(game,u,world.access(b),world);if(!path)continue;
    stopOrder(game,u);u.order={type:'enter',building:b.id,path};count++;
   }
  }
@@ -236,7 +292,7 @@ function restPlan(game,u,world){
  const candidates=game.buildings.filter(b=>isHousing(b)&&b.status==='complete'&&b.occupants.length+game.units.filter(v=>v!==u&&['rest','enter'].includes(v.order?.type)&&v.order.building===b.id).length<housingCapacity(b))
  .map(b=>({b,points:world.access(b)})).filter(c=>c.points.length)
  .sort((a,b)=>Math.min(...a.points.map(p=>distance(u,p)))-Math.min(...b.points.map(p=>distance(u,p))));
- for(const {b,points} of candidates){if(points.every(p=>distance(u,p)>CONFIG.maxDistance))continue;const path=approach(u,points,world);if(path){u.order={type:'rest',building:b.id,path};return true}}
+ for(const {b,points} of candidates){if(points.every(p=>distance(u,p)>CONFIG.maxDistance))continue;const path=freeApproach(game,u,points,world);if(path){u.order={type:'rest',building:b.id,path};return true}}
  return false;
 }
 function resumeWork(game,u,world,events){
@@ -248,8 +304,8 @@ function resumeWork(game,u,world,events){
   if(!b||!exitBuilding(game,u,b,world)){u.resting=true;return}
  }
  let path=null;
- if(old.type==='gather'){if(world.forest(old.target.x,old.target.y))path=route(u,old.target,world.walk,world.segment)}
- else{const b=game.buildings.find(b=>b.id===old.building);if(b)path=approach(u,world.access(b),world)}
+ if(old.type==='gather'){if(world.forest(old.target.x,old.target.y)){path=gatherPath(game,u,old.target,world);if(path)old.target={...path.at(-1)}}}
+ else{const b=game.buildings.find(b=>b.id===old.building);if(b)path=freeApproach(game,u,world.access(b),world)}
  u.resting=false;u.restRetry=0;
  if(path){u.order={...old,path};u.pausedOrder=null;events.push(u.name+': riprende il lavoro')}
  else{stopOrder(game,u);events.push(u.name+': lavoro non più raggiungibile, interrotto')}
@@ -264,7 +320,7 @@ function restTick(game,u,seconds,world,events){
  if(u.order?.type==='rest'){
   const b=game.buildings.find(b=>b.id===u.order.building);
   if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b)){u.order=null;u.restRetry=0;return}
-  const result=advance(u,seconds,world);
+  const result=advance(u,seconds,world,game);
   if(result==='arrived'){if(finishEnter(u,b))events.push(u.name+': riposa nella capanna');else u.order=null}
   else if(result==='blocked'){u.order=null;u.restRetry=CONFIG.restRetrySeconds}
   return;
@@ -279,7 +335,7 @@ function restTick(game,u,seconds,world,events){
 }
 export function tick(game,seconds,world,now=Date.now()){
  if(!Number.isFinite(seconds)||seconds<=0)return {changed:false,events:[]};
- let changed=false,events=[];
+ let changed=separateUnits(game,world),events=[];
  for(const u of game.units){
   if(u.resting){changed=true;restTick(game,u,seconds,world,events);continue}
   if(u.inside){
@@ -289,7 +345,7 @@ export function tick(game,seconds,world,now=Date.now()){
   }
   if(u.stamina<=1e-8){beginRest(u);changed=true;restTick(game,u,seconds,world,events);continue}
   if(!u.order)continue;changed=true;
-  const order=u.order,wasMoving=!!order.path?.length,result=advance(u,seconds,world);
+  const order=u.order,wasMoving=!!order.path?.length,result=advance(u,seconds,world,game);
   if(result==='blocked'){stopOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
   if(wasMoving&&workType(order))continue;
