@@ -1,3 +1,4 @@
+import {gestureAction,stickVector,miniPoint} from './mobile-input.mjs?v=040';
 import * as EG from './early-game.mjs?v=038';
 import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -318,7 +319,7 @@ function renderPanel(force=false){
   const u=units[0];line(body,'ID '+u.id+' · '+EG.activity(u));line(body,'Forza '+u.stats.STR+' · Intelligenza '+u.stats.INT+' · STA max '+u.stats.STA);staminaBar(body,u);if(u.pausedOrder)line(body,'Lavoro sospeso durante il riposo');
   line(body,'HP '+u.hp+'/'+u.maxHp+' · Total Level '+EG.formatSkill(EG.totalLevel(u)));
   for(const [key,label] of Object.entries(EG.SKILLS))line(body,label+': '+EG.formatSkill(u.skills[key]));
-  line(body,'Tocca il terreno per muoverti, il bosco per raccogliere, un edificio per entrare.');
+  line(body,classicControls?'Tocca il terreno per muoverti, il bosco per raccogliere, un edificio per entrare.':'MOD + tocco (destro): movimento, raccolta o ingresso.');
   if(EG.canBuild(u)&&!EG.busyBuilder(u))button(body,'Costruisci',openChooser);
   else if(u.resting)line(body,'Stamina esaurita: recupero in corso.');else if(!EG.canBuild(u))line(body,'Costruzione: soglia provvisoria 3,00');
  }else if(units.length>1){for(const u of units)line(body,u.name+' · '+EG.activity(u)+' · STA '+Math.ceil(u.stamina)+'/'+u.stats.STA)}
@@ -368,13 +369,20 @@ function pickTarget(sx,sy,x,y){
  const b=game?.buildings.find(b=>lotContains(definition(b),b.a,b.b,x,y));if(b)return {kind:'building',id:b.id,x,y};
  return {kind:world.forest(x,y)?'forest':'ground',x,y};
 }
-function mapTap(sx,sy,modified){
+function mapTap(sx,sy,action){
  if(!game||!$('start-game').hidden)return;
- if(modified){deselect();return}
+ if(action==='clear'){deselect();return}
  const [x,y]=screenPoint(sx,sy);selected=[x,y];
- if(grid&&buildType){moveDraft(x,y);return}
+ if(grid&&buildType){if(action==='place-tap')moveDraft(x,y);return}
  if(chooser)return;
  const target=pickTarget(sx,sy,x,y);
+ if(action==='select'){
+  if(target.kind==='unit')changeSelection({units:[target.id],building:null});
+  else if(target.kind==='building')changeSelection({units:[],building:target.id});
+  else deselect();
+  return;
+ }
+ if(action==='order'&&!selection.units.length){deselect();return}
  const result=EG.dispatch(game,selection,target);
  if(result.command){notice(EG.execute(game,result.command,world));reserveSet();saveGame();renderPanel(true)}
  else changeSelection(result.selection);
@@ -386,22 +394,26 @@ function setMod(active){mod.setAttribute('aria-pressed',String(active));if(!acti
 mod.addEventListener('pointerdown',e=>{if(modPointer!==null)return;modPointer=e.pointerId;mod.setPointerCapture(e.pointerId);setMod(true);e.preventDefault()});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])mod.addEventListener(type,e=>{if(e.pointerId===modPointer)setMod(false)});
 function resetGesture(){pointers.clear();gesture=null;drag=false;vx=vy=0;$('selection-box').hidden=true}
-addEventListener('blur',()=>{setMod(false);resetGesture()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){setMod(false);resetGesture();saveGame()}});
+addEventListener('blur',()=>{setMod(false);stopStick();resetGesture()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setMod(false);stopStick();resetGesture();saveGame()}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0&&e.button!==2)return;canvas.setPointerCapture(e.pointerId);
- if(!pointers.size){drag=false;vx=vy=0;gesture={modified:e.button===2||modPointer!==null,start:[e.clientX,e.clientY],draft:grid&&!!draft};}
+ if(!pointers.size){drag=false;vx=vy=0;gesture={legacy:classicControls,modified:e.button===2||modPointer!==null,start:[e.clientX,e.clientY],draft:grid&&!!buildType};}
  else {drag=true;gesture.modified=false;gesture.draft=false;gesture.pinch=true;$('selection-box').hidden=true}
  pointers.set(e.pointerId,[e.clientX,e.clientY]);lastMove=performance.now();e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{
  const old=pointers.get(e.pointerId);if(!old||!gesture)return;
  const next=[e.clientX,e.clientY],dx=next[0]-old[0],dy=next[1]-old[1],now=performance.now(),dt=Math.max(8,now-lastMove);lastMove=now;
- if(Math.hypot(next[0]-gesture.start[0],next[1]-gesture.start[1])>5)drag=true;
+ if(Math.hypot(next[0]-gesture.start[0],next[1]-gesture.start[1])>8){if(!drag&&modPointer!==null)gesture.modified=true;drag=true}
  if(pointers.size===2){drag=true;vx=vy=0;const other=[...pointers].find(([id])=>id!==e.pointerId)[1],before=Math.hypot(old[0]-other[0],old[1]-other[1]),after=Math.hypot(next[0]-other[0],next[1]-other[1]);if(before>4)setZoom(view.zoom*after/before);pan(dx/2,dy/2)}
- else if(gesture.modified&&drag){const b=$('selection-box'),[x,y]=gesture.start;b.hidden=false;Object.assign(b.style,{left:Math.min(x,next[0])+'px',top:Math.min(y,next[1])+'px',width:Math.abs(next[0]-x)+'px',height:Math.abs(next[1]-y)+'px'})}
- else if(!gesture.modified&&drag&&!gesture.pinch){if(gesture.draft)moveDraft(...screenPoint(...next));else{pan(dx,dy);vx=.5*vx+.5*dx/dt;vy=.5*vy+.5*dy/dt}}
+ else if(drag){
+  const action=gestureAction({...gesture,drag:true});
+  if(action==='box'){const b=$('selection-box'),[x,y]=gesture.start;b.hidden=false;Object.assign(b.style,{left:Math.min(x,next[0])+'px',top:Math.min(y,next[1])+'px',width:Math.abs(next[0]-x)+'px',height:Math.abs(next[1]-y)+'px'})}
+  else if(action==='place-drag')moveDraft(...screenPoint(...next));
+  else if(action==='pan'){pan(dx,dy);vx=.5*vx+.5*dx/dt;vy=.5*vy+.5*dy/dt}
+ }
  pointers.set(e.pointerId,next);
 });
 function end(e){
@@ -409,19 +421,60 @@ function end(e){
  if(e.type!=='pointerup'){resetGesture();return}
  if(pointers.size)return;
  if(gesture&&game&&$('start-game').hidden){
-  if(gesture.modified&&drag&&!gesture.pinch){changeSelection(view.zoom>=.8?EG.selectBox(game,projectUnit,[...gesture.start,e.clientX,e.clientY]):EG.emptySelection());vx=vy=0}
-  else if(!drag&&!gesture.pinch)mapTap(e.clientX,e.clientY,gesture.modified)
+  if(!drag&&modPointer!==null)gesture.modified=true;
+  const action=gestureAction({...gesture,drag});
+  if(action==='box'){changeSelection(view.zoom>=.8?EG.selectBox(game,projectUnit,[...gesture.start,e.clientX,e.clientY]):EG.emptySelection());vx=vy=0}
+  else if(!drag&&action!=='none')mapTap(e.clientX,e.clientY,action);
  }
  $('selection-box').hidden=true;gesture=null;
  if(performance.now()-lastMove>100)vx=vy=0;
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end);
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+
+// Native navigation: no simulated mouse drags or WebGL readback are needed.
+let classicControls=false;try{classicControls=localStorage.getItem('vs-controls')==='legacy'}catch{}
+const stick=$('joystick'),thumb=$('stick-thumb'),dock=$('mobile-dock'),mini=$('mini-map'),ctxMini=mini.getContext('2d');
+let stickId=null,stickVelocity={x:0,y:0},miniFactor=1,miniCenter={x:0,y:0},miniDrag=null,miniDirty=true,miniLast='',miniLastDraw=0;
+const miniExtent=2*EXT;
+const miniSource=document.createElement('canvas');miniSource.width=miniSource.height=512;
+const miniCtx=miniSource.getContext('2d'),image=miniCtx.createImageData(512,512);
+const colors={1:[150,137,123],12:[157,155,103],25:[68,103,63],26:[129,145,85],27:[157,151,95],29:[145,130,97],32:[145,143,133],35:[93,139,112],41:[37,70,91]};
+for(let y=0;y<512;y++)for(let x=0;x<512;x++){const i=((y*4+2)*2048+x*4+2)*4,k=(y*512+x)*4,c=colors[national.bytes[i+2]]||[39,70,88];image.data.set([...c,255],k)}
+miniCtx.putImageData(image,0,0);
+function syncControls(){
+ $('control-mode').textContent=classicControls?'Comandi: Ver Sacrum':'Comandi: Seven Kingdom';
+ $('control-mode').setAttribute('aria-pressed',String(classicControls));
+ $('mod').title=classicControls?'MOD + trascina: selezione multipla; MOD + tocco: deseleziona':'MOD + tocco: ordine; MOD + trascina: sposta visuale';
+ $('control-help').textContent=classicControls?'Tocco: seleziona / ordina · MOD: gruppo / deseleziona':'Tocco: seleziona · MOD + tocco: ordine · trascina: gruppo';
+}
+$('control-mode').onclick=()=>{classicControls=!classicControls;try{localStorage.setItem('vs-controls',classicControls?'legacy':'seven')}catch{}resetGesture();setMod(false);syncControls();renderPanel(true)};
+function stopStick(){stickId=null;stickVelocity={x:0,y:0};thumb.style.transform='';stick.classList.remove('active')}
+function stickMove(e){const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;stickVelocity=stickVector(dx,dy,r.width/2);const d=Math.hypot(dx,dy),scale=d?Math.min(1,r.width*.31/d):0;thumb.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';}
+stick.addEventListener('pointerdown',e=>{if(stickId!==null||!$('start-game').hidden)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);vx=vy=0;stick.classList.add('active');stickMove(e);e.preventDefault()});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId){stickMove(e);e.preventDefault()}});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(event,e=>{if(e.pointerId===stickId)stopStick()});
+$('dock-toggle').onclick=()=>{dock.hidden=!dock.hidden;$('dock-toggle').setAttribute('aria-expanded',String(!dock.hidden));if(dock.hidden){stopStick();setMod(false)}};
+function clampMini(){const h=miniExtent/(2*miniFactor);miniCenter.x=clamp(miniCenter.x,-EXT+h,EXT-h);miniCenter.y=clamp(miniCenter.y,-EXT+h,EXT-h)}
+function zoomMini(n){miniFactor=clamp(n,1,4);miniCenter={x:view.x,y:view.y};clampMini();$('mini-level').textContent=miniFactor+'×';$('mini-minus').disabled=miniFactor===1;$('mini-plus').disabled=miniFactor===4;miniDirty=true}
+$('mini-plus').onclick=()=>zoomMini(miniFactor+.5);$('mini-minus').onclick=()=>zoomMini(miniFactor-.5);
+$('mini-toggle').onclick=()=>{const p=$('mini-panel');p.hidden=!p.hidden;$('mini-toggle').setAttribute('aria-expanded',String(!p.hidden));miniDirty=true};
+function miniUV(e){const r=mini.getBoundingClientRect();return {u:clamp((e.clientX-r.left)/r.width,0,1),v:clamp((e.clientY-r.top)/r.height,0,1)}}
+mini.addEventListener('pointerdown',e=>{if(miniDrag)return;mini.setPointerCapture(e.pointerId);miniDrag={id:e.pointerId,x:e.clientX,y:e.clientY,center:{...miniCenter},moved:false};e.preventDefault()});
+mini.addEventListener('pointermove',e=>{if(miniDrag?.id!==e.pointerId)return;const r=mini.getBoundingClientRect(),dx=e.clientX-miniDrag.x,dy=e.clientY-miniDrag.y;if(Math.hypot(dx,dy)>6)miniDrag.moved=true;if(miniDrag.moved){miniCenter={x:miniDrag.center.x-dx/r.width*miniExtent/miniFactor,y:miniDrag.center.y+dy/r.height*miniExtent/miniFactor};clampMini();miniDirty=true}e.preventDefault()});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])mini.addEventListener(event,e=>{if(miniDrag?.id!==e.pointerId)return;if(event==='pointerup'&&!miniDrag.moved){const {u,v}=miniUV(e),p=miniPoint(u,v,miniCenter,miniExtent,miniFactor);view.x=clamp(p.x,-950000,950000);view.y=clamp(p.y,-950000,850000);vx=vy=0;dirty=true;}miniDrag=null;miniDirty=true});
+function drawMini(now){if($('mini-panel').hidden||!$('start-game').hidden)return;const sig=[view.x,view.y,view.zoom,miniFactor,miniCenter.x,miniCenter.y,...(game?.units||[]).flatMap(u=>[Math.round(u.x/200),Math.round(u.y/200)])].join(':');if(!miniDirty&&sig===miniLast||now-miniLastDraw<100)return;miniLastDraw=now;miniLast=sig;miniDirty=false;
+ const extent=miniExtent/miniFactor,px=x=>(x-miniCenter.x+extent/2)/extent*mini.width,py=y=>(miniCenter.y+extent/2-y)/extent*mini.height;
+ ctxMini.drawImage(miniSource,(miniCenter.x+EXT-extent/2)/miniExtent*512,(EXT-miniCenter.y-extent/2)/miniExtent*512,512/miniFactor,512/miniFactor,0,0,mini.width,mini.height);
+ ctxMini.fillStyle='#f0cb79';for(const u of game?.units||[]){ctxMini.fillRect(px(u.x)-1,py(u.y)-1,3,3)}
+ const w=Math.max(5,W/view.zoom/extent*mini.width),h=Math.max(5,H/view.zoom/extent*mini.height);ctxMini.strokeStyle='#fff7c5';ctxMini.lineWidth=1.5;ctxMini.strokeRect(px(view.x)-w/2,py(view.y)-h/2,w,h);
+}
+syncControls();zoomMini(1);
 let lastSave=0,savePending=false;
 function saveGame(){if(!game)return;try{localStorage.setItem(EG.SAVE_KEY,EG.encode(game));$('storage-warning').hidden=true;lastSave=performance.now();savePending=false}catch(e){$('storage-warning').textContent='Salvataggio non riuscito: '+e.message;$('storage-warning').hidden=false}}
 function centerGroup(){if(!game){setZoom(VILLAGE_ZOOM);return}const u=game.units.find(u=>selection.units.includes(u.id)&&!u.inside)||game.units.find(u=>!u.inside)||game.units[0];view.x=u.x;view.y=u.y;setZoom(VILLAGE_ZOOM)}
 function loadSession(g){game=g;deselect();reserveSet();$('start-game').hidden=true;centerGroup();saveGame();dirty=true}
-function showMenu(){cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
+function showMenu(){stopStick();setMod(false);resetGesture();cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
 $('game-menu').onclick=showMenu;
 $('resume-game').onclick=()=>{try{if(game){$('start-game').hidden=true;renderPanel(true);dirty=true;return}loadSession(EG.decode(localStorage.getItem(EG.SAVE_KEY),catalog))}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}};
 // Find a viable starter from the existing geography, not a fixed mountain coordinate.
@@ -490,7 +543,7 @@ window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[
 window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
 let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(!pointers.size&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager(now);renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(stickId!==null&&$('start-game').hidden){pan(-stickVelocity.x*dt*.36,-stickVelocity.y*dt*.36)}drawMini(now);if(!pointers.size&&stickId===null&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager(now);renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
 // Read-only diagnostics for explicit automated browser verification; never enabled in normal play.
 if(new URLSearchParams(location.search).get('earlyTest')==='1'){
