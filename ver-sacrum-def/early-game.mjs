@@ -42,20 +42,21 @@ export function dispatch(game,selection,target,modified=false){
 }
 
 // P3: bounded local A*, metric movement, no teleportation.
-export function route(from,to,walk,segment){
- if(!Number.isFinite(to.x)||!Number.isFinite(to.y)||distance(from,to)>CONFIG.maxDistance)return null;
+export function route(from,to,walk,segment,options={}){
+ const limit=options.limit??CONFIG.maxDistance;
+ if(!Number.isFinite(to.x)||!Number.isFinite(to.y)||distance(from,to)>limit)return null;
  if(!walk(from.x,from.y)||!walk(to.x,to.y))return null;
  if(segment(from.x,from.y,to.x,to.y))return [{x:to.x,y:to.y}];
- const step=CONFIG.step,key=(x,y)=>x+':'+y,point=(x,y)=>({x:from.x+x*step,y:from.y+y*step});
+ const step=options.step??CONFIG.step,key=(x,y)=>x+':'+y,point=(x,y)=>({x:from.x+x*step,y:from.y+y*step});
  const open=[{i:0,j:0,g:0,f:distance(from,to),prev:null}],best=new Map([['0:0',0]]),passable=new Map(),edges=new Map();
  const cellWalk=(i,j,p)=>{const k=key(i,j);if(!passable.has(k))passable.set(k,walk(p.x,p.y));return passable.get(k)};
  const edgeWalk=(a,b,p,q)=>{const k=a<b?a+'|'+b:b+'|'+a;if(!edges.has(k))edges.set(k,segment(p.x,p.y,q.x,q.y));return edges.get(k)};
- for(let count=0;open.length&&count<2400;count++){
+ for(let count=0;open.length&&count<(options.nodes??2400);count++){
   open.sort((a,b)=>a.f-b.f);const n=open.shift(),p=point(n.i,n.j);
   if(n.g!==best.get(key(n.i,n.j)))continue;
   if(distance(p,to)<=step*2&&segment(p.x,p.y,to.x,to.y)){const out=[{x:to.x,y:to.y}];let q=n;while(q.prev){out.unshift(point(q.i,q.j));q=q.prev}return out}
   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
-   const i=n.i+di,j=n.j+dj,next=point(i,j);if(distance(from,next)>CONFIG.maxDistance+12||!cellWalk(i,j,next)||!edgeWalk(key(n.i,n.j),key(i,j),p,next))continue;
+   const i=n.i+di,j=n.j+dj,next=point(i,j);if(distance(from,next)>limit+12||!cellWalk(i,j,next)||!edgeWalk(key(n.i,n.j),key(i,j),p,next))continue;
    const g=n.g+Math.hypot(di,dj)*step,k=key(i,j);if(g>=(best.get(k)??Infinity))continue;best.set(k,g);open.push({i,j,g,f:g+distance(next,to),prev:n});
   }
  }
@@ -74,10 +75,10 @@ export function moveOrder(u,target,world){
 // Physical separation in metres, not exclusive occupation of a 5 m tile.
 const bodyRadius=u=>u.resting&&!u.inside&&u.order?.type!=='rest'?CONFIG.sleepRadius:CONFIG.bodyRadius;
 const clearance=(u,v)=>Math.max(CONFIG.unitSpacing,bodyRadius(u)+bodyRadius(v)+.08);
-function freePoint(game,u,p,extra=[]){
- return !extra.some(q=>distance(p,q)<CONFIG.unitSpacing-1e-6)&&!game.units.some(v=>{
+function freePoint(game,u,p,extra=[],margin=0){
+ return !extra.some(q=>distance(p,q)<CONFIG.unitSpacing+margin-1e-6)&&!game.units.some(v=>{
   if(v===u||v.inside)return false;
-  const end=v.order?.path?.at(-1);return distance(v,p)<clearance(u,v)-1e-6||end&&distance(end,p)<clearance(u,v)-1e-6;
+  const end=v.order?.path?.at(-1);return distance(v,p)<clearance(u,v)+margin-1e-6||end&&distance(end,p)<clearance(u,v)+margin-1e-6;
  });
 }
 function candidatePoints(p,rings=4){
@@ -91,17 +92,17 @@ function freeApproach(game,u,points,world,extra=[]){
 function gatherPath(game,u,target,world){
  const key=zoneKey(target.x,target.y);
  const points=candidatePoints(target,4).filter(p=>zoneKey(p.x,p.y)===key&&world.forest(p.x,p.y));
- return freeApproach(game,u,points,world);
+ return approach(u,points.filter(p=>freePoint(game,u,p,[],.35)),world)||freeApproach(game,u,points,world);
 }
-function collisionFree(game,u,x,y){
+function collisionFree(game,u,x,y,from=u){
  if(!game)return true;
- const dx=x-u.x,dy=y-u.y,len=dx*dx+dy*dy;
+ const dx=x-from.x,dy=y-from.y,len=dx*dx+dy*dy;
  for(const v of game.units){
   if(v===u||v.inside)continue;
-  const min=clearance(u,v),before=distance(u,v),after=Math.hypot(x-v.x,y-v.y);
+  const min=clearance(u,v),before=distance(from,v),after=Math.hypot(x-v.x,y-v.y);
   if(before<min-1e-6){if(after<=before+1e-7)return false;continue}
-  const t=len?Math.max(0,Math.min(1,((v.x-u.x)*dx+(v.y-u.y)*dy)/len)):0;
-  if(Math.hypot(u.x+dx*t-v.x,u.y+dy*t-v.y)<min-1e-6)return false;
+  const t=len?Math.max(0,Math.min(1,((v.x-from.x)*dx+(v.y-from.y)*dy)/len)):0;
+  if(Math.hypot(from.x+dx*t-v.x,from.y+dy*t-v.y)<min-1e-6)return false;
  }
  return true;
 }
@@ -118,16 +119,34 @@ export function separateUnits(game,world){
  }
  return changed;
 }
+// A bounded, fine-grid detour around bodies avoids oscillating at a blocked waypoint.
+// Cooldowns are transient and measured in simulation seconds, not frame count.
+const detourCooldown=new WeakMap();
+function detourAroundUnits(game,u,next,world){
+ const d=distance(u,next);
+ if(d<1e-6)return null;
+ const goal=d<=9?next:{x:u.x+(next.x-u.x)*9/d,y:u.y+(next.y-u.y)*9/d};
+ const walk=(x,y)=>world.walk(x,y)&&collisionFree(game,u,x,y,{x,y});
+ const segment=(ax,ay,bx,by)=>collisionFree(game,u,bx,by,{x:ax,y:ay})&&world.segment(ax,ay,bx,by);
+ const path=route(u,goal,walk,segment,{step:.5,limit:10,nodes:600});
+ return path?{path,replace:d<=9}:null;
+}
 export function advance(u,seconds,world,game=null){
  if(!u.order)return 'idle';
  const path=u.order.path;let budget=CONFIG.speed*seconds;
+ if(game)detourCooldown.set(u,Math.max(0,(detourCooldown.get(u)||0)-seconds));
  while(path?.length){
   const next=path[0],d=distance(u,next);
   if(d<1e-6){path.shift();continue}
   const f=Math.min(1,budget/d),x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f;
   if(!world.segment(u.x,u.y,x,y))return 'blocked';
   if(!collisionFree(game,u,x,y)){
-   // Local steering around another body; wait rather than cancel when no legal step exists.
+   // Prefer a planned detour; if a narrow passage is temporarily blocked, wait.
+   if(!(detourCooldown.get(u)>0)){
+    detourCooldown.set(u,.5);
+    const detour=detourAroundUnits(game,u,next,world);
+    if(detour){if(detour.replace)path.shift();path.unshift(...detour.path);return 'moving'}
+   }
    const angle=Math.atan2(next.y-u.y,next.x-u.x),step=Math.min(budget,d,.25);
    for(const turn of [Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*2/3,-Math.PI*2/3]){
     const X=u.x+Math.cos(angle+turn)*step,Y=u.y+Math.sin(angle+turn)*step;
