@@ -140,3 +140,39 @@ test('Seven Kingdoms gestures: select, issue order, box select, pan, pinch and s
  assert.deepEqual(miniPoint(.5,.5,{x:100,y:200},2000,4),{x:100,y:200});
  assert.deepEqual(miniPoint(1,0,{x:100,y:200},2000,4),{x:350,y:450});
 });
+
+test('Construction crew: one site and one material debit, contextual assist, independent stop and reassign, persistent paused site',()=>{
+ const {g,w,u}=fixture(),v=g.units.find(x=>x!==u);g.wood=5;
+ assert.equal(E.startBuildGroup(g,[u,v],def,4,0,w),'');const b=g.buildings[0];assert.equal(g.wood,0);assert.deepEqual(E.constructionCrew(b),[u.id,v.id]);
+ until(g,w,()=>b.progress>.10&&b.progress<.75);
+ const progress=b.progress;
+ const select={units:[v.id],building:null};
+ const command=E.dispatch(g,select,{kind:'building',id:b.id}).command;
+ assert.equal(command.type,'assist');
+ E.stopOrder(g,v);assert.deepEqual(E.constructionCrew(b),[u.id]);
+ E.execute(g,{type:'move',units:[u.id],target:{x:1,y:5}},w);
+ assert.equal(g.buildings.length,1);assert.equal(g.wood,0);assert.equal(b.progress,progress);assert.equal(E.constructionCrew(b).length,0);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ E.execute(g,command,w);assert.deepEqual(E.constructionCrew(b),[v.id]);assert.equal(g.wood,0);
+ E.assistConstruction(g,b,[u],w);assert.equal(E.constructionCrew(b).length,2);
+ until(g,w,()=>b.status==='complete');assert.equal(b.progress,1);assert.equal(g.wood,0);assert.equal(b.builderIds.length,0);assert(g.units.every(x=>x.order?.building!==b.id&&x.pausedOrder?.building!==b.id));assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('Parallel builders accelerate actual progress; explicit site cancellation refunds once',()=>{
+ const a=fixture(),b=fixture();a.g.wood=b.g.wood=5;
+ assert.equal(E.startBuild(a.g,a.u,def,4,0,a.w),'');
+ assert.equal(E.startBuildGroup(b.g,b.g.units,def,4,0,b.w),'');
+ const sa=a.g.buildings[0],sb=b.g.buildings[0];assert(sb.builderIds.length>=2);
+ // Put workers at their already validated destinations, testing only labour rate.
+ for(const g of [a.g,b.g])for(const u of g.units)if(u.order?.type==='build'){Object.assign(u,u.order.path.at(-1));u.order.path=[]}
+ E.tick(a.g,1,a.w);E.tick(b.g,1,b.w);assert(sb.progress>sa.progress);
+ assert(E.cancelSite(b.g,sb));assert.equal(b.g.wood,5);assert.equal(E.cancelSite(b.g,sb),false);assert.equal(b.g.wood,5);assert(b.g.units.every(u=>!u.order));
+});
+test('Multiple builders retain reservations during exhaustion; completed site clears paused work',()=>{
+ const {g,w,u}=fixture(),v=g.units.find(x=>x!==u);g.wood=5;
+ assert.equal(E.startBuildGroup(g,[u,v],def,4,0,w),'');const b=g.buildings[0];
+ for(const worker of [u,v]){Object.assign(worker,worker.order.path.at(-1));worker.order.path=[]}
+ u.stamina=1;v.stamina=v.stats.STA;
+ E.tick(g,1,w);assert(u.resting);assert.equal(u.pausedOrder.type,'build');assert.equal(E.constructionCrew(b).length,2);
+ const restored=E.decode(E.encode(g),catalog);assert.deepEqual(restored,g);
+ until(g,w,()=>b.status==='complete');assert.equal(u.pausedOrder,null);assert.equal(E.constructionCrew(b).length,0);assert.equal(g.wood,0);
+});
