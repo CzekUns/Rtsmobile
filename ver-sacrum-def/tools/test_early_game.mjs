@@ -1,3 +1,4 @@
+import {gestureAction,stickVector,miniPoint} from '../mobile-input.mjs';
 import {motionPose} from '../gaia-mannequin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -126,4 +127,16 @@ test('Mannequin animation: opposing strides, idle reset, work gestures and lying
  assert.equal(a.legs[0],-a.legs[1]);assert(a.legs[0]*b.legs[0]<0);assert(a.legs[0]*a.arms[0]<0);
  const idle=motionPose('idle'),sleep=motionPose('sleep');assert(idle.legs.every(x=>x===0));assert.equal(sleep.tilt,-Math.PI/2);assert(sleep.height<idle.height);
  assert.notEqual(motionPose('work',0).elbows[0],motionPose('work',Math.PI).elbows[0]);
+});
+
+test('Seven Kingdoms gestures: select, issue order, box select, pan, pinch and safe placement',()=>{
+ const g=(v={})=>gestureAction(v);
+ assert.equal(g(),'select');assert.equal(g({modified:true}),'order');
+ assert.equal(g({drag:true}),'box');assert.equal(g({modified:true,drag:true}),'pan');
+ assert.equal(g({pinch:true,drag:true}),'none');assert.equal(g({draft:true,drag:true}),'place-drag');assert.equal(g({draft:true}),'place-tap');
+ assert.equal(g({legacy:true,modified:true}),'clear');assert.equal(g({legacy:true,modified:true,drag:true}),'box');
+ assert.equal(g({legacy:true,drag:true}),'pan');assert.equal(g({legacy:true}),'context-tap');
+ assert.deepEqual(stickVector(1,1,40),{x:0,y:0});assert.deepEqual(stickVector(80,0,40),{x:1,y:0});
+ assert.deepEqual(miniPoint(.5,.5,{x:100,y:200},2000,4),{x:100,y:200});
+ assert.deepEqual(miniPoint(1,0,{x:100,y:200},2000,4),{x:350,y:450});
 });
