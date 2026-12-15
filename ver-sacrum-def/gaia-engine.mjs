@@ -1,5 +1,5 @@
 import {gestureAction,stickVector,miniPoint} from './mobile-input.mjs?v=040';
-import * as EG from './early-game.mjs?v=041';
+import * as EG from './early-game.mjs?v=042';
 import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
@@ -152,8 +152,10 @@ function segmentAt(ax,ay,bx,by,extra=null){
 }
 function accessPoints(b){
  const d=definition(b),a=b.a,c=b.b;
- const front=[[a+d.w/2,c-.22],[a+d.w/2-.16,c-.22],[a+d.w/2+.16,c-.22]];
- const sides=[[a-.22,c+d.h/2],[a+d.w+.22,c+d.h/2],[a+d.w/2,c+d.h+.22]];
+ // Distinct approach slots, one every 1.25 m. Sites expose their full perimeter.
+ const slots=n=>Array.from({length:Math.max(1,Math.floor(n*4))},(_,i)=>(i+.5)/4);
+ const front=slots(d.w).map(i=>[a+i,c-.25]);
+ const sides=[...slots(d.h).flatMap(j=>[[a-.25,c+j],[a+d.w+.25,c+j]]),...slots(d.w).map(i=>[a+i,c+d.h+.25])];
  return [...front,...(b.status==='site'||EG.isHousing(b)?sides:[])].map(([i,j])=>{const [x,y]=toWorld(i,j);return {x,y}});
 }
 const world={
