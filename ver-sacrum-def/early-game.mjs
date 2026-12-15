@@ -395,6 +395,7 @@ export function tick(game,seconds,world,now=Date.now()){
   u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain);
   if(u.stamina<=1e-8){beginRest(u);restTick(game,u,0,world,events)}
  }
+ changed=separateUnits(game,world)||changed;
  return {changed,events};
 }
 
