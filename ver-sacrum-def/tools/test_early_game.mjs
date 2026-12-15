@@ -176,3 +176,35 @@ test('Multiple builders retain reservations during exhaustion; completed site cl
  const restored=E.decode(E.encode(g),catalog);assert.deepEqual(restored,g);
  until(g,w,()=>b.status==='complete');assert.equal(u.pausedOrder,null);assert.equal(E.constructionCrew(b).length,0);assert.equal(g.wood,0);
 });
+
+function assertSpacing(g){
+ const outside=g.units.filter(u=>!u.inside);
+ for(let i=0;i<outside.length;i++)for(let j=i+1;j<outside.length;j++){
+  const a=outside[i],b=outside[j],r=u=>u.resting&&u.order?.type!=='rest'?E.CONFIG.sleepRadius:E.CONFIG.bodyRadius;
+  assert(E.distance(a,b)>=Math.max(E.CONFIG.unitSpacing,r(a)+r(b)+.08)-1e-5,'Bodies overlap: '+a.id+' '+b.id);
+ }
+}
+test('Villager spacing: five gatherers use independent destinations and never overlap',()=>{
+ const {g,w}=fixture();
+ for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ const targets=g.units.map(u=>u.order.target);
+ for(let i=0;i<targets.length;i++)for(let j=i+1;j<targets.length;j++)assert(E.distance(targets[i],targets[j])>=E.CONFIG.unitSpacing-1e-6);
+ until(g,w,()=>{assertSpacing(g);return g.units.every(u=>!u.order)});
+ assert.equal(g.wood,E.CONFIG.zoneCapacity);
+});
+test('Villager spacing: crossing movements and standing obstacle',()=>{
+ const g=E.createGame(5,origin,land,3),[a,b,c]=g.units;
+ Object.assign(a,{x:-3,y:0});Object.assign(b,{x:3,y:0});Object.assign(c,{x:0,y:0});
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[]};
+ assert(E.moveOrder(a,{x:3,y:1},w));assert(E.moveOrder(b,{x:-3,y:-1},w));
+ until(g,w,()=>{assertSpacing(g);return g.units.every(u=>!u.order)},60);
+ assert(E.distance(a,{x:3,y:1})<1e-5);assert(E.distance(b,{x:-3,y:-1})<1e-5);
+});
+test('Villager spacing: repair legacy overlaps and allow larger sleeping footprint',()=>{
+ const g=E.createGame(8,origin,land,3),[a,b,c]=g.units;
+ Object.assign(a,{x:0,y:0});Object.assign(b,{x:0,y:0});Object.assign(c,{x:0,y:0});
+ E.beginRest(a);E.beginRest(b);
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[]};
+ assert(E.separateUnits(g,w));assertSpacing(g);
+ assert(a.resting&&b.resting);
+});
