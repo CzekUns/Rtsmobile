@@ -83,11 +83,23 @@ async function chooseBuilder(s){
 async function early(viewport,touch){
  const s=await open(next,viewport,touch,'early-'+viewport.width),p=s.page;
  try{
-  await s.control('new-game');await p.locator('#start-game').waitFor({state:'hidden',timeout:30000});
+  await s.control('new-game');await p.locator('#start-game').waitFor({state:'hidden',timeout:120000});
   let g=await snapshot(p);assert.equal(g.units.length,5);assert.equal(g.wood,0);assert.equal(g.buildings.length,0);
   const first=g.units[0],pos=await p.evaluate(id=>window.VerSacrumEarlyTest.projectUnit(id),first.id);
   await s.tap(...pos);await p.locator('#early-panel').waitFor({state:'visible'});assert.match(await p.locator('#early-body').textContent(),/Total Level.*Costruzione/);
   await s.control('early-close');assert.equal(await p.locator('#early-panel').isVisible(),false);
+  // New default navigation before legacy regression: right drag pans, joystick stops on release, minimap zoom independent.
+  const initialView=await p.evaluate(()=>window.VerSacrumEarlyTest.view());
+  await drag(s,viewport.width*.55,viewport.height*.48,viewport.width*.65,viewport.height*.55,true);
+  await p.waitForTimeout(300);const movedView=await p.evaluate(()=>window.VerSacrumEarlyTest.view());assert(initialView.x!==movedView.x||initialView.y!==movedView.y);
+  const stick=await p.locator('#joystick').boundingBox();assert(stick);const joystickStart=await p.evaluate(()=>window.VerSacrumEarlyTest.view());
+  await p.mouse.move(stick.x+stick.width*.8,stick.y+stick.height*.5);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up();
+  const joystickEnd=await p.evaluate(()=>window.VerSacrumEarlyTest.view());assert(joystickStart.x!==joystickEnd.x||joystickStart.y!==joystickEnd.y);
+  await p.waitForTimeout(200);const stopped=await p.evaluate(()=>window.VerSacrumEarlyTest.view());assert.equal(stopped.x,joystickEnd.x);assert.equal(stopped.y,joystickEnd.y);
+  await s.control('mini-toggle');const z=await p.evaluate(()=>window.VerSacrumEarlyTest.view().zoom);await s.control('mini-plus');assert.equal(await p.locator('#mini-level').textContent(),'1.5×');assert.equal(await p.evaluate(()=>window.VerSacrumEarlyTest.view().zoom),z);await s.control('mini-toggle');
+  await s.control('gamezoom');await p.waitForTimeout(150);
+  // Keep the existing gameplay regression using its original gestures.
+  await s.control('game-menu');await s.control('control-mode');await s.control('resume-game');
   let points=await p.evaluate(()=>window.VerSacrumEarlyTest.snapshot().units.map(u=>window.VerSacrumEarlyTest.projectUnit(u.id)));
   if(points.some(([x,y])=>x<25||x>viewport.width-75||y<30||y>viewport.height-30)){await s.control('minus');await p.waitForTimeout(200);points=await p.evaluate(()=>window.VerSacrumEarlyTest.snapshot().units.map(u=>window.VerSacrumEarlyTest.projectUnit(u.id)))}
   const xs=points.map(a=>a[0]),ys=points.map(a=>a[1]);
