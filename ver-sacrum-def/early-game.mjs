@@ -89,6 +89,14 @@ function candidatePoints(p,rings=4){
 function freeApproach(game,u,points,world,extra=[]){
  return approach(u,points.filter(p=>freePoint(game,u,p,extra)),world);
 }
+function refreshAccessPath(game,u,world){
+ const o=u.order;
+ if(!o||!['enter','rest'].includes(o.type)||!o.path?.length)return;
+ const b=game.buildings.find(b=>b.id===o.building);
+ if(!b||b.status!=='complete'||freePoint(game,u,o.path.at(-1)))return;
+ const path=freeApproach(game,u,world.access(b),world);
+ if(path)o.path=path;
+}
 function gatherPath(game,u,target,world){
  const key=zoneKey(target.x,target.y);
  const points=candidatePoints(target,4).filter(p=>zoneKey(p.x,p.y)===key&&world.forest(p.x,p.y));
@@ -144,8 +152,13 @@ export function advance(u,seconds,world,game=null){
    // Prefer a planned detour; if a narrow passage is temporarily blocked, wait.
    if(!(detourCooldown.get(u)>0)){
     detourCooldown.set(u,.5);
-    const detour=detourAroundUnits(game,u,next,world);
-    if(detour){if(detour.replace)path.shift();path.unshift(...detour.path);return 'moving'}
+    // A settled body may occupy a route waypoint; skip to a later free one before detouring.
+    let target=next,skip=0;
+    if(!collisionFree(game,u,next.x,next.y,next))for(let k=1;k<path.length;k++){
+     const p=path[k];if(collisionFree(game,u,p.x,p.y,p)){target=p;skip=k;break}
+    }
+    const detour=detourAroundUnits(game,u,target,world);
+    if(detour){if(skip)path.splice(0,skip);if(detour.replace)path.shift();path.unshift(...detour.path);return 'moving'}
    }
    const angle=Math.atan2(next.y-u.y,next.x-u.x),step=Math.min(budget,d,.25);
    for(const turn of [Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*2/3,-Math.PI*2/3]){
@@ -170,9 +183,9 @@ export function groupTargets(game,ids,target,world){
   return null;
  });
 }
-export function enterOrder(u,b,world){
- if(!b||b.status!=='complete'||u.inside||b.occupants.length>=housingCapacity(b))return false;
- const path=approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};return true;
+export function enterOrder(u,b,world,game=null){
+ if(!b||b.status!=='complete'||u.inside||u.resting||b.occupants.length>=housingCapacity(b))return false;
+ const path=game?freeApproach(game,u,world.access(b),world):approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};return true;
 }
 export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside||b.occupants.includes(u.id)||b.occupants.length>=housingCapacity(b))return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
 export function exitBuilding(game,u,b,world){
@@ -339,6 +352,7 @@ function restTick(game,u,seconds,world,events){
  if(u.order?.type==='rest'){
   const b=game.buildings.find(b=>b.id===u.order.building);
   if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b)){u.order=null;u.restRetry=0;return}
+  refreshAccessPath(game,u,world);
   const result=advance(u,seconds,world,game);
   if(result==='arrived'){if(finishEnter(u,b))events.push(u.name+': riposa nella capanna');else u.order=null}
   else if(result==='blocked'){u.order=null;u.restRetry=CONFIG.restRetrySeconds}
@@ -364,6 +378,7 @@ export function tick(game,seconds,world,now=Date.now()){
   }
   if(u.stamina<=1e-8){beginRest(u);changed=true;restTick(game,u,seconds,world,events);continue}
   if(!u.order)continue;changed=true;
+  if(u.order.type==='enter')refreshAccessPath(game,u,world);
   const order=u.order,wasMoving=!!order.path?.length,result=advance(u,seconds,world,game);
   if(result==='blocked'){stopOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
@@ -456,3 +471,4 @@ export function decode(raw,catalog){
  for(const [key,z] of Object.entries(g.zones))if(!/^-?[0-9]+:-?[0-9]+$/.test(key)||!range(z?.left,0,CONFIG.zoneCapacity)||!Number.isFinite(z.until))throw Error('Zona non valida');
  return g;
 }
+
