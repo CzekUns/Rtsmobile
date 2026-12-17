@@ -18,8 +18,8 @@ function fixture(count=5){
  const w={walk:(x,y)=>walk(x,y),segment:(a,b,c,d)=>segment(a,b,c,d),forest:(x,y)=>x>=2&&x<=7&&y>=5&&y<=9,access,validate:(d,a,b)=>validate(d,a,b,lots(),land),unitOnLot:(game,d,a,b)=>game.units.some(u=>!u.inside&&inside(d,a,b,u.x,u.y)),withLot:(d,a,b)=>({...w,walk:(x,y)=>walk(x,y,{d,a,b}),segment:(x,y,X,Y)=>segment(x,y,X,Y,{d,a,b})})};
  return {g,w,u:g.units.find(E.canBuild)};
 }
-function until(g,w,condition,max=120,hz=20){
- for(let i=0;i<max*hz;i++){E.tick(g,1/hz,w,i*1000/hz);if(condition())return i/hz}
+function until(g,w,condition,max=120,hz=20,onTick=()=>{}){
+ for(let i=0;i<max*hz;i++){E.tick(g,1/hz,w,i*1000/hz);onTick();if(condition())return i/hz}
  throw Error('timeout simulation');
 }
 // Mirrors the main preview adapter: full perimeter access slots every 1.25 m.
@@ -71,7 +71,7 @@ test('P3 group destinations distinct and movement completes',()=>{
  const {g,w}=fixture();const t={x:15,y:10},ids=g.units.map(u=>u.id),plans=E.groupTargets(g,ids,t,w);assert(plans.every(Boolean));assert.equal(new Set(plans.map(p=>JSON.stringify(p.path.at(-1)))).size,ids.length);
  E.execute(g,{type:'move',units:ids,target:t},w);until(g,w,()=>g.units.every(u=>!u.order));
 });
-test('P4ΓÇôP6 from zero: gather, validate, reserve, cancel, reload mid-site, complete, enter, manage, exit',()=>{
+test('P4–P6 from zero: gather, validate, reserve, cancel, reload mid-site, complete, enter, manage, exit',()=>{
  const {g,w,u}=fixture();assert.match(E.startBuild(g,u,def,4,0,w),/Legna insufficiente/);
  assert.equal(E.buildCost(catalog.find(d=>d.id==='generic-small-basic-stone')),null);
  const initialSkill=u.skills.wood;assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>!u.order);assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initialSkill+E.CONFIG.skillGain));
@@ -282,7 +282,7 @@ test('Housing access regression: capacity blocks simultaneous entries and reserv
  E.beginRest(p);E.beginRest(q);
  let maxOccupants=0;
  until(g,w,()=>g.units.every(u=>!u.resting),120,20,()=>{maxOccupants=Math.max(maxOccupants,b.occupants.length);assertSpacing(g)});
- assert(maxOccupants<=1);assert.equal(b.occupants.length,1);
+ assert.equal(maxOccupants,1);assert.equal(b.occupants.length,1);
 });
 test('Housing access regression: invalid or unreachable hut work never charges wood or leaves a job',()=>{
  const {g,w,b}=completedHousing(1);
@@ -411,3 +411,21 @@ test('BUG collisions: ten-unit group move stalls when a settled unit blocks anot
  for(const u of g.units)assert(E.distance(u,target)<10);
 });
 
+
+test('Cloud review: blocked final shelter access releases rest route and recovers outside, then retries',()=>{
+ const {g,w,b}=completedHousing(2),[u,v]=g.units;
+ for(const x of g.units){x.order=null;x.pausedOrder=null;x.inside=null;x.resting=false}
+ b.occupants=[];
+ const access=w.access(b)[0],limited={...w,access:()=>[access]};
+ Object.assign(u,{x:0,y:0,stamina:0});
+ Object.assign(v,{x:-20,y:-20,stamina:v.stats.STA});
+ E.beginRest(u);E.tick(g,.05,limited,0);assert.equal(u.order?.type,'rest');
+ Object.assign(v,access);
+ E.tick(g,.05,limited,50);
+ assert.equal(u.order,null);assert(u.resting);assert(u.stamina>0);assert.equal(u.hp,u.maxHp);
+ assert.equal(b.occupants.length,0);assert.doesNotThrow(()=>E.decode(E.encode(g),catalog));
+ until(g,limited,()=>u.stamina>=1,10);
+ Object.assign(v,{x:-20,y:-20});
+ until(g,limited,()=>u.inside===b.id,30);
+ assert.equal(b.occupants.length,1);
+});
