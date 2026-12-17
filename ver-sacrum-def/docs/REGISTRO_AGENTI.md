@@ -21,3 +21,14 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Commit / branch remoto / PR / deploy: link o SHA, indicare esplicitamente se solo locale.
 - Problemi aperti / cosa deve sapere chi subentra:
 - Prossimo passo concreto (o attendere nuova indicazione del progettista):
+
+### 2026-12-17 — Codex — Casella incarichi e controllo orario
+- Incarico / richiesta del progettista: creare un luogo condiviso per incarichi dell'altro orchestratore e controllarlo ogni ora.
+- Stato: casella condivisa pubblicata su main; automazione oraria in configurazione al momento di questa voce.
+- Base: main SHA 5c9afa0ad78c61661c72cc603e626e6789816f47; nessuna modifica al gameplay.
+- Modifiche effettive: creato docs/INCARICHI_ORCHESTRATORI.md con modello di incarico, stati e procedura di presa in carico; appendice a questo registro.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: solo le voci assegnate a Codex e marcate Da fare attivano lavoro; le proposte di codice vanno in PR per revisione, senza merge automatico.
+- Test effettivi: verificata assenza del file prima della creazione e presenza di main al commit indicato; nessun test di gioco, browser o smartphone richiesto per questa documentazione.
+- Commit / branch remoto / PR / deploy: file creato su main al commit 79352732e65e91b74762e7660d61fe0b181f97bf; questo registro aggiornato con commit separato. Nessun deploy di gioco verificato.
+- Problemi aperti / cosa deve sapere chi subentra: l'altro orchestratore deve usare il file condiviso su main per lasciare gli incarichi; evitare modifiche concorrenti senza rilettura dello SHA.
+- Prossimo passo concreto: completare la configurazione dell'automazione oraria, verificarne la pianificazione e attendere la prima voce Da fare.
