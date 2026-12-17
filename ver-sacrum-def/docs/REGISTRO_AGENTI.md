@@ -44,3 +44,5 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Problemi aperti / cosa deve sapere chi subentra: i test browser end-to-end di cantiere, riposo e ricarica richiedono la versione pubblicata del ramo; i test logici da soli non verificano ergonomia o prestazioni touch.
 - Prossimo passo concreto: pubblicare ramo/PR, verificare diff e CI, poi svolgere il collaudo browser della versione corretta e prova su smartphone reale.
 
+
+- Sincronizzazione completata: PR draft https://github.com/CzekUns/Rtsmobile/pull/129, ramo remoto `codex/ver-sacrum-early-audit`, head `86fae6120aac9fa819bc59faa9c10b834eaf3705` al momento della verifica; nessun merge o deploy. Il push Git HTTPS dal PC ha restituito 403 per le credenziali locali, quindi i tre file sono stati pubblicati tramite il connettore GitHub autorizzato.
