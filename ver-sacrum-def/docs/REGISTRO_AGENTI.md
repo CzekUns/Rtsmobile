@@ -21,3 +21,14 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Commit / branch remoto / PR / deploy: link o SHA, indicare esplicitamente se solo locale.
 - Problemi aperti / cosa deve sapere chi subentra:
 - Prossimo passo concreto (o attendere nuova indicazione del progettista):
+
+### 2026-12-17 15:12 Europe/Rome — Codex — Presa in carico e lettura handoff
+- Incarico / richiesta del progettista: operare esclusivamente su CzekUns/Rtsmobile/ver-sacrum-def, leggere le istruzioni e mantenere il registro condiviso sincronizzato rispettando il lavoro degli altri agenti.
+- Stato: completata la presa in carico documentale; nessun nuovo intervento gameplay assegnato.
+- Base: main al commit 5c9afa0ad78c61661c72cc603e626e6789816f47; ramo dedicato codex/ver-sacrum-handoff-20261217. Nessun AGENTS.md nella radice remota della repository al controllo.
+- Modifiche effettive: sola appendice a ver-sacrum-def/docs/REGISTRO_AGENTI.md. Letti integralmente AGENTS.md, README.me, REGISTRO_AGENTI.md, GAMEPLAY_NOTES.md e EARLY_GAME_ROADMAP.md. Nessun codice, asset, salvataggio o altra documentazione modificati.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: nessuna nuova decisione. Recepiti main come base condivisa ed early-preview.html / gaia-early-preview.mjs come percorso attivo; il README aggiornato prevale sulle indicazioni storiche superate.
+- Test effettivi: letture via connettore GitHub e controllo branch remoto; git status --short --branch e git remote -v nella cartella locale aperta restituiscono "not a git repository". La cartella C:/Users/vince/Desktop/Simone/Ver Sacrum contiene il precedente progetto Godot e non e stata modificata. Nessun test logico, browser o smartphone eseguito; nessuna verifica indipendente della release 0.42 o del deployment.
+- Commit / branch remoto / PR / deploy: voce pubblicata sul ramo codex/ver-sacrum-handoff-20261217, da proporre in PR verso main; SHA del commit consultabile nella cronologia del file. Nessun merge su main o deploy eseguito.
+- Problemi aperti / cosa deve sapere chi subentra: checkout locale del sottoprogetto non ancora preparato; prima di una modifica al codice creare o individuare un checkout corretto e ricontrollare latest main, status e diff. I limiti dei test riportati nel README restano da verificare.
+- Prossimo passo concreto: ricevere l'incarico specifico del progettista; aggiornare la base prima dell'intervento e assegnare agli agenti compiti circoscritti con le stesse istruzioni e obblighi di registro.
