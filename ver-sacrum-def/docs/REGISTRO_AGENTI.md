@@ -21,3 +21,26 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Commit / branch remoto / PR / deploy: link o SHA, indicare esplicitamente se solo locale.
 - Problemi aperti / cosa deve sapere chi subentra:
 - Prossimo passo concreto (o attendere nuova indicazione del progettista):
+
+### 2026-12-17 17:57 Europe/Rome — Codex early-game audit — Audit 0.42 access/collision regressions
+- Incarico / richiesta del progettista: eseguire l'audit early-game 0.42 su `ver-sacrum-def`, riprodurre i problemi e, se possibile, delegare il fix minimo a OpenCode/Antigravity.
+- Stato: bloccato per assenza degli eseguibili richiesti; quattro regressioni riprodotte, nessuna modifica al gameplay.
+- Base: branch `codex/ver-sacrum-early-audit`, SHA iniziale `5c9afa0`; checkout già contiene l'untracked `ver-sacrum-def/tools/test_early_game.mjs`, preservato.
+- Modifiche effettive: nessun file di codice modificato. Questa voce documenta esclusivamente l'audit.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: nessuno.
+- Test effettivi: `node --test ver-sacrum-def/tools/test_early_game.mjs` — 30 pass, 4 fail su 34. Fallimenti: accesso capanna seleziona il punto perimetrale occupato più vicino e resta bloccato; `enterOrder` accetta un'unità già in riposo producendo uno stato che `decode` rifiuta; riposo automatico resta a stamina 0 quando il punto previsto è occupato anche con altri accessi liberi; movimento di gruppo di 10 unità va in timeout quando un'unità stabilizzata blocca un waypoint. Browser/mobile E2E non rieseguito in questo audit.
+- Commit / branch remoto / PR / deploy: solo locale; nessun commit, push o PR perché non è stato possibile avviare OpenCode/Antigravity (`Get-Command`, `where.exe` e `npx -y opencode --help` non hanno trovato un CLI disponibile; npm restituisce 404 per `opencode`).
+- Problemi aperti / cosa deve sapere chi subentra: ispezionare `enterOrder`/`approach` e prenotazione degli accessi in `early-game.mjs` (circa righe 173–180), guardia `resting` in ingresso, `restPlan`/`restTick` (circa 310–352), e ricalcolo collisioni/waypoint per il gruppo. Il file di fixture non tracciato era già presente e non è stato alterato.
+- Prossimo passo concreto (o attendere nuova indicazione del progettista): eseguire il fix tramite un ambiente OpenCode/Antigravity disponibile, aggiungere test di regressione mirati, rieseguire la suite e aprire una PR draft; quindi verificare browser E2E su `early-preview.html`.
+
+### 2026-12-17 — Codex + OpenCode/DeepSeek — Correzione regressioni early game 0.42
+- Incarico / richiesta del progettista: correggere i quattro blocchi riprodotti nell'audit, delegando il coding a OpenCode e sincronizzando il lavoro su GitHub.
+- Stato: completato il fix logico; verifica browser e smartphone fisico ancora da svolgere sulla versione corretta.
+- Base: `main` SHA `5c9afa0ad78c61661c72cc603e626e6789816f47`, ramo `codex/ver-sacrum-early-audit`; nessun cambiamento concorrente su `origin/main` al controllo successivo.
+- Modifiche effettive: `early-game.mjs` evita accessi occupati, ricalcola l'accesso di ingresso/riposo se occupato e aggira waypoint di movimento bloccati; `tools/test_early_game.mjs` recupera fixture storiche e aggiunge verifiche mirate; questo registro documenta audit e correzione.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: nessuna nuova meccanica o parametro; preservati i due schemi di controllo e la mappa.
+- Test effettivi: `node --test ver-sacrum-def/tools/test_early_game.mjs`: 34 pass, 0 fail (prima del fix 30 pass, 4 fail). `node --check` per `early-game.mjs` e `test_early_game.mjs`: pass. Preview pubblica 0.42 verificata prima del fix per avvio con cinque giovani, selezione, movimento e raccolta; il fix non è ancora nella preview pubblica. Smartphone fisico non testato.
+- Commit / branch remoto / PR / deploy: modifiche locali sul ramo `codex/ver-sacrum-early-audit` al momento della voce; collegamenti remoti e commit da inserire dopo sincronizzazione. Nessun deploy.
+- Problemi aperti / cosa deve sapere chi subentra: i test browser end-to-end di cantiere, riposo e ricarica richiedono la versione pubblicata del ramo; i test logici da soli non verificano ergonomia o prestazioni touch.
+- Prossimo passo concreto: pubblicare ramo/PR, verificare diff e CI, poi svolgere il collaudo browser della versione corretta e prova su smartphone reale.
+
