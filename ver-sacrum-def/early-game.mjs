@@ -91,11 +91,14 @@ function freeApproach(game,u,points,world,extra=[]){
 }
 function refreshAccessPath(game,u,world){
  const o=u.order;
- if(!o||!['enter','rest'].includes(o.type)||!o.path?.length)return;
+ if(!o||!['enter','rest'].includes(o.type))return false;
  const b=game.buildings.find(b=>b.id===o.building);
- if(!b||b.status!=='complete'||freePoint(game,u,o.path.at(-1)))return;
+ if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b))return false;
+ if(o.path?.length&&freePoint(game,u,o.path.at(-1)))return true;
+ if(!o.path?.length&&freePoint(game,u,u)&&world.access(b).some(p=>distance(u,p)<1e-6))return true;
  const path=freeApproach(game,u,world.access(b),world);
- if(path)o.path=path;
+ if(!path)return false;
+ o.path=path;return true;
 }
 function gatherPath(game,u,target,world){
  const key=zoneKey(target.x,target.y);
@@ -352,11 +355,16 @@ function restTick(game,u,seconds,world,events){
  if(u.order?.type==='rest'){
   const b=game.buildings.find(b=>b.id===u.order.building);
   if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b)){u.order=null;u.restRetry=0;return}
-  refreshAccessPath(game,u,world);
-  const result=advance(u,seconds,world,game);
-  if(result==='arrived'){if(finishEnter(u,b))events.push(u.name+': riposa nella capanna');else u.order=null}
-  else if(result==='blocked'){u.order=null;u.restRetry=CONFIG.restRetrySeconds}
-  return;
+  // A shelter can become inaccessible after its reservation. Do not stay
+  // indefinitely at zero stamina; release the approach and recover outside,
+  // then retry the normal shelter search. Keep the paused work untouched.
+  if(refreshAccessPath(game,u,world)){
+   const result=advance(u,seconds,world,game);
+   if(result==='arrived'){if(finishEnter(u,b))events.push(u.name+': riposa nella capanna');else u.order=null}
+   else if(result==='blocked'){u.order=null;u.restRetry=CONFIG.restRetrySeconds}
+   return;
+  }
+  u.order=null;u.restRetry=CONFIG.restRetrySeconds;
  }
  u.restRetry=Math.max(0,(u.restRetry||0)-seconds);
  if(u.restRetry<=0){
