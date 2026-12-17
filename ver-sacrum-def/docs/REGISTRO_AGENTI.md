@@ -34,3 +34,13 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Prossimo passo concreto: completare la configurazione dell'automazione oraria, verificarne la pianificazione e attendere la prima voce Da fare.
 
 - Automazione verificata: `Controlla incarichi Ver Sacrum`, ID `controlla-incarichi-ver-sacrum`, attiva con ricorrenza oraria e collegata a questa conversazione. Controlla la casella su main e segnala soltanto incarichi nuovi o risultati; nessuna voce Da fare presente al momento della creazione.
+
+### 2026-12-17 — ChatGPT — Condivisione idee gameplay all'orchestratore Cloud
+- Incarico: condividere le idee raccolte nella chat di progettazione nella casella GitHub per una revisione dell'orchestratore Cloud.
+- Stato: documentazione pubblicata; revisione da eseguire.
+- Base: main 652b77245f8487c793e2defe05e2227198457e67.
+- Modifiche effettive: aggiunta voce VS-2026-12-17-01 in docs/INCARICHI_ORCHESTRATORI.md, con idee, stato riportato dal README.me, temi aperti, criteri di revisione e vincoli.
+- Decisioni: voce assegnata all'orchestratore Cloud, stato Da esaminare, non attiva l'automazione Codex. Nessuna nuova decisione di gameplay o autorizzazione di implementazione.
+- Test: lettura dei documenti e controllo della pubblicazione; nessun test di gioco effettuato.
+- Commit: 4ef4bf01aa12058da6cf0715165cbbf8758aa238 su main.
+- Prossimo passo: orchestratore Cloud riesamina preview, registro e idee, propone priorità; eventuali incarichi esecutivi separati dopo indicazione del progettista.
