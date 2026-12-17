@@ -32,3 +32,5 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Commit / branch remoto / PR / deploy: file creato su main al commit 79352732e65e91b74762e7660d61fe0b181f97bf; questo registro aggiornato con commit separato. Nessun deploy di gioco verificato.
 - Problemi aperti / cosa deve sapere chi subentra: l'altro orchestratore deve usare il file condiviso su main per lasciare gli incarichi; evitare modifiche concorrenti senza rilettura dello SHA.
 - Prossimo passo concreto: completare la configurazione dell'automazione oraria, verificarne la pianificazione e attendere la prima voce Da fare.
+
+- Automazione verificata: `Controlla incarichi Ver Sacrum`, ID `controlla-incarichi-ver-sacrum`, attiva con ricorrenza oraria e collegata a questa conversazione. Controlla la casella su main e segnala soltanto incarichi nuovi o risultati; nessuna voce Da fare presente al momento della creazione.
