@@ -1,0 +1,369 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-17T19:36:53.125Z",
+  "schemes": [
+    "seven",
+    "legacy"
+  ],
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 720,
+      "touch": false
+    },
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "desktop-1280x720-seven",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-17T19:36:59.842Z",
+      "screenshots": [
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-start.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-wood.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-invalid-lot.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-occupied.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-end.png"
+      ],
+      "checks": {
+        "controlSchemeLabel": "Comandi: Seven Kingdom",
+        "seed": 4070115206,
+        "initial": {
+          "units": 5,
+          "wood": 0,
+          "buildings": 0
+        },
+        "panelChecked": true,
+        "navigation": {
+          "pan": true,
+          "joystick": true,
+          "minimapIndependent": true
+        },
+        "groupMovement": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.757,
+          "maxStep": 0.143,
+          "minSpacingDuring": 1.006,
+          "minSpacing": 2,
+          "uniquePositions": 5
+        },
+        "gather": {
+          "wood": 5,
+          "staminaBefore": 33,
+          "staminaAfter": 29,
+          "woodSkillGain": 25
+        },
+        "buildPlacement": {
+          "invalidStatus": "NON EDIFICABILE: Bosco",
+          "validStatus": "Lotto libero · 5 legna · dislivello 0.56 m · conferma",
+          "siteId": "b1",
+          "crew": 1
+        },
+        "completion": {
+          "buildingId": "b1",
+          "ms": 15392,
+          "staminaBefore": 33,
+          "staminaAfter": 14,
+          "buildSkillGain": 25
+        },
+        "enter": true,
+        "reload": {
+          "seed": 4070115206,
+          "buildings": 1,
+          "managerId": "u2",
+          "occupants": 1
+        },
+        "exit": true,
+        "terrain": {
+          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 28 FPS (render)"
+        },
+        "errors": 0
+      },
+      "seed": 4070115206,
+      "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buildMs": 15392,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 77763,
+      "finishedAt": "2026-12-17T19:38:17.605Z"
+    },
+    {
+      "label": "desktop-1280x720-legacy",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "legacy",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-17T19:38:20.511Z",
+      "screenshots": [
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-start.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-wood.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-invalid-lot.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-occupied.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-end.png"
+      ],
+      "checks": {
+        "controlSchemeLabel": "Comandi: Ver Sacrum",
+        "seed": 2049276098,
+        "initial": {
+          "units": 5,
+          "wood": 0,
+          "buildings": 0
+        },
+        "panelChecked": true,
+        "navigation": {
+          "pan": true,
+          "joystick": true,
+          "minimapIndependent": true
+        },
+        "groupMovement": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.831,
+          "maxStep": 0.142,
+          "minSpacingDuring": 1.002,
+          "minSpacing": 2,
+          "uniquePositions": 5
+        },
+        "gather": {
+          "wood": 5,
+          "staminaBefore": 28,
+          "staminaAfter": 24,
+          "woodSkillGain": 25
+        },
+        "buildPlacement": {
+          "invalidStatus": "NON EDIFICABILE: Bosco",
+          "validStatus": "Lotto libero · 5 legna · dislivello 1.04 m · conferma",
+          "siteId": "b1",
+          "crew": 1
+        },
+        "completion": {
+          "buildingId": "b1",
+          "ms": 15467,
+          "staminaBefore": 28,
+          "staminaAfter": 9,
+          "buildSkillGain": 25
+        },
+        "enter": true,
+        "reload": {
+          "seed": 2049276098,
+          "buildings": 1,
+          "managerId": "u3",
+          "occupants": 1
+        },
+        "exit": true,
+        "terrain": {
+          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 32 FPS (render)"
+        },
+        "errors": 0
+      },
+      "seed": 2049276098,
+      "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buildMs": 15467,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 79109,
+      "finishedAt": "2026-12-17T19:39:39.620Z"
+    },
+    {
+      "label": "touch-873x393-seven",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-17T19:39:43.302Z",
+      "screenshots": [
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-start.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-wood.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-invalid-lot.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-occupied.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-end.png"
+      ],
+      "checks": {
+        "controlSchemeLabel": "Comandi: Seven Kingdom",
+        "seed": 756492498,
+        "initial": {
+          "units": 5,
+          "wood": 0,
+          "buildings": 0
+        },
+        "panelChecked": true,
+        "navigation": {
+          "pan": true,
+          "joystick": true,
+          "minimapIndependent": true
+        },
+        "groupMovement": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.709,
+          "maxStep": 0.188,
+          "minSpacingDuring": 1.751,
+          "minSpacing": 3.204,
+          "uniquePositions": 5
+        },
+        "pinch": true,
+        "gather": {
+          "wood": 5,
+          "staminaBefore": 25,
+          "staminaAfter": 21,
+          "woodSkillGain": 25
+        },
+        "buildPlacement": {
+          "invalidStatus": "NON EDIFICABILE: Bosco",
+          "validStatus": "Lotto libero · 5 legna · dislivello 0.56 m · conferma",
+          "siteId": "b1",
+          "crew": 1
+        },
+        "completion": {
+          "buildingId": "b1",
+          "ms": 15188,
+          "staminaBefore": 25,
+          "staminaAfter": 6,
+          "buildSkillGain": 25
+        },
+        "enter": true,
+        "reload": {
+          "seed": 756492498,
+          "buildings": 1,
+          "managerId": "u1",
+          "occupants": 1
+        },
+        "exit": true,
+        "terrain": {
+          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 55 FPS (render)"
+        },
+        "errors": 0
+      },
+      "seed": 756492498,
+      "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buildMs": 15188,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 71641,
+      "finishedAt": "2026-12-17T19:40:54.943Z"
+    },
+    {
+      "label": "touch-873x393-legacy",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "legacy",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-17T19:40:57.736Z",
+      "screenshots": [
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-start.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-wood.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-invalid-lot.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-occupied.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-end.png"
+      ],
+      "checks": {
+        "controlSchemeLabel": "Comandi: Ver Sacrum",
+        "seed": 3684935075,
+        "initial": {
+          "units": 5,
+          "wood": 0,
+          "buildings": 0
+        },
+        "panelChecked": true,
+        "navigation": {
+          "pan": true,
+          "joystick": true,
+          "minimapIndependent": true
+        },
+        "groupMovement": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.71,
+          "maxStep": 0.188,
+          "minSpacingDuring": 1.751,
+          "minSpacing": 3.204,
+          "uniquePositions": 5
+        },
+        "pinch": true,
+        "gather": {
+          "wood": 5,
+          "staminaBefore": 23,
+          "staminaAfter": 19,
+          "woodSkillGain": 25
+        },
+        "buildPlacement": {
+          "invalidStatus": "NON EDIFICABILE: Bosco",
+          "validStatus": "Lotto libero · 5 legna · dislivello 0.56 m · conferma",
+          "siteId": "b1",
+          "crew": 1
+        },
+        "completion": {
+          "buildingId": "b1",
+          "ms": 15422,
+          "staminaBefore": 23,
+          "staminaAfter": 4,
+          "buildSkillGain": 25
+        },
+        "enter": true,
+        "reload": {
+          "seed": 3684935075,
+          "buildings": 1,
+          "managerId": "u3",
+          "occupants": 1
+        },
+        "exit": true,
+        "terrain": {
+          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 56 FPS (render)"
+        },
+        "errors": 0
+      },
+      "seed": 3684935075,
+      "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buildMs": 15422,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 73412,
+      "finishedAt": "2026-12-17T19:42:11.148Z"
+    }
+  ],
+  "browser": "149.0.7827.55",
+  "launchMode": "headed-hardware-gpu",
+  "finishedAt": "2026-12-17T19:42:11.168Z"
+}
