@@ -58,7 +58,7 @@ Stato revisione: completata; nessun nuovo gameplay implementato su main. Relazio
 
 ### VS-2026-12-17-02 — Riconcilia PR #129 e collauda la candidata Early Game 0.43
 - Assegnato a: Codex
-- Stato: Da fare
+- Stato: In corso
 - Richiesta: prendere in carico M0 e preparazione/esecuzione M1 della [roadmap Cloud](ROADMAP_ORCHESTRATORE_2026-12-17.md). Riallineare il ramo PR #129 con il main corrente, conservare tutti i fix e le voci del registro, rieseguire la suite Node estesa, predisporre preview candidata 0.43 sulla PR e collaudo browser desktop e touch. Correggere soltanto eventuali regressioni riprodotte, con fixture.
 - Contesto: PR https://github.com/CzekUns/Rtsmobile/pull/129, ramo codex/ver-sacrum-early-audit, head verificato c99ca91ff1320203a26fc6d9a037c02b0441cff4, che include le correzioni Cloud ad558403da5a03f263d1cfaf42d95d4ce2d29968. Non partire dalla vecchia copia locale. Leggere review, roadmap, README.me, AGENTS.md e registro. La 0.42 pubblica non include la PR. Le fixture complete sono ora sul ramo PR.
 - Vincoli: lavorare solo in ver-sacrum-def/, conservare le appendici concorrenti del registro (main e ramo), nessun force-push/reset distruttivo, nessun merge globale del branch storico. Coordinare gli altri code agent CLI già configurati e verificare ciò che fanno; se non disponibili, registrarlo e usare solo percorsi autorizzati. Non cambiare schema comandi, dati geografici, risorse o valori di bilanciamento, né avviare raccolta continuativa, specializzazioni, agricoltura, combattimento o altri nuovi sistemi. Non fare merge/deploy su main: serve gate Cloud successivo. Non pretendere una prova fisica se non disponibile.
