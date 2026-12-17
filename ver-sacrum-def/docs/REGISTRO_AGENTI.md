@@ -44,3 +44,14 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Test: lettura dei documenti e controllo della pubblicazione; nessun test di gioco effettuato.
 - Commit: 4ef4bf01aa12058da6cf0715165cbbf8758aa238 su main.
 - Prossimo passo: orchestratore Cloud riesamina preview, registro e idee, propone priorità; eventuali incarichi esecutivi separati dopo indicazione del progettista.
+
+### 2026-12-17 — Orchestratore Cloud — Revisione PR #129 e roadmap coordinata
+- Incarico: VS-2026-12-17-01, con richiesta del progettista di approvare le correzioni tecniche, leggere la roadmap game design e assegnare un lavoro a Codex.
+- Stato: revisione tecnica positiva; roadmap documentata; integrazione e collaudo browser ancora da completare.
+- Base main: 577c44daafd5ca853be01ae0d91204bd1ffc703e (documentazione, preview pubblica 0.42); ramo PR #129 codex/ver-sacrum-early-audit, head iniziale fc7fa5a510f12a95757d8252d0381ec9d0deeedc.
+- Modifiche effettive sul ramo PR: ad558403da5a03f263d1cfaf42d95d4ce2d29968 (recupero a terra quando tutti gli accessi alla capanna diventano indisponibili dopo prenotazione), c99ca91ff1320203a26fc6d9a037c02b0441cff4 (nuova regressione e controllo capienza per tick). Nessuna modifica gameplay su main.
+- Test effettivi: 30/34 main, 34/34 Codex originale, 34/35 Codex originale con nuova regressione, 35/35 dopo correzione Cloud. Esecuzione dei moduli e fixture esatti in runtime JS del connettore con adattatore assert/test; non nuova esecuzione Node/Playwright. Codex riportava Node 34/34 prima della correzione Cloud. Browser e smartphone sulla head corretta non testati.
+- Review: https://github.com/CzekUns/Rtsmobile/pull/129#pullrequestreview-6396632638 — commento con approvazione tecnica. APPROVE formale rifiutata da GitHub (422: autore della PR e reviewer stesso account). Nessun merge/deploy. Non usare il commento per aggirare regole di protezione.
+- Decisioni: nessuna nuova meccanica o bilanciamento. Priorità solidità Early Game, non ripartire da P1–P6, preservare due schemi dei comandi e mappa; proposte future non sono ordini.
+- Roadmap/revisione: docs/ROADMAP_ORCHESTRATORE_2026-12-17.md, commit 14f72cb14a38149e2ebdf7b8a2e81ab4a8b8cd6f su main.
+- Prossimo passo: VS-2026-12-17-02 a Codex per riallineare PR #129 senza perdere log, eseguire suite Node e collaudo reale desktop/touch della candidata, preparare PR verificabile. Nessuna autorizzazione di merge/deploy automatico; fasi successive vincolate ai gate e feedback del progettista.
