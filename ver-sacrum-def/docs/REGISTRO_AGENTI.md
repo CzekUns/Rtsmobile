@@ -130,3 +130,12 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Test: Codex ha riportato Node 43/43 e browser 4/4 prima dei due fix; Cloud non ha rieseguito Node/Playwright nativi. Riposo/reload testati logicamente, non nel browser 0.44; smartphone fisico ancora non provato.
 - Review commento 6411503455; merge 3fc9ffbae35483f79470b08117dea1a495552763. Nessun nuovo sistema oltre raccolta continuativa integrato.
 - Prossimo incarico VS-2026-12-18-04: estendere la costruzione cooperativa alle aggiunte e ai miglioramenti delle singole capanne, oggi a lavoratore singolo, coerentemente con richiesta esplicita di più paesani alla costruzione. Scelta di priorità Cloud: non inventare ancora skill di fabbro/militari o risorse nuove. Lavorare su nuova PR dopo verifica deploy 0.44; non merge automatico.
+
+### 2026-12-18 — ChatGPT (game design) — Logistica fisica: decisioni dalla partita testuale
+- Incarico: registrare nella roadmap le nuove decisioni del progettista su raccolta, trasporto e approvvigionamento.
+- Stato: documentazione pubblicata; implementazione non avviata.
+- Modifiche: GAMEPLAY_NOTES.md §9 (95f8398ddb966d698c2e1ba67500479eb22bdd8f), EARLY_GAME_ROADMAP.md §10 L1–L4 (b3459a590a421f4e0dcc98ca412219d0e98c35db), addendum alla roadmap Cloud (a658b2e1866102f78d097b1ad44e103f49cab72a), README.me §13 (5a20191b83c47cac91b330aaa3be76e7c8a42e8c).
+- Decisioni: nessun inventario comune nel nuovo design; punti di raccolta a terra, carico individuale legato a Forza, affaticamento relativo alla percentuale di riempimento, prelievi e consegne reali al cantiere prima della costruzione. Formule, capienza e designazione dei depositi, modalità di approvvigionamento, migrazione e altri casi aperti non definiti.
+- Vincoli: conservare l'incarico 0.45 separato; nessun nuovo ordine esecutivo a Codex, nessuna modifica al codice o al deploy. La sequenza L1–L4 è una proposta tecnica, non una scadenza o assegnazione di versione.
+- Test: verifica documentale; nessun test di gioco necessario o eseguito.
+- Prossimo passo: continuare la partita testuale, definire le questioni aperte e far riesaminare a Cloud le dipendenze prima di assegnare nuovi incarichi.
