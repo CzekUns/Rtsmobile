@@ -117,3 +117,21 @@ Se una milestone fallisce, correggerla prima di passare alla successiva. P1–P6
 ### Handoff breve
 
 Implementa esclusivamente l'early game di Ver Sacrum DEF in CzekUns/Rtsmobile, seguendo GAMEPLAY_NOTES.md e questa roadmap nell'ordine P1–P6. Parti dal Gaia Engine esistente, non ricostruire mappa o gioco. Il risultato deve essere giocabile da smartphone e PC, dalla generazione dei giovani al primo edificio neutro completato e utilizzabile. Verifica ciascuna milestone e registra progressi, default provvisori, test e commit. Non introdurre sistemi mid/late game.
+
+## 10. Estensione early game — logistica fisica (18 dicembre 2026)
+
+**Nuova decisione vincolante di design:** leggere [GAMEPLAY_NOTES.md, §9](GAMEPLAY_NOTES.md#9-logistica-fisica-delle-risorse--decisioni-del-18-dicembre-2026). Sostituisce le precedenti ipotesi di inventario comune, raccolta accreditata direttamente a una scorta globale e pagamento immediato dei cantieri dalla scorta. Le milestone P1–P6 restano documentazione storica; non ripeterle. La cooperazione delle capanne 0.45 (VS-2026-12-18-04) rimane un incarico separato. Non è autorizzata qui una modifica al codice, né viene assegnata una versione futura.
+
+### L1 — Punti di raccolta e inventari localizzati
+Definire un punto di raccolta designabile sul terreno, senza costruzione; inventario per punto e inventario personale, con identità e posizione persistenti. Eliminare l'inventario comune come fonte spendibile nel nuovo modello. Stabilire prima le modalità di designazione, capacità e tipologia dei depositi. Senza punto di raccolta non avviene il deposito. Schede contestuali, nessun menu/inventario globale operativo.
+
+### L2 — Capacità di carico e raccolta con trasporto
+Capacità massima di peso crescente con Forza; affaticamento da trasporto crescente con la frazione di capacità occupata, massimo relativo a pieno carico. Definire formule prima del bilanciamento. Raccolta → carico personale → percorso reale → deposito a terra; conservare l'autonomia di raccolta, riposo e ripresa già sviluppata, adattandola al nuovo ciclo. Nessun accredito a distanza, perdita o duplicazione di materiali. Gestire l'assenza del deposito senza inventare una regola non approvata.
+
+### L3 — Approvvigionamento del cantiere
+Conferma del piazzamento → fase di approvvigionamento → prelievi dai punti di raccolta → trasporto personale entro capacità → deposito nel cantiere → fase costruttiva → completamento. Inventario/consegne del cantiere distinti dal progresso della costruzione. Cooperazione e viaggi multipli; preservare ordini, accessi e collisioni. Il lavoro costruttivo non può precedere la consegna dei materiali necessari alla fase prevista; da decidere se la soglia è l'intero fabbisogno o per sottofasi. Definire regole di concorrenza, annullamento e recupero dei materiali prima di implementare.
+
+### L4 — Persistenza, regressioni e collaudo
+Proporre migrazione non distruttiva dei vecchi save con riserva comune, senza perdere o duplicare risorse; attendere decisione sulla collocazione delle scorte legacy. Testare conservazione delle quantità tra fonte, villager, punto e cantiere; limite di carico; affaticamento proporzionale; assenza deposito; più viaggi; più villager che prelevano dal medesimo punto; costruzione in attesa di materiali; stop/riposo/ripresa, salvataggio/ricarica durante trasporto e consegna, annullamento coerente. Verificare su desktop e touch entrambi gli schemi, con geografia reale. Numeri illustrativi non costituiscono bilanciamento.
+
+**Gate:** il progettista definisce le questioni aperte tramite partita testuale; Cloud suddivide la revisione in incarichi circoscritti e coordina Codex solo dopo indicazione esplicita. Prima nuova partita → designazione punto a terra → raccolta e trasporto fisico → deposito → cantiere approvvigionato da viaggi reali → costruzione → riposo/ripresa → salvataggio coerente. Non introdurre altri sistemi economici o mid/late game.
