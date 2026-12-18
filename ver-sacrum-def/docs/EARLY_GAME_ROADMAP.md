@@ -135,3 +135,22 @@ Conferma del piazzamento → fase di approvvigionamento → prelievi dai punti d
 Proporre migrazione non distruttiva dei vecchi save con riserva comune, senza perdere o duplicare risorse; attendere decisione sulla collocazione delle scorte legacy. Testare conservazione delle quantità tra fonte, villager, punto e cantiere; limite di carico; affaticamento proporzionale; assenza deposito; più viaggi; più villager che prelevano dal medesimo punto; costruzione in attesa di materiali; stop/riposo/ripresa, salvataggio/ricarica durante trasporto e consegna, annullamento coerente. Verificare su desktop e touch entrambi gli schemi, con geografia reale. Numeri illustrativi non costituiscono bilanciamento.
 
 **Gate:** il progettista definisce le questioni aperte tramite partita testuale; Cloud suddivide la revisione in incarichi circoscritti e coordina Codex solo dopo indicazione esplicita. Prima nuova partita → designazione punto a terra → raccolta e trasporto fisico → deposito → cantiere approvvigionato da viaggi reali → costruzione → riposo/ripresa → salvataggio coerente. Non introdurre altri sistemi economici o mid/late game.
+
+## 11. Estensione early game — fondazione del villaggio e mobilità
+
+Decisioni del progettista: [GAMEPLAY_NOTES.md §§10–12](GAMEPLAY_NOTES.md). Sequenza tecnica proposta, non incarico esecutivo né assegnazione di versione. Coordinare con L1–L4 (logistica fisica) e con l'incarico residenziale già attivo, senza interrompere lavoro in corso.
+
+### V1 — Evoluzione dei depositi
+Predisporre la trasformazione del punto di raccolta a terra in magazzino conservando identità, collocazione e risorse senza duplicazioni o perdite. Definire prerequisiti, costi, capienza e modalità di evoluzione prima di implementare.
+
+### V2 — Totem neutro e fondazione
+Con legna raccolta, consentire la fondazione mediante totem neutro su lotto 2×2 libero e calpestabile. Centro fisico del villaggio con terra battuta circostante; identità e nome del villaggio associati alla fondazione. Area 20×20 tile centrata sul totem. Conservare possibilità di evoluzione e future tipologie religiose senza implementarle adesso. Testare piazzamento valido/non valido, creazione di un'unica identità e nome persistente; costi e processo costruttivo da definire.
+
+### V3 — Sentieri automatici e mobilità
+Alla fondazione collegare le costruzioni presenti nell'area mediante sentieri di terra battuta percorribili. I villager preferiscono i percorsi che riducono il tempo di percorrenza. Introdurre stat Agilità, velocità crescente con essa, riduzione in funzione della percentuale di carico e bonus di velocità su terra battuta. Integrare con stamina, capacità individuale, collisioni, walkability e logistica. Verificare che ostacoli e accessi restino rispettati, che la rete non modifichi arbitrariamente la geografia e che il percorso tenga conto della velocità; regole per aggiunte successive e valori numerici ancora da decidere.
+
+### V4 — Caratteristiche strutturali
+Modellare materiale→solidità/difesa e HP determinati da solidità e dimensione; mantenere indipendenti materiale, grandezza e prestigio, con effetto di quest'ultimo ancora aperto. Esporre i valori nelle schede contestuali. Nessun sistema di danni o combattimento da introdurre con questa sola specifica.
+
+### Gate progettuale e verifica
+Nuovo ciclo da verificare quando autorizzato: giovani → punto di raccolta → legna fisicamente depositata → fondazione tramite totem → assegnazione nome → collegamento delle strutture presenti → camminata più rapida sui sentieri, rallentamento sotto carico → evoluzione deposito/totem quando le relative regole saranno definite. Testare persistenza, compatibilità dei salvataggi, assenza di perdite/duplicazioni, confini 20×20 e integrazione con schede e comandi correnti. Il Cloud deve definire le dipendenze operative e chiedere le decisioni mancanti; nessun nuovo ordine di codice da questo addendum.
