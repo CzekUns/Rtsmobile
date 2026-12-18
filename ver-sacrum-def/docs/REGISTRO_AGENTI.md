@@ -140,6 +140,33 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Test: verifica documentale; nessun test di gioco necessario o eseguito.
 - Prossimo passo: continuare la partita testuale, definire le questioni aperte e far riesaminare a Cloud le dipendenze prima di assegnare nuovi incarichi.
 
+### 2026-12-18 — Orchestratore Cloud — Handoff della logistica a QA Codex
+- Richiesta del progettista: Cloud sviluppa direttamente l'aggiornamento logistica; Codex e i suoi agenti collaudano.
+- Stato: deploy pubblico 0.44 #50307809269 SUCCESS verificato. Candidata 0.46 implementata e pubblicata come bozza [PR #131](https://github.com/CzekUns/Rtsmobile/pull/131) sul ramo cloud/ver-sacrum-logistics, head 6bb1b8205f27d2117acb44e4f1e6a3e1e74911c6. Main gameplay non modificato. Dettagli tecnici e default temporanei nel README.me §14 e nel registro del ramo.
+- Verifiche preliminari: 45/45 fixture precedenti tramite adattatore JS, smoke fisico sintetico a singolo villager PASS (20 legna depositate, 5 consegnate e costruzione completata, 15 residue, scorta comune zero), sintassi/DOM verificati; nessun Node nativo, browser o smartphone fisico eseguito da Cloud.
+- Decisioni: prototipo isolato con storage separato per non migrare o sovrascrivere le vecchie risorse; 0.45 capanne cooperative sospesa prima di presa in carico per evitare sovrapposizioni, non cancellata. Valori numerici e capienza provvisori. Nessun merge/deploy della 0.46.
+- Prossimo passo: VS-2026-12-18-06 assegnato a Codex nella casella su main, commit 548da1875e00d7fe0e75ae15083f2175a50d38ef: QA indipendente L4, regressioni minime, report e test su PR #131. Cloud riesamina prima di integrare.
+
+### 2026-12-18 — ChatGPT (game design) — Fondazione tramite totem, sentieri e attributi
+- Incarico: raccogliere le successive decisioni della partita testuale.
+- Stato: documentazione pubblicata; nessuna implementazione.
+- Modifiche: GAMEPLAY_NOTES.md §§10–12 (87732b360019539c46455d1d6c7b6bf0d3f6647b); EARLY_GAME_ROADMAP.md §11 V1–V4 (24afbea7b0541fdd1d7f8cdd785ce33eb4b43afb); README.me §14 (da5af30fc86b718e47fd758e30a4788da51d78b7); roadmap Cloud addendum F (1a9f08a1ef88ffc7c4f7871ae4088df9abe52dfa).
+- Decisioni: deposito evolvibile in magazzino; totem neutro evolvibile fonda e nomina villaggio, lotto 2×2 libero e calpestabile, terra battuta, area 20×20 centrata; collegamenti automatici delle costruzioni presenti e vantaggio di movimento sui sentieri; Agilità e penalità di velocità per percentuale di carico; solidità/difesa da materiale, HP da solidità e dimensione.
+- Aperti: costi, formule, cap Agilità, effetto specifico del prestigio, evoluzioni e collegamento delle costruzioni future. V1–V4 sono una proposta di sequenza tecnica, non un incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice, deploy o incarichi in corso.
+- Prossimo passo: continuare partita testuale e chiarire questioni aperte; Cloud riesamina dipendenze prima di eventuale assegnazione esecutiva.
+
+### 2026-12-18 — Orchestratore Cloud — Consegna candidata totem 0.47
+- Sviluppo diretto richiesto dal progettista: PR #132 https://github.com/CzekUns/Rtsmobile/pull/132, ramo cloud/ver-sacrum-village-047, head 86bdb47b9253e7d5dfa4913b2585fbcb0b4b511b, base PR #131 (logistica 0.46). Nessuna modifica gameplay su main; 0.44 pubblica resta invariata.
+- Implementazione: totem 2×2, legna consegnata fisicamente, fondazione al completamento, nome persistente, area 20×20, associazione edifici preesistenti interamente compresi, piazza in terra battuta percorribile salvo palo. Parametri temporanei 10 legna/30 s e un solo villaggio; nessun sentiero/religione/Agilità. Dettagli README.me §15 del ramo.
+- Verifiche: 47/47 fixture JS (45 precedenti + 2 nuove), smoke sintetico, sintassi e ID DOM; nessun browser o test Node nativo. PR in bozza, non pubblicata.
+- Handoff: VS-07 proposta pronta; VS-08 accodato a Codex, non eseguibile finché VS-06 non viene collaudato e Cloud non libera la dipendenza. Riallineare correzioni logistica e documentazione prima dell'integrazione. Non interferire con test concorrenti.
+
+### 2026-12-18 17:44 Europe/Rome — Cloud — Stato integrazioni e QA parziale durante standby Codex
+- Progettista segnala standby Codex per quote ridotte. Verificate PR #131 (head 6bb1b8205f27d2117acb44e4f1e6a3e1e74911c6) e #132 (head 86bdb47b9253e7d5dfa4913b2585fbcb0b4b511b): entrambe aperte; VS-06 non preso in carico, VS-08 dipendente. Main 0.44, deploy #50307809269 success.
+- QA Cloud aggiuntiva su head 0.46 in runtime JS, terreno sintetico senza ostacoli: 2 e 5 lavoratori, tutti assegnati alla raccolta, 20 legna totali depositate senza superare cap, poi cantiere di gruppo completato con 5 legna consegnate e 15 residue, nessun progresso prima dei materiali. Tre lavoratori con deposito vuoto: attesa senza progresso, completamento dopo immissione di 10 legna nel deposito, 5 residue. Annullamento con 4 legna consegnate e 6 fuori cantiere: 10 totali recuperate fisicamente, zero scorta globale. Questi sono controlli mirati sintetici, non QA completa, né prove Node/browser.
+- Nessuna modifica gameplay, nessun merge. Restano collaudo browser, concorrenza con ostacoli/accessi occupati, salvataggi e riposo sotto carico, riconciliazione delle PR; integrazione prima 0.46 poi 0.47. Non avviare nuovi sviluppi che accrescano la dipendenza prima della verifica. Stato Codex riportato dal progettista, non verificato tramite log locale.
+
 ### 2026-12-18 — Orchestratore Cloud — VS-2026-12-18-05, prototipo logistica fisica
 - Incarico: implementare direttamente l'aggiornamento del game designer (GAMEPLAY_NOTES §9, roadmap L1–L4); affidare a Codex e agenti CLI il collaudo indipendente.
 - Stato: implementazione candidata 0.46 sul ramo cloud/ver-sacrum-logistics; nessun merge/deploy. Base main 8f63913bfeefa79f447537b886e55964c00dd73d. Incarico 04 sospeso prima della presa in carico per evitare sovrapposizioni, da riprendere separatamente dopo la logistica.
