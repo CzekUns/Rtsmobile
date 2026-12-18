@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20,pathBonus:1.25,pathHalfWidth:.75});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -64,14 +64,52 @@ export function route(from,to,walk,segment,options={}){
  }
  return null;
 }
+// Derived village paths. They are regenerated from geometry, never saved as terrain mutations.
+export function makeVillagePaths(game,world){
+ const v=game?.village;if(!v)return [];
+ const toWorld=(a,b)=>({x:(a-b)*5*Math.SQRT1_2,y:(a+b)*5*Math.SQRT1_2});
+ const inArea=(x,y)=>{const a=(x+y)*Math.SQRT1_2/5,b=(y-x)*Math.SQRT1_2/5;return a>=v.minA&&a<=v.maxA&&b>=v.minB&&b<=v.maxB};
+ const walk=(x,y)=>inArea(x,y)&&world.walk(x,y);
+ const segment=(ax,ay,bx,by)=>walk(ax,ay)&&walk(bx,by)&&world.segment(ax,ay,bx,by);
+ const hub=toWorld(v.centerA,v.centerB-.75);if(!walk(hub.x,hub.y))return [];
+ const trails=[];
+ for(const id of v.buildingIds){const b=game.buildings.find(b=>b.id===id);if(!b||isTotem(b))continue;
+  const points=world.access(b).filter(p=>walk(p.x,p.y)).sort((a,b)=>distance(hub,a)-distance(hub,b));
+  // Try a bounded number of access positions; don't connect through obstacles.
+  let path=null;for(const end of points.slice(0,8)){path=route(hub,end,walk,segment,{limit:150});if(path)break}
+  if(!path)continue;const nodes=[hub];for(const end of path){const start=nodes.at(-1),n=Math.max(1,Math.ceil(distance(start,end)/2));for(let i=1;i<=n;i++)nodes.push({x:start.x+(end.x-start.x)*i/n,y:start.y+(end.y-start.y)*i/n})}
+  trails.push({id,points:nodes});
+ }
+ return trails;
+}
+const pointSegmentDistance=(x,y,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/d)):0;return Math.hypot(x-a.x-t*dx,y-a.y-t*dy)};
+export function onVillagePath(trails,x,y){return trails.some(t=>t.points.some((p,i)=>i>0&&pointSegmentDistance(x,y,t.points[i-1],p)<=CONFIG.pathHalfWidth))}
+export function segmentTravelCost(a,b,road){const d=distance(a,b);if(!road||!d)return d;const n=Math.max(1,Math.ceil(d/.5));let cost=0;for(let i=0;i<n;i++){const f=(i+.5)/n;cost+=d/n/(road(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f)?CONFIG.pathBonus:1)}return cost}
+export function travelRoute(from,to,world){
+ const base=route(from,to,world.walk,world.segment);
+ const trails=world.trails?.()||[];if(!trails.length)return base;
+ const road=world.road;const cost=points=>{let total=0,last=from;for(const p of points){total+=segmentTravelCost(last,p,road);last=p}return total};
+ let best=base,bestCost=base?cost(base):Infinity;
+ // Every trail begins at the same hub. Try short visible joins to the road network.
+ const joins=p=>trails.flatMap((t,ti)=>t.points.map((q,i)=>({ti,i,q,d:distance(p,q)}))).filter(n=>n.d<=18).sort((a,b)=>a.d-b.d).slice(0,12).filter(n=>world.segment(p.x,p.y,n.q.x,n.q.y)).slice(0,4);
+ const starts=joins(from),ends=joins(to);
+ for(const a of starts)for(const b of ends){
+  const A=trails[a.ti].points,B=trails[b.ti].points;
+  const middle=a.ti===b.ti?(a.i<=b.i?A.slice(a.i,b.i+1):A.slice(b.i,a.i+1).reverse()):[...A.slice(0,a.i+1).reverse(),...B.slice(1,b.i+1)];
+  const candidate=[...middle,{x:to.x,y:to.y}];let last=from,ok=true;
+  for(const p of candidate){if(!world.segment(last.x,last.y,p.x,p.y)){ok=false;break}last=p}
+  if(!ok)continue;const c=cost(candidate);if(c<bestCost-1e-6){best=candidate;bestCost=c}
+ }
+ return best;
+}
 export function approach(unit,candidates,world){
  for(const p of [...candidates].sort((a,b)=>distance(unit,a)-distance(unit,b))){
-  if(!world.walk(p.x,p.y))continue;const path=route(unit,p,world.walk,world.segment);if(path)return path;
+  if(!world.walk(p.x,p.y))continue;const path=travelRoute(unit,p,world);if(path)return path;
  }
  return null;
 }
 export function moveOrder(u,target,world){
- const path=route(u,target,world.walk,world.segment);if(!path)return false;
+ const path=travelRoute(u,target,world);if(!path)return false;
  u.order={type:'move',path};u.gatherStop=null;return true;
 }
 // Physical separation in metres, not exclusive occupation of a 5 m tile.
@@ -235,7 +273,10 @@ export function advance(u,seconds,world,game=null){
  while(path?.length){
   const next=path[0],d=distance(u,next);
   if(d<1e-6){path.shift();continue}
-  const f=Math.min(1,budget/d),x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f;
+  // Use time-equivalent distance; sample the actual portion traversed.
+  let f=Math.min(1,budget/d);
+  if(world.road){let lo=0,hi=Math.min(1,budget*CONFIG.pathBonus/d);for(let i=0;i<12;i++){const m=(lo+hi)/2,p={x:u.x+(next.x-u.x)*m,y:u.y+(next.y-u.y)*m};if(segmentTravelCost(u,p,world.road)<=budget)lo=m;else hi=m}f=hi===1&&segmentTravelCost(u,next,world.road)<=budget?1:lo;}
+  const x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f,spent=segmentTravelCost(u,{x,y},world.road);
   if(!world.segment(u.x,u.y,x,y))return 'blocked';
   if(!collisionFree(game,u,x,y)){
    // Prefer a planned detour; if a narrow passage is temporarily blocked, wait.
@@ -256,7 +297,7 @@ export function advance(u,seconds,world,game=null){
    }
    return 'waiting';
   }
-  u.x=x;u.y=y;budget-=d*f;if(f<1)return 'moving';path.shift();if(budget<=1e-8&&path.length)return 'moving';
+  u.x=x;u.y=y;budget-=spent;if(f<1)return 'moving';path.shift();if(budget<=1e-8&&path.length)return 'moving';
  }
  return 'arrived';
 }
@@ -267,7 +308,7 @@ export function groupTargets(game,ids,target,world){
   for(let n=0;n<8;n++){
    const k=i+n,angle=k*2.39996323,r=k===0?0:CONFIG.spacing*Math.sqrt(k),p={x:target.x+Math.cos(angle)*r,y:target.y+Math.sin(angle)*r};
    if(!freePoint(game,u,p,chosen))continue;
-   const path=route(u,p,world.walk,world.segment);if(path){chosen.push(p);return {u,path}}
+   const path=travelRoute(u,p,world);if(path){chosen.push(p);return {u,path}}
   }
   return null;
  });
@@ -290,9 +331,9 @@ export const TOTEM_ID='neutral-totem';
 export const isTotem=b=>b?.catalogId===TOTEM_ID;
 export const hasTotem=g=>g.buildings.some(isTotem);
 export const villageBounds=totem=>({minA:totem.a+1-CONFIG.villageTiles/2,minB:totem.b+1-CONFIG.villageTiles/2,maxA:totem.a+1+CONFIG.villageTiles/2,maxB:totem.b+1+CONFIG.villageTiles/2});
-// All currently buildable non-totem structures are 1×1. Keep membership explicit
-// at foundation: later constructions will receive their own connection policy.
+// All currently buildable non-totem structures are 1×1. Membership includes later completed buildings.
 const insideVillage=(b,v,def={w:isTotem(b)?2:1,h:isTotem(b)?2:1})=>b.a>=v.minA&&b.b>=v.minB&&b.a+def.w<=v.maxA&&b.b+def.h<=v.maxB;
+export function syncVillage(game){const v=game.village;if(!v)return false;const ids=game.buildings.filter(b=>b.status==='complete'&&insideVillage(b,v)).map(b=>b.id);if(ids.join('|')===v.buildingIds.join('|'))return false;v.buildingIds=ids;return true}
 const validVillageName=name=>typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=48&&!/[\x00-\x1f\x7f]/.test(name);
 export function renameVillage(g,name){if(!g.village||typeof name!=='string')return false;name=name.trim();if(!validVillageName(name))return false;g.village.name=name;return true}
 function foundVillage(g,b){if(g.village||!isTotem(b)||b.status!=='complete')return false;const bounds=villageBounds(b);g.village={id:'v1',name:'Nuovo villaggio',totemId:b.id,centerA:b.a+1,centerB:b.b+1,...bounds,buildingIds:g.buildings.filter(x=>x.status==='complete'&&insideVillage(x,bounds)).map(x=>x.id)};return true}
@@ -450,7 +491,7 @@ function resumeWork(game,u,world,events){
  if(game.logistics&&['build','housing'].includes(old.type)){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;supplyPlan(game,u,old,world);return}
  if(game.logistics&&old.type==='gather'&&old.phase==='deposit'){const found=findDepot(game,u,world,false,old.depot);if(found){old.depot=found.d.id;path=found.path}}
  else if(game.logistics&&old.type==='deposit'){const d=game.depots.find(d=>d.id===old.depot);if(d)path=depotPath(game,u,d,world)}
- else if(old.type==='loaded-move'){path=route(u,old.target,world.walk,world.segment)}
+ else if(old.type==='loaded-move'){path=travelRoute(u,old.target,world)}
  else if(old.type==='gather'){if(world.forest(old.target.x,old.target.y)){path=gatherPath(game,u,old.target,world);if(path)old.target={...path.at(-1)}}}
  else{const b=game.buildings.find(b=>b.id===old.building);if(b)path=freeApproach(game,u,world.access(b),world)}
  u.resting=false;u.restRetry=0;
@@ -571,6 +612,7 @@ export function tick(game,seconds,world,now=Date.now()){
   u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain);
   if(u.stamina<=1e-8){beginRest(u);restTick(game,u,0,world,events)}
  }
+ changed=syncVillage(game)||changed;
  changed=separateUnits(game,world)||changed;
  return {changed,events};
 }
@@ -638,6 +680,7 @@ export function decode(raw,catalog){
  if(totems.length>1)throw Error('Più totem non supportati');
  if(completed){const v=g.village,bounds=villageBounds(completed);
   if(!v||v.id!=='v1'||!validVillageName(v.name)||v.totemId!==completed.id||v.centerA!==completed.a+1||v.centerB!==completed.b+1||Object.keys(bounds).some(k=>v[k]!==bounds[k])||!Array.isArray(v.buildingIds)||new Set(v.buildingIds).size!==v.buildingIds.length||!v.buildingIds.includes(completed.id)||v.buildingIds.some(id=>!g.buildings.some(b=>b.id===id&&b.status==='complete'&&insideVillage(b,bounds,defs.get(b.catalogId)))))throw Error('Villaggio non valido');
+  syncVillage(g); // additive migration: previously omitted completed structures
  }else if(g.village!=null)throw Error('Villaggio senza totem completato');
  for(const u of g.units){
   if(u.inside!==null&&!g.buildings.some(b=>b.status==='complete'&&b.id===u.inside&&b.occupants.includes(u.id)))throw Error('Posizione interna non valida');
