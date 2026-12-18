@@ -612,3 +612,34 @@ test('0.47: physical multi-trip totem supply precedes construction, unique found
  assert.equal(E.decode(E.encode(g),defs).village.name,'Alba');assert(!E.finishEnter(u,b));assert(!E.setManager(g,b,u.id));assert(E.constructionReason(g,u,d,8,8,w));
  const corrupt=JSON.parse(E.encode(g));corrupt.village.buildingIds.push('b2');assert.throws(()=>E.decode(JSON.stringify(corrupt),defs));
 });
+
+test('0.48: village trails use legal access positions, route around obstacles and stay within the village',()=>{
+ const g={village:{centerA:1,centerB:1,minA:-9,minB:-9,maxA:11,maxB:11,totemId:'b1',buildingIds:['b1','b2','b3']},buildings:[{id:'b1',catalogId:E.TOTEM_ID,a:0,b:0,status:'complete'},{id:'b2',catalogId:def.id,a:5,b:1,status:'complete'},{id:'b3',catalogId:def.id,a:15,b:15,status:'complete'}]};
+ const hub=toWorld(1,.25),end=toWorld(5,.75),mx=(hub[0]+end[0])/2,my=(hub[1]+end[1])/2;
+ const walk=(x,y)=>Math.hypot(x-mx,y-my)>2;
+ const segment=(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.25));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;return true};
+ const w={walk,segment,access:b=>{const [x,y]=toWorld(b.a,b.b-.25);return [{x,y}]}};
+ const trails=E.makeVillagePaths(g,w);assert.equal(trails.length,1);assert.equal(trails[0].id,'b2');assert(trails[0].points.length>2);
+ for(const t of trails)for(let i=1;i<t.points.length;i++){const a=t.points[i-1],b=t.points[i];assert(segment(a.x,a.y,b.x,b.y));const [u,v]=toGrid(b.x,b.y);assert(u>=-9&&u<=11&&v>=-9&&v<=11)}
+ assert(!segment(...hub,...end));assert(E.onVillagePath(trails,...hub));assert(!E.onVillagePath(trails,mx,my));
+});
+test('0.48: road preference minimizes estimated time, never exceeds order radius; road speed actually increases',()=>{
+ const from={x:0,y:0},to={x:20,y:0},trails=[{id:'b2',points:[from,{x:10,y:2},to]}],road=(x,y)=>E.onVillagePath(trails,x,y);
+ const w={walk:()=>true,segment:()=>true,road,trails:()=>trails};
+ const path=E.travelRoute(from,to,w);assert(path.some(p=>p.y>0));
+ let last=from,cost=0;for(const p of path){cost+=E.segmentTravelCost(last,p,road);last=p}assert(cost<E.segmentTravelCost(from,to,road));
+ assert.deepEqual(E.travelRoute({x:0,y:30},{x:20,y:30},w),[{x:20,y:30}]);assert.equal(E.travelRoute(from,{x:121,y:0},w),null);
+ const u={x:0,y:0,order:{path:[{x:10,y:0}]}},v={x:0,y:0,order:{path:[{x:10,y:0}]}};
+ E.advance(u,1,{walk:()=>true,segment:()=>true,road:()=>true});E.advance(v,1,{walk:()=>true,segment:()=>true});
+ assert(Math.abs(u.x-E.CONFIG.speed*E.CONFIG.pathBonus)<1e-6);assert(Math.abs(v.x-E.CONFIG.speed)<1e-6);
+});
+test('0.48: existing saves gain membership for later buildings, and new completions join automatically',()=>{
+ const g=E.createGame(5,origin,land,1,true),d=totemDefinition,defs=[...catalog,d],u=g.units[0];
+ const completed=(id,catalogId,a,b,cost)=>({id,catalogId,a,b,status:'complete',cost,materials:cost,progress:1,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none'});
+ const totem=completed('b1',d.id,0,0,E.CONFIG.totemWood);
+ g.buildings.push(totem,completed('b2',def.id,5,5,5),completed('b3',def.id,20,20,5));g.nextBuilding=4;
+ g.village={id:'v1',name:'Alba',totemId:'b1',centerA:1,centerB:1,...E.villageBounds(totem),buildingIds:['b1']};
+ const restored=E.decode(E.encode(g),defs);assert.deepEqual(restored.village.buildingIds,['b1','b2']);
+ g.buildings.push(completed('b4',def.id,9,9,5));g.nextBuilding=5;
+ assert(E.syncVillage(g));assert.deepEqual(g.village.buildingIds,['b1','b2','b4']);assert(!E.syncVillage(g));
+});
