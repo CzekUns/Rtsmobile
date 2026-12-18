@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -286,12 +286,22 @@ export function exitBuilding(game,u,b,world){
 // P4: one resource, one buildable neutral prototype. All other catalog entries remain visible but locked.
 export const HOUSING_ID='housing-lot';
 export const isHousing=b=>b?.catalogId===HOUSING_ID;
-export const housingCapacity=b=>isHousing(b)?b.huts.filter(n=>n>0).length:Infinity;
+export const TOTEM_ID='neutral-totem';
+export const isTotem=b=>b?.catalogId===TOTEM_ID;
+export const hasTotem=g=>g.buildings.some(isTotem);
+export const villageBounds=totem=>({minA:totem.a+1-CONFIG.villageTiles/2,minB:totem.b+1-CONFIG.villageTiles/2,maxA:totem.a+1+CONFIG.villageTiles/2,maxB:totem.b+1+CONFIG.villageTiles/2});
+// All currently buildable non-totem structures are 1×1. Keep membership explicit
+// at foundation: later constructions will receive their own connection policy.
+const insideVillage=(b,v,def={w:isTotem(b)?2:1,h:isTotem(b)?2:1})=>b.a>=v.minA&&b.b>=v.minB&&b.a+def.w<=v.maxA&&b.b+def.h<=v.maxB;
+const validVillageName=name=>typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=48&&!/[\x00-\x1f\x7f]/.test(name);
+export function renameVillage(g,name){if(!g.village||typeof name!=='string')return false;name=name.trim();if(!validVillageName(name))return false;g.village.name=name;return true}
+function foundVillage(g,b){if(g.village||!isTotem(b)||b.status!=='complete')return false;const bounds=villageBounds(b);g.village={id:'v1',name:'Nuovo villaggio',totemId:b.id,centerA:b.a+1,centerB:b.b+1,...bounds,buildingIds:g.buildings.filter(x=>x.status==='complete'&&insideVillage(x,bounds)).map(x=>x.id)};return true}
+export const housingCapacity=b=>isTotem(b)?0:isHousing(b)?b.huts.filter(n=>n>0).length:Infinity;
 export const constructionCrew=b=>b?.builderIds??(b?.builderId?[b.builderId]:[]);
 function setCrew(b,ids){b.builderIds=[...new Set(ids)];b.builderId=b.builderIds[0]??null}
 export const availableWorker=u=>!!u&&!u.inside&&!u.resting&&u.stamina>0;
 export const busyBuilder=u=>[u?.order?.type,u?.pausedOrder?.type].some(type=>type==='build'||type==='housing');
-export function buildCost(def){return def?.id===HOUSING_ID?CONFIG.hutCost:def?.id==='generic-small-basic-timber'?CONFIG.woodCost:null}
+export function buildCost(def){return def?.id===TOTEM_ID?CONFIG.totemWood:def?.id===HOUSING_ID?CONFIG.hutCost:def?.id==='generic-small-basic-timber'?CONFIG.woodCost:null}
 export const hutCost=level=>CONFIG.hutCost*level;
 export const hutSeconds=level=>CONFIG.hutWorkSeconds*level;
 export function housingReason(game,u,b,slot){
@@ -344,6 +354,12 @@ export function constructionReason(game,u,def,a,b,world){
  if(!canBuild(u))return 'Serve un costruttore selezionato e disponibile';
  if(busyBuilder(u))return 'Costruttore già impegnato: annulla il cantiere prima';
  const cost=buildCost(def);if(cost===null)return 'Materiali o tecniche non ancora disponibili nell’early game';
+ if(def.id===TOTEM_ID){
+  if(!game.logistics)return 'La fondazione richiede una nuova partita logistica';
+  if(hasTotem(game)||game.village)return 'Esiste già un totem o un cantiere di fondazione';
+  if(def.w!==2||def.h!==2||!Number.isSafeInteger(a)||!Number.isSafeInteger(b))return 'Lotto totem non valido (2×2)';
+  if(storedWood(game)<=0)return 'Deposita prima della legna in un punto di raccolta';
+ }
  if(!game.logistics&&game.wood<cost)return 'Legna insufficiente: '+game.wood+'/'+cost;
  if(game.logistics&&!game.depots.length)return 'Designa prima un punto di raccolta';
  const reason=world.validate(def,a,b);if(reason)return reason;
@@ -547,9 +563,10 @@ export function tick(game,seconds,world,now=Date.now()){
    if(job.progress>=1-1e-8){b.huts[job.slot]=job.level;b.housingJob=null;gain(u,'build');u.order=null;events.push('Capanna completata · livello '+job.level)}
   }else if(order.type==='build'){
    const b=game.buildings.find(v=>v.id===order.building&&v.status==='site'&&constructionCrew(v).includes(u.id));if(!b){u.order=null;continue}
-   worked=Math.min(available,Math.max(0,(1-b.progress)*CONFIG.workSeconds));b.progress=Math.min(1,b.progress+worked/CONFIG.workSeconds);
+   const duration=isTotem(b)?CONFIG.totemWorkSeconds:CONFIG.workSeconds;
+   worked=Math.min(available,Math.max(0,(1-b.progress)*duration));b.progress=Math.min(1,b.progress+worked/duration);
    if(worked>0){b.contributors??=[];if(!b.contributors.includes(u.id))b.contributors.push(u.id)}
-   if(b.progress>=1-1e-8){b.progress=1;b.status='complete';setCrew(b,[]);for(const worker of game.units){if(b.contributors.includes(worker.id))gain(worker,'build');if(worker.order?.type==='build'&&worker.order.building===b.id)worker.order=null;if(worker.pausedOrder?.type==='build'&&worker.pausedOrder.building===b.id)worker.pausedOrder=null}events.push(isHousing(b)?'Lotto residenziale completato':'Edificio neutro completato')}
+   if(b.progress>=1-1e-8){b.progress=1;b.status='complete';setCrew(b,[]);for(const worker of game.units){if(b.contributors.includes(worker.id))gain(worker,'build');if(worker.order?.type==='build'&&worker.order.building===b.id)worker.order=null;if(worker.pausedOrder?.type==='build'&&worker.pausedOrder.building===b.id)worker.pausedOrder=null}if(isTotem(b)){foundVillage(game,b);events.push('Villaggio fondato! Seleziona il totem per assegnare il nome.')}else events.push(isHousing(b)?'Lotto residenziale completato':'Edificio neutro completato')}
   }
   u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain);
   if(u.stamina<=1e-8){beginRest(u);restTick(game,u,0,world,events)}
@@ -560,7 +577,7 @@ export function tick(game,seconds,world,now=Date.now()){
 
 // P5: no freely chosen function; a manager must actually be inside.
 export function setManager(game,b,id){
- if(b.status!=='complete'||isHousing(b))return false;
+ if(b.status!=='complete'||isHousing(b)||isTotem(b))return false;
  if(id===null){b.managerId=null;b.function='none';return true}
  const u=game.units.find(u=>u.id===id&&u.inside===b.id);
  if(!u||!b.occupants.includes(id))return false;
@@ -613,9 +630,15 @@ export function decode(raw,catalog){
    if(!Array.isArray(b.huts)||b.huts.length!==4||!b.huts.every(n=>range(n,0,CONFIG.hutMaxLevel))||!b.huts.some(n=>n>0)||b.occupants.length>housingCapacity(b)||b.managerId!==null)throw Error('Lotto residenziale non valido');
    const j=b.housingJob;if(j!=null&&(!range(j.slot,0,3)||j.level!==b.huts[j.slot]+1||!range(j.level,1,CONFIG.hutMaxLevel)||j.cost!==hutCost(j.level)||!Number.isFinite(j.progress)||j.progress<0||j.progress>=1||b.status!=='complete'||!g.units.some(u=>u.id===j.builderId&&activeWork(u,'housing',b.id))))throw Error('Lavori residenziali non validi');
   }else if(b.huts||b.housingJob)throw Error('Metadati residenziali non validi');
+  if(isTotem(b)&&(!g.logistics||d.w!==2||d.h!==2||b.occupants.length||b.managerId!==null||(b.status==='complete'&&b.materials!==b.cost)))throw Error('Totem non valido');
   if(b.status==='complete'&&(b.progress!==1||b.builderIds.length))throw Error('Edificio completo non valido');
   if(b.status==='site'&&(b.occupants.length||b.managerId!==null||b.progress>=1||!b.builderIds.every(id=>g.units.some(u=>u.id===id&&activeWork(u,'build',b.id)))))throw Error('Cantiere non valido');
  }
+ const totems=g.buildings.filter(isTotem),completed=totems.find(b=>b.status==='complete');
+ if(totems.length>1)throw Error('Più totem non supportati');
+ if(completed){const v=g.village,bounds=villageBounds(completed);
+  if(!v||v.id!=='v1'||!validVillageName(v.name)||v.totemId!==completed.id||v.centerA!==completed.a+1||v.centerB!==completed.b+1||Object.keys(bounds).some(k=>v[k]!==bounds[k])||!Array.isArray(v.buildingIds)||new Set(v.buildingIds).size!==v.buildingIds.length||!v.buildingIds.includes(completed.id)||v.buildingIds.some(id=>!g.buildings.some(b=>b.id===id&&b.status==='complete'&&insideVillage(b,bounds,defs.get(b.catalogId)))))throw Error('Villaggio non valido');
+ }else if(g.village!=null)throw Error('Villaggio senza totem completato');
  for(const u of g.units){
   if(u.inside!==null&&!g.buildings.some(b=>b.status==='complete'&&b.id===u.inside&&b.occupants.includes(u.id)))throw Error('Posizione interna non valida');
   if(u.pausedOrder&&!workType(u.pausedOrder))throw Error('Lavoro sospeso non valido');
@@ -625,7 +648,7 @@ export function decode(raw,catalog){
    if(!['move','enter','gather','build','housing','rest','deposit','loaded-move'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.housingJob?.builderId===u.id))throw Error('Ordine residenziale non valido');
-   if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'))throw Error('Ingresso non valido');
+   if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b)))throw Error('Ingresso non valido');
    if(o.type==='rest'&&(!u.resting||!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.status==='complete')))throw Error('Rientro non valido');
    if(g.logistics){if(['deposit','gather'].includes(o.type)&&!g.depots.some(d=>d.id===o.depot))throw Error('Destinazione deposito non valida');if(o.type==='gather'&&!['forest','deposit'].includes(o.phase))throw Error('Fase raccolta non valida');if(['build','housing'].includes(o.type)&&!['pickup','delivery','waiting','work'].includes(o.phase))throw Error('Fase approvvigionamento non valida');if(o.type==='loaded-move'&&(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)))throw Error('Destinazione carico non valida')}
    else if(['deposit','loaded-move'].includes(o.type))throw Error('Ordine logistica in partita legacy');
