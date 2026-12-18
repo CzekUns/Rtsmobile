@@ -180,3 +180,6 @@ Decisioni in GAMEPLAY_NOTES.md §16. Affinare R2 e A2/A4: prima definire il sist
 - T2 — Produzione artigianale: artigiano con relativa skill, input fisici e output localizzati. Definire luogo, prerequisiti, ricette e progressione prima dell'implementazione.
 - T3 — Requisiti delle attività: armi da caccia per caccia, reti e barche per pesca, ceste per raccolta colture, attrezzi agricoli per agricoltura. Regole di assegnazione e disponibilità da approvare; non inventare sistemi di munizioni o durabilità.
 Gate proposto: produzione senza duplicazione delle risorse, attività sbloccate soltanto con attrezzature richieste, catalogo essenziale, compatibilità con inventari fisici e skill. Nessuna assegnazione esecutiva automatica.
+
+### T4 — Deposito dei prodotti finiti (addendum 18 dicembre)
+Il deposito deve ospitare anche gli attrezzi artigianali. Estendere gli inventari localizzati a tali categorie e alla consegna/prelievo fisico, senza duplicazioni o equipaggiamento gratuito. Collegare T2 e T3 mediante il ciclo proposto deposito → bottega → deposito → utilizzatore. Bottega come edificio neutro specializzato è interpretazione da confermare; fabbricazione all'aperto, collocazione barche e gestione equipaggiamento restano aperte. Nessun incarico esecutivo.
