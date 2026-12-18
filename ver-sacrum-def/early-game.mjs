@@ -17,7 +17,7 @@ export function createGame(seed,origin,terrain,count=CONFIG.count){
    const t=terrain(p.x,p.y);if(!t.code||t.code===1||!t.walk||t.water||units.some(u=>distance(u,p)<CONFIG.spacing-.001))continue;
    const stats={STR:int(CONFIG.statMin,CONFIG.statMax),INT:int(CONFIG.statMin,CONFIG.statMax),STA:int(CONFIG.statMin,CONFIG.statMax)};
    const hp=Math.max(1,stats.STR+stats.STA);
-   units.push({id:'u'+(units.length+1),name:'Giovane '+(units.length+1),...p,stats,skills:{build:int(0,CONFIG.initialSkillMax),wood:int(0,CONFIG.initialSkillMax)},hp,maxHp:hp,stamina:stats.STA,resting:false,pausedOrder:null,restRetry:0,inside:null,order:null});
+   units.push({id:'u'+(units.length+1),name:'Giovane '+(units.length+1),...p,stats,skills:{build:int(0,CONFIG.initialSkillMax),wood:int(0,CONFIG.initialSkillMax)},hp,maxHp:hp,stamina:stats.STA,resting:false,pausedOrder:null,restRetry:0,inside:null,order:null,gatherStop:null});
   }
  }
  if(units.length!==count)throw Error('Non è stato trovato un terreno di partenza valido');
@@ -70,7 +70,7 @@ export function approach(unit,candidates,world){
 }
 export function moveOrder(u,target,world){
  const path=route(u,target,world.walk,world.segment);if(!path)return false;
- u.order={type:'move',path};return true;
+ u.order={type:'move',path};u.gatherStop=null;return true;
 }
 // Physical separation in metres, not exclusive occupation of a 5 m tile.
 const bodyRadius=u=>u.resting&&!u.inside&&u.order?.type!=='rest'?CONFIG.sleepRadius:CONFIG.bodyRadius;
@@ -188,7 +188,7 @@ export function groupTargets(game,ids,target,world){
 }
 export function enterOrder(u,b,world,game=null){
  if(!b||b.status!=='complete'||u.inside||u.resting||b.occupants.length>=housingCapacity(b))return false;
- const path=game?freeApproach(game,u,world.access(b),world):approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};return true;
+ const path=game?freeApproach(game,u,world.access(b),world):approach(u,world.access(b),world);if(!path)return false;u.order={type:'enter',building:b.id,path};u.gatherStop=null;return true;
 }
 export function finishEnter(u,b){if(!b||b.status!=='complete'||u.inside||b.occupants.includes(u.id)||b.occupants.length>=housingCapacity(b))return false;u.inside=b.id;b.occupants.push(u.id);u.order=null;return true}
 export function exitBuilding(game,u,b,world){
@@ -229,7 +229,7 @@ export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until
 export function gatherOrder(game,u,target,world,now){
  if(u.inside||u.resting||u.stamina<=0||!world.forest(target.x,target.y)||zoneLeft(game,zoneKey(target.x,target.y),now)<=0)return false;
  const path=gatherPath(game,u,target,world);if(!path)return false;
- stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds};return true;
+ stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds,cycles:0};return true;
 }
 // Leaving a site and demolishing a site are distinct operations.
 export function cancelSite(game,b){
@@ -248,7 +248,7 @@ export function cancelOrder(game,u,{keepSite=false}={}){
   }
   if(order?.type==='housing'){const b=game.buildings.find(b=>b.id===order.building&&b.housingJob?.builderId===u.id);if(b){game.wood+=b.housingJob.cost;b.housingJob=null}}
  }
- u.order=null;u.pausedOrder=null;u.restRetry=0;
+ u.order=null;u.pausedOrder=null;u.restRetry=0;u.gatherStop=null;
 }
 export const stopOrder=(game,u)=>cancelOrder(game,u,{keepSite:true});
 export function constructionReason(game,u,def,a,b,world){
@@ -378,6 +378,14 @@ export function tick(game,seconds,world,now=Date.now()){
  if(!Number.isFinite(seconds)||seconds<=0)return {changed:false,events:[]};
  let changed=separateUnits(game,world),events=[];
  for(const u of game.units){
+  // A shared zone can be depleted by someone else while this worker is
+  // walking, gathering or resting. Release only the gather intent, not rest.
+  const gather=u.order?.type==='gather'?u.order:u.pausedOrder?.type==='gather'?u.pausedOrder:null;
+  if(gather&&zoneLeft(game,zoneKey(gather.target.x,gather.target.y),now)<=0){
+   if(u.order===gather)u.order=null;
+   if(u.pausedOrder===gather)u.pausedOrder=null;
+   u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');changed=true;
+  }
   if(u.resting){changed=true;restTick(game,u,seconds,world,events);continue}
   if(u.inside){
    const b=game.buildings.find(b=>b.id===u.inside);
@@ -397,13 +405,30 @@ export function tick(game,seconds,world,now=Date.now()){
   const available=Math.min(seconds,u.stamina/CONFIG.staminaDrain);
   let worked=0;
   if(order.type==='gather'){
-   if(!world.forest(order.target.x,order.target.y)){u.order=null;continue}
-   worked=Math.min(available,Math.max(0,order.remaining));order.remaining-=worked;
-   if(order.remaining<=1e-8){
-    const key=zoneKey(order.target.x,order.target.y),left=zoneLeft(game,key,now),amount=Math.min(left,CONFIG.gatherAmount);
-    if(amount){game.wood+=amount;game.zones[key]={left:left-amount,until:now+CONFIG.zoneCooldown};gain(u,'wood');events.push('+'+amount+' legna')}
-    else events.push('Zona esaurita');
-    u.order=null;
+   if(!world.forest(order.target.x,order.target.y)){
+    u.order=null;u.gatherStop='bosco non disponibile';events.push(u.name+': raccolta interrotta, bosco non disponibile');
+   }else{
+    // Continuous gathering: repeat 4 s cycles until the shared zone is exhausted.
+    // A single tick can span several cycles at low frame rates without losing time or double-crediting.
+    let budget=available;
+    while(budget>1e-12&&u.order&&order.remaining>1e-12){
+     const step=Math.min(budget,order.remaining);
+     order.remaining-=step;budget-=step;worked+=step;
+     if(order.remaining<=1e-8){
+      const key=zoneKey(order.target.x,order.target.y),left=zoneLeft(game,key,now),amount=Math.min(left,CONFIG.gatherAmount);
+      if(amount>0){
+       const rest=left-amount;
+       game.wood+=amount;game.zones[key]={left:rest,until:now+CONFIG.zoneCooldown};gain(u,'wood');
+       order.cycles=(order.cycles||0)+1;
+       events.push(u.name+': +'+amount+' legna');
+       if(rest<=0){
+        u.order=null;u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');
+       }else order.remaining=CONFIG.gatherSeconds;
+      }else{
+       u.order=null;u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');
+      }
+     }
+    }
    }
   }else if(order.type==='housing'){
    const b=game.buildings.find(v=>v.id===order.building&&v.housingJob?.builderId===u.id);if(!b){u.order=null;continue}
@@ -430,7 +455,16 @@ export function setManager(game,b,id){
  if(!u||!b.occupants.includes(id))return false;
  b.managerId=id;b.function='none';return true;
 }
-export function activity(u){if(u.resting)return u.inside?'Riposo in capanna':u.order?.type==='rest'?'Rientro alla capanna':'Riposo all’aperto / in attesa di posto';return u.inside?'All’interno':({move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna',build:'Costruzione',housing:'Lavori residenziali'}[u.order?.type]||'Disponibile')}
+export function activity(u){
+ if(u.resting){
+  const base=u.inside?'Riposo in capanna':u.order?.type==='rest'?'Rientro alla capanna':'Riposo all’aperto / in attesa di posto';
+  return u.pausedOrder?.type==='gather'?base+' · raccolta sospesa':base;
+ }
+ if(u.inside)return 'All’interno';
+ if(u.order?.type)return ({move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna in corso',build:'Costruzione',housing:'Lavori residenziali'}[u.order.type]||'Disponibile');
+ if(u.gatherStop)return 'Raccolta interrotta: '+u.gatherStop;
+ return 'Disponibile';
+}
 
 // P6: dedicated save namespace; old geography sandbox saves remain untouched.
 export const SAVE_KEY='ver-sacrum-def:early-game:v1';
@@ -443,7 +477,8 @@ export function decode(raw,catalog){
  for(const u of g.units){
   if(typeof u.id!=='string'||ids.has(u.id)||!Number.isFinite(u.x)||!Number.isFinite(u.y)||typeof u.name!=='string'||!['STR','INT','STA'].every(k=>range(u.stats?.[k],0,100))||!Object.keys(SKILLS).every(k=>range(u.skills?.[k],0,CONFIG.skillMax))||u.maxHp!==Math.max(1,u.stats.STR+u.stats.STA)||!range(u.hp,0,u.maxHp))throw Error('Unità non valida');
   if(u.stamina===undefined){u.stamina=u.stats.STA;u.resting=false;u.pausedOrder=null;u.restRetry=0}
-  if(!Number.isFinite(u.stamina)||u.stamina<0||u.stamina>u.stats.STA||typeof u.resting!=='boolean'||!Number.isFinite(u.restRetry)||u.restRetry<0||u.restRetry>CONFIG.restRetrySeconds||(!u.resting&&u.pausedOrder))throw Error('Stamina non valida');
+  if(u.gatherStop===undefined)u.gatherStop=null;
+  if(!Number.isFinite(u.stamina)||u.stamina<0||u.stamina>u.stats.STA||typeof u.resting!=='boolean'||!Number.isFinite(u.restRetry)||u.restRetry<0||u.restRetry>CONFIG.restRetrySeconds||(!u.resting&&u.pausedOrder)||(u.gatherStop!==null&&typeof u.gatherStop!=='string'))throw Error('Stamina non valida');
   ids.add(u.id);
  }
  for(const b of g.buildings){
@@ -473,7 +508,14 @@ export function decode(raw,catalog){
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.housingJob?.builderId===u.id))throw Error('Ordine residenziale non valido');
    if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'))throw Error('Ingresso non valido');
    if(o.type==='rest'&&(!u.resting||!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.status==='complete')))throw Error('Rientro non valido');
-   if(o.type==='gather'&&(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)||!Number.isFinite(o.remaining)))throw Error('Raccolta non valida');
+   if(o.type==='gather'){
+    if(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)||!Number.isFinite(o.remaining)||o.remaining<0||o.remaining>CONFIG.gatherSeconds+1e-9)throw Error('Raccolta non valida');
+    // Zero-length legacy cycles cannot establish an unpaid completed cycle.
+    // Restart that cycle, preserving previous credits rather than issuing a duplicate.
+    if(o.remaining<=1e-12)o.remaining=CONFIG.gatherSeconds;
+    if(o.cycles===undefined)o.cycles=0;
+    if(!Number.isInteger(o.cycles)||o.cycles<0)throw Error('Raccolta non valida');
+   }
   }
  }
  for(const [key,z] of Object.entries(g.zones))if(!/^-?[0-9]+:-?[0-9]+$/.test(key)||!range(z?.left,0,CONFIG.zoneCapacity)||!Number.isFinite(z.until))throw Error('Zona non valida');
