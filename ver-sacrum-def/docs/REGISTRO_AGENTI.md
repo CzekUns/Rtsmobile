@@ -196,3 +196,15 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Decisioni: pietra con logistica fisica; legna e pietra per utensili ed edifici; totem centro gestionale per tasse/loyalty e appartenenza di tutte le costruzioni nel 20×20, comprese le successive; residenze con cap, espandibili per tile, riposo e popolazione inerte disponibile al lavoro.
 - Questioni aperte: ricette, pesi, costi, capienza, assegnazione/residenza, tasse e loyalty, conseguenze della perdita del totem. Sequenza R1–R4 proposta tecnica, non assegnazione operativa; nessun nuovo ordine a Codex. QA residua 0.47 invariata.
 - Test: verifica documentale, nessun test di gioco eseguito. Prossimo passo: continuare progettazione e revisione Cloud delle dipendenze.
+
+### 2026-12-18 — ChatGPT (game design) — Alimentazione e risorse spontanee
+- Incarico: conservare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §15 (c4427e9bf5aae41b99d2ee77868de734078f57d3), EARLY_GAME_ROADMAP.md §13 A1–A4 (8da58903b19e94789294dc99cd81f472c075a3c2), README.me §19 (eac00ae4635e088884846d032551107ce35d44fb), roadmap Cloud addendum H (8e79ea4cc4df89a911465f802ceab953129babde).
+- Decisioni: branchi selvatici con distribuzione e quantità plausibili, pesca marina e molluschi, piante spontanee da cui avviare agricoltura. Alimentazione prioritaria nella partita testuale; specie, densità, strumenti e consumo da definire. A1–A4 proposta tecnica, non incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o assegnazione esecutiva.
+
+### 2026-12-18 — Cloud — 0.48 sentieri e appartenenza successiva
+- Richiesta: proseguire sviluppo dopo integrazione 0.47, Codex in standby. Specifiche GAMEPLAY_NOTES §§10–11 e 14; lette anche nuove decisioni su alimentazione §15, rimandate alla progettazione delle regole. Base b51425180db8da8804d2a6d025ec58329b72defd, branch cloud/ver-sacrum-paths-048.
+- Implementazione: early-game.mjs bab151db, 2da7c55a, 3e385a47; gaia-early-preview.mjs 758fbd9f; early-preview.html b9e89c11; tools/test_early_game.mjs 2b923fbc. Appartenenza aggiornata a completamento e su decode, sentieri derivati verso accessi percorribili entro area, rendering terra battuta, preferenza per tempo stimato e bonus effettivo alla camminata. Parametri temporanei: 1,5 m larghezza e +25% velocità; ricerca alternativa limitata, nessuna garanzia di collegamento se terreno/accesso impossibile. Rete non serializzata, ricostruita dalla partita.
+- Test: 50/50 fixture in runtime JS con adattatore (non Node nativo), 3 nuovi test per ostacoli e confini, tempo/velocità, membership e migrazione; compilazione sintattica engine e riferimenti ID DOM PASS. Nessun test browser/visivo/smartphone. Restano da verificare prestazioni e grafica su mappa reale, QA logistica/fondazione pregressa. Nessuna estensione oltre V3 parziale/R3, nessuna nuova assegnazione Codex. Prossimo passo: integrazione e prova giocabile.
