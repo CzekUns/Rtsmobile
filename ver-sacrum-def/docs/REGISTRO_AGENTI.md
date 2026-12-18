@@ -224,3 +224,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Modifiche: GAMEPLAY_NOTES.md §17 (28faff818bb31268d7aa2755928fb47b34b13c3d), EARLY_GAME_ROADMAP.md T4 (e482e25316405295eb7e0d95c9e5bd8bc07f9466), README.me (da3512a81e3743dc0628102e1d664c3f5e3942e4), roadmap Cloud addendum J (fff088de4b76535dc931b06af1e8cb4f70c74e9a).
 - Decisione: il deposito ospita anche attrezzi finiti. Ciclo deposito→bottega→deposito→utilizzatore proposto; bottega da edificio neutro interpretazione da confermare, lavoro all'aperto e barche aperti.
 - Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
+### 2026-12-18 — ChatGPT (game design) — Prima specializzazione artigianale
+- Incarico: registrare la decisione della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §18 (27f09e98f73815c727fea4be598de50081f2c64d), EARLY_GAME_ROADMAP.md T5 (a2a7ac78cfa1575a3a35b5b083239893284d15a8), README.me (f29a906e1a9cc42955700193d05d6043caaeab4f), roadmap Cloud addendum K (802a6f71464f4d7752186cd748a4b9f72ddb34b2).
+- Decisione: prima specializzazione villager artigiano ed edificio laboratorio artigianale, distinto dai futuri artista e fabbro; produce attrezzature pratiche aggregate, incluse armi da caccia primitive. Skill, soglie, nomina, cambio gestore, ricette, aiutanti, barche ed eccezioni all'aperto aperti.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
