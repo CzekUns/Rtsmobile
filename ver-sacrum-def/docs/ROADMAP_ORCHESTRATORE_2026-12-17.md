@@ -67,3 +67,6 @@ Il progettista richiede un catalogo essenziale: armi da caccia aggregate prodott
 
 ## J. Addendum 18 dicembre — deposito degli attrezzi
 Estendere T1–T3 con T4: il deposito ospita anche attrezzature artigianali finite. Ciclo fisico proposto e questioni aperte in GAMEPLAY_NOTES.md §17. Nessun nuovo incarico di codice.
+
+## K. Addendum 18 dicembre — prima specializzazione
+Confermato laboratorio artigianale come funzione dell'edificio neutro con gestore artigiano. Produzione delle attrezzature pratiche T1–T4; distinguere futuro artista e fabbro (le armi da caccia primitive rimangono dell'artigiano). GAMEPLAY_NOTES.md §18, EARLY_GAME_ROADMAP.md T5. Definire skill, gestione e ricette prima di assegnare sviluppo. Nessun nuovo incarico di codice.
