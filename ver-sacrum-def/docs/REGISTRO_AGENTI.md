@@ -188,3 +188,11 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Stato: entrambe le PR integrate: #131 aaed7697efe696cc4d763b59d8e4c896862736e2, #132 retarget main e merge ff84bbd3d02e6a016ed92ff01da9d8371409e357. Verificato header main 0.47. Deploy #50343386494 non confermato al checkpoint iniziale. Nessun altro gameplay sviluppato.
 - Riconciliazione: confrontate appendici su base 8f63913bfeefa79f447537b886e55964c00dd73d, preservate tutte le aggiunte game design e registro su main e rami, sezioni README rinumerate 15/16. Nessun force push. Verifiche 47/47 fixture con adattatore JS, sintassi engine e ID DOM; ulteriori prove sintetiche concorrenza 0.46 documentate sopra. Non eseguiti Node nativo, browser o smartphone. QA residua rinviata con consenso del progettista, non dichiarata superata.
 - Casella aggiornata: VS-05/07 integrate; VS-06/08 sospese per evitare lavoro duplicato; 04 resta sospeso. README.me aggiornato alla base 0.47; vecchi save separati. Quando Codex torna disponibile, verificare main effettivo e assegnare soltanto QA residua.
+
+### 2026-12-18 — ChatGPT (game design) — Pietra, totem gestionale e residenze modulari
+- Incarico: conservare le decisioni emerse nella partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main; non modificato il gameplay.
+- Modifiche: GAMEPLAY_NOTES.md §§13–14 (06d8f4d5c60e8c645198cd8a01ef465774b36894), EARLY_GAME_ROADMAP.md §12 R1–R4 (76f7bfcff8d555b4fb602bc9f7d16dbc7c02f681), README.me §18 (4c06df7a75731cf5d2b0297e2b2754b0f90e330d), roadmap Cloud addendum G (b10bc12bcc25f0389f8d13b1c934dac5e603bd02).
+- Decisioni: pietra con logistica fisica; legna e pietra per utensili ed edifici; totem centro gestionale per tasse/loyalty e appartenenza di tutte le costruzioni nel 20×20, comprese le successive; residenze con cap, espandibili per tile, riposo e popolazione inerte disponibile al lavoro.
+- Questioni aperte: ricette, pesi, costi, capienza, assegnazione/residenza, tasse e loyalty, conseguenze della perdita del totem. Sequenza R1–R4 proposta tecnica, non assegnazione operativa; nessun nuovo ordine a Codex. QA residua 0.47 invariata.
+- Test: verifica documentale, nessun test di gioco eseguito. Prossimo passo: continuare progettazione e revisione Cloud delle dipendenze.
