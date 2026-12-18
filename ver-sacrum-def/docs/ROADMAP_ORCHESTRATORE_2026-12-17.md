@@ -58,3 +58,6 @@ Nuove decisioni della partita testuale: evoluzione del punto di raccolta in maga
 
 ## G. Addendum 18 dicembre — pietra e villaggio residenziale
 Game design: raccolta pietra con logistica fisica; legna e pietra per utensili ed edifici; totem centro gestionale (tasse, loyalty, appartenenza anche delle costruzioni successive nel 20×20); residenze espandibili tile per tile, con cap, riposo e popolazione inerte impiegabile. GAMEPLAY_NOTES.md §§13–14, EARLY_GAME_ROADMAP.md §12 R1–R4. Formule e meccaniche dettagliate aperte. Riesaminare dopo la QA residua della 0.47; nessun incarico esecutivo automatico.
+
+## H. Addendum 18 dicembre — alimentazione
+Il progettista individua l'approvvigionamento alimentare come prossima necessità nella partita testuale: branchi selvatici con distribuzione e quantità verosimili, pesca e molluschi marini, piante selvatiche da cui avviare agricoltura. Specifica GAMEPLAY_NOTES.md §15 e roadmap EARLY_GAME_ROADMAP.md §13 A1–A4. Riesaminare priorità e dipendenze dalla logistica fisica e dagli strumenti, dopo definizione delle regole. Nessuna nuova assegnazione esecutiva.
