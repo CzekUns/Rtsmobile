@@ -55,3 +55,6 @@ La partita testuale ha prodotto una decisione esplicita del progettista: elimina
 
 ## F. Addendum 18 dicembre — fondazione e mobilità
 Nuove decisioni della partita testuale: evoluzione del punto di raccolta in magazzino, totem neutro che fonda e nomina il villaggio (lotto 2×2; area 20×20), sentieri automatici fra costruzioni già presenti e preferenza di cammino su terra battuta, stat Agilità e rallentamento proporzionale al carico, solidità/difesa da materiale e HP da solidità e grandezza. Specifiche GAMEPLAY_NOTES.md §§10–12; sequenza V1–V4 in EARLY_GAME_ROADMAP.md §11. Riesaminare insieme a L1–L4, mantenendo distinte le regole confermate e le formule/costi/evoluzioni aperte. Non attivare automaticamente Codex né interrompere incarichi correnti.
+
+## G. Addendum 18 dicembre — pietra e villaggio residenziale
+Game design: raccolta pietra con logistica fisica; legna e pietra per utensili ed edifici; totem centro gestionale (tasse, loyalty, appartenenza anche delle costruzioni successive nel 20×20); residenze espandibili tile per tile, con cap, riposo e popolazione inerte impiegabile. GAMEPLAY_NOTES.md §§13–14, EARLY_GAME_ROADMAP.md §12 R1–R4. Formule e meccaniche dettagliate aperte. Riesaminare dopo la QA residua della 0.47; nessun incarico esecutivo automatico.
