@@ -172,3 +172,11 @@ Decisione progettuale: GAMEPLAY_NOTES.md §15. L'alimentazione è la prossima ne
 - A4 — Transizione agricola: partire dalle piante selvatiche per avviare la coltivazione; valutare il sistema agricolo già esistente nella repo, senza importare indiscriminatamente il vecchio motore. Definire propagazione, sementi, tempi, campi e strumenti.
 
 Gate proposto: disponibilità ecologica credibile, raccolta/trasporto/deposito senza duplicazioni, accesso al cibo e percorso dalla pianta selvatica alla coltivazione secondo regole approvate. Preservare prestazioni geografiche, UI contestuale e salvataggi. Nessuna assegnazione automatica di Codex, nessuna nuova versione stabilita.
+
+## 14. Estensione early game — attrezzature e artigiani
+
+Decisioni in GAMEPLAY_NOTES.md §16. Affinare R2 e A2/A4: prima definire il sistema artigianale che abilita l'approvvigionamento alimentare. Sequenza proposta, non incarico esecutivo.
+- T1 — Catalogo minimo: armi da caccia (legna e pietra), reti, barche, ceste, attrezzi agricoli generici. Non distinguere archi/frecce/lance o zappe/forconi in singoli item.
+- T2 — Produzione artigianale: artigiano con relativa skill, input fisici e output localizzati. Definire luogo, prerequisiti, ricette e progressione prima dell'implementazione.
+- T3 — Requisiti delle attività: armi da caccia per caccia, reti e barche per pesca, ceste per raccolta colture, attrezzi agricoli per agricoltura. Regole di assegnazione e disponibilità da approvare; non inventare sistemi di munizioni o durabilità.
+Gate proposto: produzione senza duplicazione delle risorse, attività sbloccate soltanto con attrezzature richieste, catalogo essenziale, compatibilità con inventari fisici e skill. Nessuna assegnazione esecutiva automatica.
