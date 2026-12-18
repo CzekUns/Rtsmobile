@@ -217,3 +217,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Modifiche: GAMEPLAY_NOTES.md §16 (418b7aedbd9ecda89382c88430b159a11cd7bb40), EARLY_GAME_ROADMAP.md §14 T1–T3 (3eac690a6d5df342d8bc8a41e146b1f416e2983b), README.me (71f2f2092cf3a35a01ccbf015cc91099ab283cd8), roadmap Cloud addendum I (f2ab3a66d9729c93d2d0db6fd2e397cbd91983de).
 - Decisioni: catalogo aggregato armi da caccia (legna e pietra), reti e barche, ceste, attrezzi agricoli generici; produzione da artigiano con relativa abilità. Ricette ulteriori, luogo, assegnazione e usura aperti. T1–T3 proposta tecnica, non incarico.
 - Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
+### 2026-12-18 — ChatGPT (game design) — Deposito dei prodotti artigianali
+- Incarico: registrare la nuova decisione della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §17 (28faff818bb31268d7aa2755928fb47b34b13c3d), EARLY_GAME_ROADMAP.md T4 (e482e25316405295eb7e0d95c9e5bd8bc07f9466), README.me (da3512a81e3743dc0628102e1d664c3f5e3942e4), roadmap Cloud addendum J (fff088de4b76535dc931b06af1e8cb4f70c74e9a).
+- Decisione: il deposito ospita anche attrezzi finiti. Ciclo deposito→bottega→deposito→utilizzatore proposto; bottega da edificio neutro interpretazione da confermare, lavoro all'aperto e barche aperti.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
