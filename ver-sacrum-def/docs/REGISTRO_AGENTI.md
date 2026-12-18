@@ -196,3 +196,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Decisioni: pietra con logistica fisica; legna e pietra per utensili ed edifici; totem centro gestionale per tasse/loyalty e appartenenza di tutte le costruzioni nel 20×20, comprese le successive; residenze con cap, espandibili per tile, riposo e popolazione inerte disponibile al lavoro.
 - Questioni aperte: ricette, pesi, costi, capienza, assegnazione/residenza, tasse e loyalty, conseguenze della perdita del totem. Sequenza R1–R4 proposta tecnica, non assegnazione operativa; nessun nuovo ordine a Codex. QA residua 0.47 invariata.
 - Test: verifica documentale, nessun test di gioco eseguito. Prossimo passo: continuare progettazione e revisione Cloud delle dipendenze.
+
+### 2026-12-18 — ChatGPT (game design) — Alimentazione e risorse spontanee
+- Incarico: conservare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §15 (c4427e9bf5aae41b99d2ee77868de734078f57d3), EARLY_GAME_ROADMAP.md §13 A1–A4 (8da58903b19e94789294dc99cd81f472c075a3c2), README.me §19 (eac00ae4635e088884846d032551107ce35d44fb), roadmap Cloud addendum H (8e79ea4cc4df89a911465f802ceab953129babde).
+- Decisioni: branchi selvatici con distribuzione e quantità plausibili, pesca marina e molluschi, piante spontanee da cui avviare agricoltura. Alimentazione prioritaria nella partita testuale; specie, densità, strumenti e consumo da definire. A1–A4 proposta tecnica, non incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o assegnazione esecutiva.
