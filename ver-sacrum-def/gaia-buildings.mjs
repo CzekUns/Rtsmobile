@@ -15,6 +15,8 @@ export const genericCatalog=sizes.flatMap(s=>qualities.flatMap(q=>wallMaterials.
 export const specialCatalog=[{id:'watchtower',name:'Torre di guardia',w:1,h:1,special:true,desc:'Struttura speciale in legno'}];
 export const housingDefinition={id:'housing-lot',name:'Lotto residenziale',w:1,h:1,housing:true,desc:'Quattro spazi per capanne, migliorabili individualmente'};
 export const catalog=[...legacyCatalog,...genericCatalog,...specialCatalog,housingDefinition];
+// Opt-in catalog entry for the logistics preview; legacy sandbox catalog stays unchanged.
+export const totemDefinition={id:'neutral-totem',name:'Totem neutro',w:2,h:2,totem:true,wall:'timber',desc:'Centro di fondazione del villaggio'};
 export const uses=[['none','Nessuna'],['home','Abitazione'],['store','Deposito'],['craft','Laboratorio'],['food','Preparazione alimenti'],['meeting','Sala comune']];
 const C=Math.SQRT1_2;
 export const toGrid=(x,y)=>[(x+y)*C/5,(y-x)*C/5];
@@ -33,6 +35,17 @@ export function validate(def,a,b,occupied,terrain){
 
  // Early-game levelling: physical metres, independent of camera tilt/zoom.
 export const FOUNDATION_RULES=Object.freeze({maxSlope:25,maxRelief:2,embed:.35,cap:.10,clearance:.08});
+// The open plaza follows terrain rather than receiving a stone foundation.
+export function validateTotem(def,a,b,occupied,terrain){
+ if(def.w!==2||def.h!==2||!Number.isSafeInteger(a)||!Number.isSafeInteger(b))return 'Lotto totem non valido (2×2)';
+ for(const [i,j] of cells(def,a,b))if(occupied.has(i+':'+j))return 'Lotto già occupato';
+ for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
+  const t=terrain(...toWorld(a+i/4,b+j/4));
+  if(!t?.code||t.local===false)return 'Dati geografici locali assenti';
+  if(!t.walk||t.water||t.forest||t.river?.river)return 'Il lotto del totem deve essere libero e interamente calpestabile';
+ }
+ return '';
+}
 export function foundationProfile(def,a,b,heightAt){
  let min=Infinity,max=-Infinity;
  for(let i=0;i<=def.w*4;i++)for(let j=0;j<=def.h*4;j++){
@@ -90,6 +103,7 @@ diffuseColor.rgb*=mix(0.92,clamp(tone,0.55,1.12),vsDetail);
  return mat;
 }
 export function model(T,def,ghost=false,huts=[1,0,0,0]){
+ if(def.totem)return totemModel(T,ghost);
  if(def.housing)return housingModel(T,ghost,huts);
  if(def.generic||def.special)return genericModel(T,def,ghost);
  const group=new T.Group(),mats={};
@@ -175,4 +189,16 @@ function housingModel(T,ghost,huts){
   if(level===3)mesh(new T.CylinderGeometry(wallR*1.01,wallR*1.03,.22,12),0x88847b,'stone',x,.18,z);
  }
  group.userData.materials=[...mats.values()];return group;
+}
+
+function totemModel(T,ghost){
+ const group=new T.Group(),earth=buildingMaterial(T,0xa18a62,'earth',ghost),wood=buildingMaterial(T,0x765437,'wood',ghost),band=buildingMaterial(T,0x967349,'board',ghost);
+ // Simple neutral wooden post: no religious emblem or function.
+ const geo=new T.PlaneGeometry(9.8,9.8,8,8);geo.rotateX(-Math.PI/2);
+ const ground=new T.Mesh(geo,earth);ground.userData.totemGround=true;group.add(ground);
+ const add=(g,m,y)=>{const o=new T.Mesh(g,m);o.position.y=y;group.add(o);return o};
+ add(new T.CylinderGeometry(.28,.42,2.65,8),wood,1.325);
+ for(const y of [.5,1.18,1.98,2.5])add(new T.CylinderGeometry(.31,.31,.11,8),band,y);
+ add(new T.CylinderGeometry(.19,.31,.27,8),wood,2.785);
+ group.userData.materials=[earth,wood,band];return group;
 }
