@@ -61,3 +61,6 @@ Game design: raccolta pietra con logistica fisica; legna e pietra per utensili e
 
 ## H. Addendum 18 dicembre — alimentazione
 Il progettista individua l'approvvigionamento alimentare come prossima necessità nella partita testuale: branchi selvatici con distribuzione e quantità verosimili, pesca e molluschi marini, piante selvatiche da cui avviare agricoltura. Specifica GAMEPLAY_NOTES.md §15 e roadmap EARLY_GAME_ROADMAP.md §13 A1–A4. Riesaminare priorità e dipendenze dalla logistica fisica e dagli strumenti, dopo definizione delle regole. Nessuna nuova assegnazione esecutiva.
+
+## I. Addendum 18 dicembre — attrezzature e artigianato
+Il progettista richiede un catalogo essenziale: armi da caccia aggregate prodotte con legna/pietra, reti e barche, ceste e attrezzi agricoli generici; produzione da artigiano con skill relativa. GAMEPLAY_NOTES.md §16 e EARLY_GAME_ROADMAP.md §14 T1–T3. Riesaminare R2 e A2/A4 alla luce dei prerequisiti artigianali. Nessun nuovo incarico di codice.
