@@ -146,3 +146,12 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Verifiche preliminari: 45/45 fixture precedenti tramite adattatore JS, smoke fisico sintetico a singolo villager PASS (20 legna depositate, 5 consegnate e costruzione completata, 15 residue, scorta comune zero), sintassi/DOM verificati; nessun Node nativo, browser o smartphone fisico eseguito da Cloud.
 - Decisioni: prototipo isolato con storage separato per non migrare o sovrascrivere le vecchie risorse; 0.45 capanne cooperative sospesa prima di presa in carico per evitare sovrapposizioni, non cancellata. Valori numerici e capienza provvisori. Nessun merge/deploy della 0.46.
 - Prossimo passo: VS-2026-12-18-06 assegnato a Codex nella casella su main, commit 548da1875e00d7fe0e75ae15083f2175a50d38ef: QA indipendente L4, regressioni minime, report e test su PR #131. Cloud riesamina prima di integrare.
+
+### 2026-12-18 — ChatGPT (game design) — Fondazione tramite totem, sentieri e attributi
+- Incarico: raccogliere le successive decisioni della partita testuale.
+- Stato: documentazione pubblicata; nessuna implementazione.
+- Modifiche: GAMEPLAY_NOTES.md §§10–12 (87732b360019539c46455d1d6c7b6bf0d3f6647b); EARLY_GAME_ROADMAP.md §11 V1–V4 (24afbea7b0541fdd1d7f8cdd785ce33eb4b43afb); README.me §14 (da5af30fc86b718e47fd758e30a4788da51d78b7); roadmap Cloud addendum F (1a9f08a1ef88ffc7c4f7871ae4088df9abe52dfa).
+- Decisioni: deposito evolvibile in magazzino; totem neutro evolvibile fonda e nomina villaggio, lotto 2×2 libero e calpestabile, terra battuta, area 20×20 centrata; collegamenti automatici delle costruzioni presenti e vantaggio di movimento sui sentieri; Agilità e penalità di velocità per percentuale di carico; solidità/difesa da materiale, HP da solidità e dimensione.
+- Aperti: costi, formule, cap Agilità, effetto specifico del prestigio, evoluzioni e collegamento delle costruzioni future. V1–V4 sono una proposta di sequenza tecnica, non un incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice, deploy o incarichi in corso.
+- Prossimo passo: continuare partita testuale e chiarire questioni aperte; Cloud riesamina dipendenze prima di eventuale assegnazione esecutiva.
