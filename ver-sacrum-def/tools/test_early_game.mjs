@@ -3,7 +3,7 @@ import {motionPose} from '../gaia-mannequin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../early-game.mjs';
-import {catalog,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
+import {catalog,totemDefinition,validateTotem,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
 const def=catalog.find(d=>d.id==='generic-small-basic-timber');
 const land=()=>({code:26,walk:true,build:true,forest:false,water:false});
 const origin={x:0,y:0};
@@ -580,4 +580,35 @@ test('Cloud 0.44: zero-residual legacy gather cycle reloads without a stall or f
  assert.equal(restored.order.remaining,E.CONFIG.gatherSeconds);
  E.tick(g,1,w,1000);assert.equal(g.wood,5);assert.equal(restored.skills.wood,skill);
  E.tick(g,3,w,4000);assert.equal(g.wood,10);assert.equal(restored.skills.wood,Math.min(10000,skill+E.CONFIG.skillGain));
+});
+
+test('0.47: totem requires logistics and deposited wood; four cells are free and walkable',()=>{
+ const d=totemDefinition,g=E.createGame(5,origin,land,1,true),u=g.units[0];
+ u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[{x:12,y:10}],validate:(d,a,b)=>validateTotem(d,a,b,new Set(),land),unitOnLot:()=>false,depotOnLot:()=>false};
+ assert(E.constructionReason(g,u,d,2,2,w));assert(!g.village);
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=10;
+ assert.equal(E.constructionReason(g,u,d,2,2,w),'');
+ assert(validateTotem(d,2,2,new Set(['3:3']),land));
+ assert(validateTotem(d,2,2,new Set(),()=>({...land(),walk:false})));
+ assert(validateTotem(d,2,2,new Set(),()=>({...land(),forest:true})));
+ assert(validateTotem(d,2,2,new Set(),()=>({...land(),water:true})));
+ assert(validateTotem(d,2,2,new Set(),()=>({...land(),local:false})));
+ assert(E.constructionReason(E.createGame(5,origin,land,1),u,d,2,2,w));
+});
+test('0.47: physical multi-trip totem supply precedes construction, unique foundation and persistent name',()=>{
+ const d=totemDefinition,defs=[...catalog,d],g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:50});Object.assign(u,{stamina:50,maxHp:70,hp:70});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:b=>{const [x,y]=toWorld(b.a-.25,b.b+.5);return [{x,y}]},validate:(d,a,b)=>validateTotem(d,a,b,new Set(),land),unitOnLot:()=>false,depotOnLot:()=>false};
+ const completed=(id,a,b)=>({id,catalogId:def.id,a,b,status:'complete',cost:5,progress:1,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none'});
+ g.buildings.push(completed('b1',4,4),completed('b2',20,20));g.nextBuilding=3;
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=10;
+ assert.equal(E.startBuildGroup(g,[u],d,2,2,w),'');const b=g.buildings.at(-1);
+ assert(!g.village);assert(E.constructionReason(g,u,d,8,8,w));
+ until(g,w,()=>!!g.village,500,20,()=>{if(b.materials<b.cost)assert.equal(b.progress,0)});
+ assert.equal(b.status,'complete');assert.equal(b.materials,10);assert.equal(g.depots[0].wood+u.carriedWood,0);assert.equal(g.wood,0);
+ assert.equal(g.village.maxA-g.village.minA,20);assert.equal(g.village.maxB-g.village.minB,20);
+ assert.deepEqual(g.village.buildingIds,['b1','b3']);assert(E.renameVillage(g,'  Alba  '));assert(!E.renameVillage(g,''));
+ assert.equal(E.decode(E.encode(g),defs).village.name,'Alba');assert(!E.finishEnter(u,b));assert(!E.setManager(g,b,u.id));assert(E.constructionReason(g,u,d,8,8,w));
+ const corrupt=JSON.parse(E.encode(g));corrupt.village.buildingIds.push('b2');assert.throws(()=>E.decode(JSON.stringify(corrupt),defs));
 });
