@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -7,7 +7,7 @@ export const formatSkill=n=>(n/100).toFixed(2);
 export const gain=(u,key)=>{u.skills[key]=Math.min(CONFIG.skillMax,u.skills[key]+CONFIG.skillGain)};
 export const canBuild=u=>!!u&&!u.inside&&!u.resting&&u.stamina>0&&u.skills.build>=CONFIG.builderMin;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function createGame(seed,origin,terrain,count=CONFIG.count){
+export function createGame(seed,origin,terrain,count=CONFIG.count,logistics=false){
  const rng=random(seed),int=(a,b)=>a+Math.floor(rng()*(b-a+1)),units=[];
  // Deterministic search, bounded to 1 km; no fabricated land.
  for(let ring=0;ring<=1000&&units.length<count;ring+=ring<24?CONFIG.spacing:32){
@@ -22,7 +22,8 @@ export function createGame(seed,origin,terrain,count=CONFIG.count){
  }
  if(units.length!==count)throw Error('Non è stato trovato un terreno di partenza valido');
  if(!units.some(canBuild))units[0].skills.build=CONFIG.builderMin;
- return {version:1,seed:seed>>>0,units,buildings:[],wood:0,zones:{},nextBuilding:1};
+ const g={version:1,seed:seed>>>0,units,buildings:[],wood:0,zones:{},nextBuilding:1};
+ if(logistics){g.logistics=true;g.depots=[];g.nextDepot=1;for(const u of units)u.carriedWood=0}return g;
 }
 
 // P2: one selection and one order dispatcher; UI gestures do not mutate simulation.
@@ -33,11 +34,12 @@ export function selectBox(game,project,rect){
 export function dispatch(game,selection,target,modified=false){
  if(modified)return {selection:emptySelection(),command:null};
  if(selection.units.length){
-  const type=target.kind==='enemy'?'attack':target.kind==='building'?(game.buildings.some(b=>b.id===target.id&&b.status==='site')?'assist':'enter'):target.kind==='forest'?'gather':'move';
+  const type=target.kind==='enemy'?'attack':target.kind==='building'?(game.buildings.some(b=>b.id===target.id&&b.status==='site')?'assist':'enter'):target.kind==='depot'?'deposit':target.kind==='forest'?'gather':'move';
   return {selection,command:{type,units:[...selection.units],target}};
  }
  if(target.kind==='unit'&&game.units.some(u=>u.id===target.id&&!u.inside))return {selection:{units:[target.id],building:null},command:null};
  if(target.kind==='building')return {selection:{units:[],building:target.id},command:null};
+ if(target.kind==='depot'&&game.logistics)return {selection:{units:[],building:null,depot:target.id},command:null};
  return {selection:emptySelection(),command:null};
 }
 
@@ -104,6 +106,90 @@ function gatherPath(game,u,target,world){
  const key=zoneKey(target.x,target.y);
  const points=candidatePoints(target,4).filter(p=>zoneKey(p.x,p.y)===key&&world.forest(p.x,p.y));
  return approach(u,points.filter(p=>freePoint(game,u,p,[],.35)),world)||freeApproach(game,u,points,world);
+}
+// Physical logistics prototype. Numbers are deliberately provisional; no global
+// stock is spendable in a logistics game. Legacy games retain their old rules.
+export const carryingCapacity=u=>Math.max(1,Math.floor(u.stats.STR/CONFIG.carryStrengthDivisor));
+export const carriedWood=u=>u.carriedWood??0;
+export const loadFraction=u=>Math.min(1,carriedWood(u)*CONFIG.carryWeightPerWood/carryingCapacity(u));
+const freeLoad=u=>Math.max(0,Math.floor(carryingCapacity(u)/CONFIG.carryWeightPerWood)-carriedWood(u));
+export const storedWood=g=>(g.depots||[]).reduce((n,d)=>n+d.wood,0);
+export function createDepot(game,units,target,world){
+ if(!game.logistics||!Number.isFinite(target.x)||!Number.isFinite(target.y))return 'Punto non valido';
+ if(game.depots.some(d=>distance(d,target)<CONFIG.depotRadius*2))return 'Punto di raccolta troppo vicino a un altro';
+ if(!world.walk(target.x,target.y)||world.depotAllowed&&!world.depotAllowed(target.x,target.y))return 'Terreno non disponibile';
+ const leader=units.find(u=>availableWorker(u)&&route(u,target,world.walk,world.segment));
+ if(!leader)return 'Serve un giovane disponibile entro la distanza operativa';
+ game.depots.push({id:'d'+game.nextDepot++,x:target.x,y:target.y,wood:0});
+ return '';
+}
+function depotPath(game,u,d,world){return freeApproach(game,u,candidatePoints(d,1).filter(p=>distance(p,d)<=CONFIG.depotRadius),world)}
+function findDepot(game,u,world,stock=false,preferred=null){
+ const depots=[...game.depots].filter(d=>!stock||d.wood>0).sort((a,b)=>(a.id===preferred?-1:b.id===preferred?1:distance(a,u)-distance(b,u)));
+ for(const d of depots){const path=depotPath(game,u,d,world);if(path)return {d,path}}
+ return null;
+}
+function returnMaterials(game,job){
+ if(!job.materials)return;
+ // The delivery position is also the recovery point on cancellation.
+ const p=job.returnPoint;
+ if(!p)throw Error('Missing material delivery point');
+ let d=game.depots.find(d=>distance(d,p)<1e-6);
+ if(!d){d={id:'d'+game.nextDepot++,x:p.x,y:p.y,wood:0};game.depots.push(d)}
+ d.wood+=job.materials;job.materials=0;
+}
+function stopGather(u,reason,events){u.order=null;u.gatherStop=reason;events.push(u.name+': '+reason+', raccolta interrotta')}
+function sendDeposit(game,u,o,world){
+ const found=findDepot(game,u,world,false,o.depot);
+ if(!found)return false;
+ o.phase='deposit';o.depot=found.d.id;o.path=found.path;return true;
+}
+function gatherLeg(game,u,o,world,now,events){
+ if(zoneLeft(game,zoneKey(o.target.x,o.target.y),now)<=0){
+  if(carriedWood(u)&&sendDeposit(game,u,o,world)){o.finishAfterDeposit=true;return true}
+  stopGather(u,'zona esaurita',events);return false;
+ }
+ if(!freeLoad(u)){if(sendDeposit(game,u,o,world))return true;stopGather(u,'carico pieno, deposito non raggiungibile',events);return false}
+ const path=gatherPath(game,u,o.target,world);
+ if(!path){stopGather(u,'bosco non raggiungibile',events);return false}
+ o.phase='forest';o.path=path;o.target={...path.at(-1)};return true;
+}
+function orderJob(game,o){
+ const b=game.buildings.find(b=>b.id===o.building);
+ return b?{b,j:o.type==='housing'?b.housingJob:b.status==='site'?b:null}:null;
+}
+function supplyPlan(game,u,o,world){
+ const pair=orderJob(game,o);if(!pair?.j)return false;const {b,j}=pair;
+ if(j.materials>=j.cost||carriedWood(u)>0){
+  const path=freeApproach(game,u,world.access(b),world);
+  if(path){o.phase=j.materials>=j.cost?'work':'delivery';o.path=path;return true}
+ }else{
+  const found=findDepot(game,u,world,true);
+  if(found){o.phase='pickup';o.depot=found.d.id;o.path=found.path;return true}
+ }
+ o.phase='waiting';o.path=[];o.retry=CONFIG.logisticsRetry;return false;
+}
+function supplyTick(game,u,o,seconds,world,events){
+ const pair=orderJob(game,o);if(!pair?.j){stopOrder(game,u);return false}
+ const {b,j}=pair;
+ if(o.phase==='waiting'){o.retry=Math.max(0,(o.retry??0)-seconds);if(o.retry<=0)supplyPlan(game,u,o,world);return false}
+ if(o.phase==='pickup'){
+  const d=game.depots.find(d=>d.id===o.depot);
+  if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){
+   const amount=Math.max(0,Math.min(d.wood,freeLoad(u),j.cost-j.materials));
+   d.wood-=amount;u.carriedWood+=amount;if(amount)events.push(u.name+': preleva '+amount+' legna');
+  }
+  supplyPlan(game,u,o,world);return false;
+ }
+ if(o.phase==='delivery'){
+  if(!world.access(b).some(p=>distance(p,u)<.01)){supplyPlan(game,u,o,world);return false}
+  const amount=Math.max(0,Math.min(carriedWood(u),j.cost-j.materials));
+  u.carriedWood-=amount;j.materials+=amount;
+  if(amount){j.returnPoint={x:u.x,y:u.y};events.push(u.name+': consegna '+amount+' legna')}
+  supplyPlan(game,u,o,world);return false;
+ }
+ if(o.phase==='work'&&j.materials>=j.cost)return true;
+ supplyPlan(game,u,o,world);return false;
 }
 function collisionFree(game,u,x,y,from=u){
  if(!game)return true;
@@ -213,23 +299,26 @@ export function housingReason(game,u,b,slot){
  if(b.housingJob)return 'Lavori già in corso';
  if(!canBuild(u)||busyBuilder(u))return 'Serve un costruttore disponibile';
  const level=b.huts[slot]+1;if(level>CONFIG.hutMaxLevel)return 'Livello massimo';
- if(game.wood<hutCost(level))return 'Legna insufficiente: '+game.wood+'/'+hutCost(level);
+ if(!game.logistics&&game.wood<hutCost(level))return 'Legna insufficiente: '+game.wood+'/'+hutCost(level);
  return '';
 }
 export function startHousing(game,u,b,slot,world){
  const reason=housingReason(game,u,b,slot);if(reason)return reason;
  const path=freeApproach(game,u,world.access(b),world);if(!path)return 'Lotto non raggiungibile';
  const level=b.huts[slot]+1,cost=hutCost(level);
- stopOrder(game,u);game.wood-=cost;
+ stopOrder(game,u);if(!game.logistics)game.wood-=cost;
  b.housingJob={slot,level,cost,progress:0,builderId:u.id};
- u.order={type:'housing',building:b.id,path};return '';
+ u.order={type:'housing',building:b.id,path};if(game.logistics){b.housingJob.materials=0;b.housingJob.returnPoint={...path.at(-1)};supplyPlan(game,u,u.order,world)}return '';
 }
 export function zoneKey(x,y){return Math.floor(x/CONFIG.zoneSize)+':'+Math.floor(y/CONFIG.zoneSize)}
 export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until>now?z.left:CONFIG.zoneCapacity}
 export function gatherOrder(game,u,target,world,now){
  if(u.inside||u.resting||u.stamina<=0||!world.forest(target.x,target.y)||zoneLeft(game,zoneKey(target.x,target.y),now)<=0)return false;
  const path=gatherPath(game,u,target,world);if(!path)return false;
- stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds,cycles:0};return true;
+ const found=game.logistics?findDepot(game,{...u,...path.at(-1)},world):null;
+ if(game.logistics&&!found)return false;
+ stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds,cycles:0};
+ if(game.logistics){u.order.phase='forest';u.order.depot=found.d.id;if(!freeLoad(u))sendDeposit(game,u,u.order,world)}return true;
 }
 // Leaving a site and demolishing a site are distinct operations.
 export function cancelSite(game,b){
@@ -238,7 +327,7 @@ export function cancelSite(game,b){
   if(u.order?.type==='build'&&u.order.building===b.id)u.order=null;
   if(u.pausedOrder?.type==='build'&&u.pausedOrder.building===b.id)u.pausedOrder=null;
  }
- game.wood+=b.cost;game.buildings=game.buildings.filter(v=>v!==b);return true;
+ if(game.logistics)returnMaterials(game,b);else game.wood+=b.cost;game.buildings=game.buildings.filter(v=>v!==b);return true;
 }
 export function cancelOrder(game,u,{keepSite=false}={}){
  for(const order of [u.order,u.pausedOrder]){
@@ -246,7 +335,7 @@ export function cancelOrder(game,u,{keepSite=false}={}){
    const b=game.buildings.find(b=>b.id===order.building&&b.status==='site'&&constructionCrew(b).includes(u.id));
    if(b){setCrew(b,constructionCrew(b).filter(id=>id!==u.id));if(!b.builderIds.length&&!keepSite)cancelSite(game,b)}
   }
-  if(order?.type==='housing'){const b=game.buildings.find(b=>b.id===order.building&&b.housingJob?.builderId===u.id);if(b){game.wood+=b.housingJob.cost;b.housingJob=null}}
+  if(order?.type==='housing'){const b=game.buildings.find(b=>b.id===order.building&&b.housingJob?.builderId===u.id);if(b){if(game.logistics)returnMaterials(game,b.housingJob);else game.wood+=b.housingJob.cost;b.housingJob=null}}
  }
  u.order=null;u.pausedOrder=null;u.restRetry=0;u.gatherStop=null;
 }
@@ -255,8 +344,10 @@ export function constructionReason(game,u,def,a,b,world){
  if(!canBuild(u))return 'Serve un costruttore selezionato e disponibile';
  if(busyBuilder(u))return 'Costruttore già impegnato: annulla il cantiere prima';
  const cost=buildCost(def);if(cost===null)return 'Materiali o tecniche non ancora disponibili nell’early game';
- if(game.wood<cost)return 'Legna insufficiente: '+game.wood+'/'+cost;
+ if(!game.logistics&&game.wood<cost)return 'Legna insufficiente: '+game.wood+'/'+cost;
+ if(game.logistics&&!game.depots.length)return 'Designa prima un punto di raccolta';
  const reason=world.validate(def,a,b);if(reason)return reason;
+ if(game.logistics&&world.depotOnLot?.(game,def,a,b))return 'Punto di raccolta sul lotto';
  if(world.unitOnLot(game,def,a,b))return 'Sposta i giovani fuori dal lotto';
  return '';
 }
@@ -273,7 +364,7 @@ function crewPlans(game,units,site,world){
 }
 function assignPlans(game,site,plans){
  for(const {u,path} of plans){
-  stopOrder(game,u);setCrew(site,[...constructionCrew(site),u.id]);u.order={type:'build',building:site.id,path};
+  stopOrder(game,u);setCrew(site,[...constructionCrew(site),u.id]);u.order={type:'build',building:site.id,path};if(game.logistics)supplyPlan(game,u,u.order,world);
  }
  return plans.length;
 }
@@ -289,7 +380,7 @@ export function startBuildGroup(game,units,def,a,b,world){
  const plans=crewPlans(game,crew,site,world.withLot?world.withLot(def,a,b):world);
  if(!plans.some(p=>canBuild(p.u)))return 'Nessun costruttore qualificato può raggiungere il lotto (max '+CONFIG.maxDistance+' m)';
  // Reserve once for the site, not once per worker. All workers contribute only upon arrival.
- game.nextBuilding++;game.wood-=site.cost;game.buildings.push(site);assignPlans(game,site,plans);
+ game.nextBuilding++;if(game.logistics){site.materials=0;site.returnPoint={...plans[0].path.at(-1)}}else game.wood-=site.cost;game.buildings.push(site);assignPlans(game,site,plans);
  return '';
 }
 export function startBuild(game,u,def,a,b,world){return startBuildGroup(game,[u],def,a,b,world)}
@@ -302,10 +393,11 @@ export function execute(game,command,world,now=Date.now()){
   count=assistConstruction(game,game.buildings.find(b=>b.id===command.target.id),units,world);
  }else if(command.type==='move'){
   for(const item of groupTargets(game,units.map(u=>u.id),command.target,world)){
-   if(!item)continue;stopOrder(game,item.u);item.u.order={type:'move',path:item.path};count++;
+   if(!item)continue;stopOrder(game,item.u);item.u.order=game.logistics&&carriedWood(item.u)>0?{type:'loaded-move',path:item.path,target:{...item.path.at(-1)}}:{type:'move',path:item.path};count++;
   }
  }else for(const u of units){
   if(command.type==='gather'){if(gatherOrder(game,u,command.target,world,now))count++}
+  else if(command.type==='deposit'&&game.logistics&&carriedWood(u)>0){const d=game.depots.find(d=>d.id===command.target.id),path=d&&depotPath(game,u,d,world);if(path){stopOrder(game,u);u.order={type:'deposit',depot:d.id,path};count++}}
   else if(command.type==='enter'){
    const b=game.buildings.find(v=>v.id===command.target.id);
    if(!b||b.status!=='complete'||b.occupants.length>=housingCapacity(b))continue;
@@ -316,7 +408,7 @@ export function execute(game,command,world,now=Date.now()){
  return count?count+' ordine/i assegnato/i':'Bersaglio non disponibile o non raggiungibile (max '+CONFIG.maxDistance+' m)';
 }
 // Work-cycle stamina is independent of HP. STA remains the permanent integer capacity.
-const workType=o=>['gather','build','housing'].includes(o?.type);
+const workType=o=>['gather','build','housing','deposit','loaded-move'].includes(o?.type);
 const activeWork=(u,type,id)=>[u.order,u.pausedOrder].some(o=>o?.type===type&&o.building===id);
 export function beginRest(u){
  if(u.resting)return;
@@ -339,7 +431,11 @@ function resumeWork(game,u,world,events){
   if(!b||!exitBuilding(game,u,b,world)){u.resting=true;return}
  }
  let path=null;
- if(old.type==='gather'){if(world.forest(old.target.x,old.target.y)){path=gatherPath(game,u,old.target,world);if(path)old.target={...path.at(-1)}}}
+ if(game.logistics&&['build','housing'].includes(old.type)){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;supplyPlan(game,u,old,world);return}
+ if(game.logistics&&old.type==='gather'&&old.phase==='deposit'){const found=findDepot(game,u,world,false,old.depot);if(found){old.depot=found.d.id;path=found.path}}
+ else if(game.logistics&&old.type==='deposit'){const d=game.depots.find(d=>d.id===old.depot);if(d)path=depotPath(game,u,d,world)}
+ else if(old.type==='loaded-move'){path=route(u,old.target,world.walk,world.segment)}
+ else if(old.type==='gather'){if(world.forest(old.target.x,old.target.y)){path=gatherPath(game,u,old.target,world);if(path)old.target={...path.at(-1)}}}
  else{const b=game.buildings.find(b=>b.id===old.building);if(b)path=freeApproach(game,u,world.access(b),world)}
  u.resting=false;u.restRetry=0;
  if(path){u.order={...old,path};u.pausedOrder=null;events.push(u.name+': riprende il lavoro')}
@@ -381,7 +477,7 @@ export function tick(game,seconds,world,now=Date.now()){
   // A shared zone can be depleted by someone else while this worker is
   // walking, gathering or resting. Release only the gather intent, not rest.
   const gather=u.order?.type==='gather'?u.order:u.pausedOrder?.type==='gather'?u.pausedOrder:null;
-  if(gather&&zoneLeft(game,zoneKey(gather.target.x,gather.target.y),now)<=0){
+  if(!game.logistics&&gather&&zoneLeft(game,zoneKey(gather.target.x,gather.target.y),now)<=0){
    if(u.order===gather)u.order=null;
    if(u.pausedOrder===gather)u.pausedOrder=null;
    u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');changed=true;
@@ -395,16 +491,30 @@ export function tick(game,seconds,world,now=Date.now()){
   if(u.stamina<=1e-8){beginRest(u);changed=true;restTick(game,u,seconds,world,events);continue}
   if(!u.order)continue;changed=true;
   if(u.order.type==='enter')refreshAccessPath(game,u,world);
-  const order=u.order,wasMoving=!!order.path?.length,result=advance(u,seconds,world,game);
+  const order=u.order,wasMoving=!!order.path?.length;
+  const loadRate=game.logistics?CONFIG.loadedDrain*loadFraction(u):0;
+  const travelSeconds=loadRate?Math.min(seconds,u.stamina/loadRate):seconds,px=u.x,py=u.y;
+  const result=advance(u,travelSeconds,world,game);
+  if(loadRate&&wasMoving)u.stamina=Math.max(0,u.stamina-Math.min(travelSeconds,Math.hypot(u.x-px,u.y-py)/CONFIG.speed)*loadRate);
+  if(u.stamina<=1e-8){beginRest(u);continue}
   if(result==='blocked'){stopOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
-  if(wasMoving&&workType(order))continue;
-  if(order.type==='move'){u.order=null;continue}
+  if(wasMoving&&workType(order)&&(!game.logistics||order.type==='gather'&&order.phase==='forest'||['build','housing'].includes(order.type)&&order.phase==='work'))continue;
+  if(order.type==='move'||order.type==='loaded-move'){u.order=null;continue}
+  if(game.logistics&&order.type==='deposit'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){d.wood+=carriedWood(u);u.carriedWood=0;events.push(u.name+': deposito completato')}u.order=null;continue}
+  if(game.logistics&&['build','housing'].includes(order.type)&&!supplyTick(game,u,order,seconds,world,events))continue;
   if(order.type==='enter'){const b=game.buildings.find(v=>v.id===order.building);if(!finishEnter(u,b))u.order=null;continue}
   // Only actual productive work drains stamina; walking, standing and HP are unaffected.
   const available=Math.min(seconds,u.stamina/CONFIG.staminaDrain);
   let worked=0;
   if(order.type==='gather'){
+   if(game.logistics&&order.phase==='deposit'){
+    const d=game.depots.find(d=>d.id===order.depot);
+    if(!d||distance(u,d)>CONFIG.depotRadius+1e-6){if(!sendDeposit(game,u,order,world))stopGather(u,'deposito non raggiungibile',events)}
+    else{d.wood+=carriedWood(u);u.carriedWood=0;events.push(u.name+': legna depositata');if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events)}
+    continue;
+   }
+   if(game.logistics&&(zoneLeft(game,zoneKey(order.target.x,order.target.y),now)<=0||!freeLoad(u))){gatherLeg(game,u,order,world,now,events);continue}
    if(!world.forest(order.target.x,order.target.y)){
     u.order=null;u.gatherStop='bosco non disponibile';events.push(u.name+': raccolta interrotta, bosco non disponibile');
    }else{
@@ -415,12 +525,13 @@ export function tick(game,seconds,world,now=Date.now()){
      const step=Math.min(budget,order.remaining);
      order.remaining-=step;budget-=step;worked+=step;
      if(order.remaining<=1e-8){
-      const key=zoneKey(order.target.x,order.target.y),left=zoneLeft(game,key,now),amount=Math.min(left,CONFIG.gatherAmount);
+      const key=zoneKey(order.target.x,order.target.y),left=zoneLeft(game,key,now),amount=Math.min(left,CONFIG.gatherAmount,game.logistics?freeLoad(u):Infinity);
       if(amount>0){
        const rest=left-amount;
-       game.wood+=amount;game.zones[key]={left:rest,until:now+CONFIG.zoneCooldown};gain(u,'wood');
+       if(game.logistics)u.carriedWood+=amount;else game.wood+=amount;game.zones[key]={left:rest,until:now+CONFIG.zoneCooldown};gain(u,'wood');
        order.cycles=(order.cycles||0)+1;
        events.push(u.name+': +'+amount+' legna');
+       if(game.logistics&&(rest<=0||!freeLoad(u))){order.remaining=CONFIG.gatherSeconds;order.finishAfterDeposit=rest<=0;if(!sendDeposit(game,u,order,world))stopGather(u,'deposito non raggiungibile',events);break}
        if(rest<=0){
         u.order=null;u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');
        }else order.remaining=CONFIG.gatherSeconds;
@@ -461,7 +572,11 @@ export function activity(u){
   return u.pausedOrder?.type==='gather'?base+' · raccolta sospesa':base;
  }
  if(u.inside)return 'All’interno';
- if(u.order?.type)return ({move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna in corso',build:'Costruzione',housing:'Lavori residenziali'}[u.order.type]||'Disponibile');
+ if(u.order?.phase==='pickup')return 'Verso il punto di raccolta';
+ if(u.order?.phase==='delivery')return 'Trasporto al cantiere';
+ if(u.order?.phase==='deposit')return 'Trasporto al deposito';
+ if(u.order?.phase==='waiting')return 'In attesa di materiali o accesso';
+ if(u.order?.type)return ({deposit:'Verso il deposito', 'loaded-move':'In movimento con carico',move:'In movimento',enter:'Verso edificio',gather:'Raccolta legna in corso',build:'Costruzione',housing:'Lavori residenziali'}[u.order.type]||'Disponibile');
  if(u.gatherStop)return 'Raccolta interrotta: '+u.gatherStop;
  return 'Disponibile';
 }
@@ -473,12 +588,15 @@ export function decode(raw,catalog){
  const g=JSON.parse(raw);
  if(g?.version!==1||!Number.isInteger(g.seed)||!Array.isArray(g.units)||!g.units.length||!Array.isArray(g.buildings)||!Number.isInteger(g.wood)||g.wood<0||!Number.isInteger(g.nextBuilding)||g.nextBuilding<1||!g.zones||typeof g.zones!=='object')throw Error('Salvataggio early game non valido');
  const ids=new Set(),lots=new Set(),buildingIds=new Set(),defs=new Map(catalog.map(d=>[d.id,d]));
+ if(g.logistics===true){if(g.wood!==0||!Array.isArray(g.depots)||!Number.isInteger(g.nextDepot)||g.nextDepot<1||new Set(g.depots.map(d=>d.id)).size!==g.depots.length||g.depots.some(d=>!/^d[1-9][0-9]*$/.test(d.id)||Number(d.id.slice(1))>=g.nextDepot||!Number.isFinite(d.x)||!Number.isFinite(d.y)||!Number.isSafeInteger(d.wood)||d.wood<0))throw Error('Depositi non validi')}
+ else if(g.logistics!==undefined&&g.logistics!==false)throw Error('Modalità logistica non valida');
  const range=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  for(const u of g.units){
   if(typeof u.id!=='string'||ids.has(u.id)||!Number.isFinite(u.x)||!Number.isFinite(u.y)||typeof u.name!=='string'||!['STR','INT','STA'].every(k=>range(u.stats?.[k],0,100))||!Object.keys(SKILLS).every(k=>range(u.skills?.[k],0,CONFIG.skillMax))||u.maxHp!==Math.max(1,u.stats.STR+u.stats.STA)||!range(u.hp,0,u.maxHp))throw Error('Unità non valida');
   if(u.stamina===undefined){u.stamina=u.stats.STA;u.resting=false;u.pausedOrder=null;u.restRetry=0}
   if(u.gatherStop===undefined)u.gatherStop=null;
   if(!Number.isFinite(u.stamina)||u.stamina<0||u.stamina>u.stats.STA||typeof u.resting!=='boolean'||!Number.isFinite(u.restRetry)||u.restRetry<0||u.restRetry>CONFIG.restRetrySeconds||(!u.resting&&u.pausedOrder)||(u.gatherStop!==null&&typeof u.gatherStop!=='string'))throw Error('Stamina non valida');
+  if(g.logistics&&(!Number.isInteger(u.carriedWood)||u.carriedWood<0||u.carriedWood>Math.floor(carryingCapacity(u)/CONFIG.carryWeightPerWood)))throw Error('Carico non valido');
   ids.add(u.id);
  }
  for(const b of g.buildings){
@@ -487,6 +605,7 @@ export function decode(raw,catalog){
   if(b.builderIds===undefined)setCrew(b,b.builderId?[b.builderId]:[]);
   if(b.contributors===undefined)b.contributors=b.status==='site'&&b.progress>0?[...constructionCrew(b)]:[];
   if(!Array.isArray(b.builderIds)||new Set(b.builderIds).size!==b.builderIds.length||b.builderId!==(b.builderIds[0]??null)||!Array.isArray(b.contributors)||new Set(b.contributors).size!==b.contributors.length||b.contributors.some(id=>!ids.has(id)))throw Error('Squadra cantiere non valida');
+  if(g.logistics)for(const j of [b.status==='site'?b:null,b.housingJob].filter(Boolean)){if(!Number.isInteger(j.materials)||j.materials<0||j.materials>j.cost||j.progress>0&&j.materials!==j.cost||!Number.isFinite(j.returnPoint?.x)||!Number.isFinite(j.returnPoint?.y))throw Error('Materiali cantiere non validi')}
   buildingIds.add(b.id);
   for(let i=0;i<d.w;i++)for(let j=0;j<d.h;j++){const k=(b.a+i)+':'+(b.b+j);if(lots.has(k))throw Error('Lotti sovrapposti');lots.add(k)}
   if(new Set(b.occupants).size!==b.occupants.length||b.occupants.some(id=>!g.units.some(u=>u.id===id&&u.inside===b.id))||(b.managerId!==null&&!b.occupants.includes(b.managerId)))throw Error('Occupanti non validi');
@@ -503,11 +622,13 @@ export function decode(raw,catalog){
   if(u.resting&&u.order&&u.order.type!=='rest')throw Error('Ordine durante riposo non valido');
   for(const [o,paused] of [[u.order,false],[u.pausedOrder,true]]){
    if(!o)continue;
-   if(!['move','enter','gather','build','housing','rest'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
+   if(!['move','enter','gather','build','housing','rest','deposit','loaded-move'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.housingJob?.builderId===u.id))throw Error('Ordine residenziale non valido');
    if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'))throw Error('Ingresso non valido');
    if(o.type==='rest'&&(!u.resting||!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.status==='complete')))throw Error('Rientro non valido');
+   if(g.logistics){if(['deposit','gather'].includes(o.type)&&!g.depots.some(d=>d.id===o.depot))throw Error('Destinazione deposito non valida');if(o.type==='gather'&&!['forest','deposit'].includes(o.phase))throw Error('Fase raccolta non valida');if(['build','housing'].includes(o.type)&&!['pickup','delivery','waiting','work'].includes(o.phase))throw Error('Fase approvvigionamento non valida');if(o.type==='loaded-move'&&(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)))throw Error('Destinazione carico non valida')}
+   else if(['deposit','loaded-move'].includes(o.type))throw Error('Ordine logistica in partita legacy');
    if(o.type==='gather'){
     if(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)||!Number.isFinite(o.remaining)||o.remaining<0||o.remaining>CONFIG.gatherSeconds+1e-9)throw Error('Raccolta non valida');
     // Zero-length legacy cycles cannot establish an unpaid completed cycle.
