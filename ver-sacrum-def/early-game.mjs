@@ -378,6 +378,14 @@ export function tick(game,seconds,world,now=Date.now()){
  if(!Number.isFinite(seconds)||seconds<=0)return {changed:false,events:[]};
  let changed=separateUnits(game,world),events=[];
  for(const u of game.units){
+  // A shared zone can be depleted by someone else while this worker is
+  // walking, gathering or resting. Release only the gather intent, not rest.
+  const gather=u.order?.type==='gather'?u.order:u.pausedOrder?.type==='gather'?u.pausedOrder:null;
+  if(gather&&zoneLeft(game,zoneKey(gather.target.x,gather.target.y),now)<=0){
+   if(u.order===gather)u.order=null;
+   if(u.pausedOrder===gather)u.pausedOrder=null;
+   u.gatherStop='zona esaurita';events.push(u.name+': zona esaurita, raccolta interrotta');changed=true;
+  }
   if(u.resting){changed=true;restTick(game,u,seconds,world,events);continue}
   if(u.inside){
    const b=game.buildings.find(b=>b.id===u.inside);
@@ -502,6 +510,9 @@ export function decode(raw,catalog){
    if(o.type==='rest'&&(!u.resting||!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.status==='complete')))throw Error('Rientro non valido');
    if(o.type==='gather'){
     if(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)||!Number.isFinite(o.remaining)||o.remaining<0||o.remaining>CONFIG.gatherSeconds+1e-9)throw Error('Raccolta non valida');
+    // Zero-length legacy cycles cannot establish an unpaid completed cycle.
+    // Restart that cycle, preserving previous credits rather than issuing a duplicate.
+    if(o.remaining<=1e-12)o.remaining=CONFIG.gatherSeconds;
     if(o.cycles===undefined)o.cycles=0;
     if(!Number.isInteger(o.cycles)||o.cycles<0)throw Error('Raccolta non valida');
    }
