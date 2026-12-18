@@ -415,7 +415,7 @@ function mapTap(sx,sy,action){
  if(grid&&buildType){if(action==='place-tap')moveDraft(x,y);return}
  if(chooser)return;
  if(depotPlacement){if(action==='order')return;if(!confirm('Designare qui un punto di raccolta a terra?'))return;const reason=EG.createDepot(game,game.units.filter(u=>selection.units.includes(u.id)),{x,y},world);if(reason){notice(reason);return}depotPlacement=false;saveGame();renderPanel(true);dirty=true;notice('Punto di raccolta designato');return}
- const target=pickTarget(sx,sy,x,y);
+ let target=pickTarget(sx,sy,x,y);
  if(action==='select'){
   if(target.kind==='unit')changeSelection({units:[target.id],building:null});
   else if(target.kind==='building')changeSelection({units:[],building:target.id});
@@ -424,7 +424,9 @@ function mapTap(sx,sy,action){
   return;
  }
  if(action==='order'&&!selection.units.length){deselect();return}
- if(selection.units.length&&target.kind==='building'&&game.buildings.some(b=>b.id===target.id&&EG.isTotem(b)&&b.status==='complete')){notice('Il totem è un centro all’aperto, non un edificio in cui entrare.');return}
+ if(selection.units.length&&target.kind==='building'&&game.buildings.some(b=>b.id===target.id&&EG.isTotem(b)&&b.status==='complete')){
+  if(!world.walk(x,y)){notice('Il palo centrale del totem è un ostacolo.');return}target={kind:'ground',x,y};
+ }
  if(action==='context-tap'&&!selection.units.length&&target.kind==='depot'){changeSelection({units:[],building:null,depot:target.id});return}
  if(action==='context-tap'&&target.kind==='unit'){changeSelection({units:[target.id],building:null});return}
  if(game.logistics&&target.kind==='forest'&&selection.units.length&&!game.depots.length){notice('Designa prima un punto di raccolta');return}
@@ -587,7 +589,7 @@ $('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view
 $('relief').onclick=()=>{view.tilt=!view.tilt;$('relief').setAttribute('aria-pressed',String(view.tilt));dirty=true};
 $('inspect').onclick=()=>{const show=$('info').hidden;$('info').hidden=!show;$('source').hidden=!show;$('inspect').setAttribute('aria-pressed',String(show));dirty=true};
 $('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}};
-window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+(view.iso?(a-b)*Math.SQRT1_2:a),y+(view.iso?(a+b)*Math.SQRT1_2:b)).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2.5));if(n>2048)return false;for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n,[a,b]=toGrid(x,y);if(!inspectAt(x,y).walk||occupied.has(Math.floor(a)+':'+Math.floor(b)))return false;}return true}});
+window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[0,0],[-w/2,-h/2],[w/2,-h/2],[-w/2,h/2],[w/2,h/2]].every(([a,b])=>inspectAt(x+(view.iso?(a-b)*Math.SQRT1_2:a),y+(view.iso?(a+b)*Math.SQRT1_2:b)).build),segmentWalkable:(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/2.5));if(n>2048)return false;for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n,[a,b]=toGrid(x,y);if(!walkAt(x,y))return false;}return true}});
 window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
 let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
