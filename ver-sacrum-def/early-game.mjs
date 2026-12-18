@@ -69,9 +69,9 @@ export function makeVillagePaths(game,world){
  const v=game?.village;if(!v)return [];
  const toWorld=(a,b)=>({x:(a-b)*5*Math.SQRT1_2,y:(a+b)*5*Math.SQRT1_2});
  const inArea=(x,y)=>{const a=(x+y)*Math.SQRT1_2/5,b=(y-x)*Math.SQRT1_2/5;return a>=v.minA&&a<=v.maxA&&b>=v.minB&&b<=v.maxB};
- const walk=(x,y)=>inArea(x,y)&&world.walk(x,y);
- const segment=(ax,ay,bx,by)=>walk(ax,ay)&&walk(bx,by)&&world.segment(ax,ay,bx,by);
- const hub=toWorld(v.centerA,v.centerB-.75);if(!walk(hub.x,hub.y))return [];
+ const walk=(x,y)=>inArea(x,y)&&(world.trailWalk||world.walk)(x,y);
+ const segment=(ax,ay,bx,by)=>walk(ax,ay)&&walk(bx,by)&&(world.trailSegment||world.segment)(ax,ay,bx,by);
+ const hub=[[0,-.75],[.75,0],[0,.75],[-.75,0]].map(([a,b])=>toWorld(v.centerA+a,v.centerB+b)).find(p=>walk(p.x,p.y));if(!hub)return [];
  const trails=[];
  for(const id of v.buildingIds){const b=game.buildings.find(b=>b.id===id);if(!b||isTotem(b))continue;
   const points=world.access(b).filter(p=>walk(p.x,p.y)).sort((a,b)=>distance(hub,a)-distance(hub,b));
@@ -86,6 +86,7 @@ const pointSegmentDistance=(x,y,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy
 export function onVillagePath(trails,x,y){return trails.some(t=>t.points.some((p,i)=>i>0&&pointSegmentDistance(x,y,t.points[i-1],p)<=CONFIG.pathHalfWidth))}
 export function segmentTravelCost(a,b,road){const d=distance(a,b);if(!road||!d)return d;const n=Math.max(1,Math.ceil(d/.5));let cost=0;for(let i=0;i<n;i++){const f=(i+.5)/n;cost+=d/n/(road(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f)?CONFIG.pathBonus:1)}return cost}
 export function travelRoute(from,to,world){
+ if(!Number.isFinite(to.x)||!Number.isFinite(to.y)||distance(from,to)>CONFIG.maxDistance||!world.walk(from.x,from.y)||!world.walk(to.x,to.y))return null;
  const base=route(from,to,world.walk,world.segment);
  const trails=world.trails?.()||[];if(!trails.length)return base;
  const road=world.road;const cost=points=>{let total=0,last=from;for(const p of points){total+=segmentTravelCost(last,p,road);last=p}return total};
@@ -275,7 +276,7 @@ export function advance(u,seconds,world,game=null){
   if(d<1e-6){path.shift();continue}
   // Use time-equivalent distance; sample the actual portion traversed.
   let f=Math.min(1,budget/d);
-  if(world.road){let lo=0,hi=Math.min(1,budget*CONFIG.pathBonus/d);for(let i=0;i<12;i++){const m=(lo+hi)/2,p={x:u.x+(next.x-u.x)*m,y:u.y+(next.y-u.y)*m};if(segmentTravelCost(u,p,world.road)<=budget)lo=m;else hi=m}f=hi===1&&segmentTravelCost(u,next,world.road)<=budget?1:lo;}
+  if(world.road&&world.trails?.().length){if(segmentTravelCost(u,next,world.road)<=budget)f=1;else{let lo=f,hi=Math.min(1,budget*CONFIG.pathBonus/d);for(let i=0;i<10;i++){const m=(lo+hi)/2,p={x:u.x+(next.x-u.x)*m,y:u.y+(next.y-u.y)*m};if(segmentTravelCost(u,p,world.road)<=budget)lo=m;else hi=m}f=lo;}}
   const x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f,spent=segmentTravelCost(u,{x,y},world.road);
   if(!world.segment(u.x,u.y,x,y))return 'blocked';
   if(!collisionFree(game,u,x,y)){
@@ -552,7 +553,7 @@ export function tick(game,seconds,world,now=Date.now()){
   const loadRate=game.logistics?CONFIG.loadedDrain*loadFraction(u):0;
   const travelSeconds=loadRate?Math.min(seconds,u.stamina/loadRate):seconds,px=u.x,py=u.y;
   const result=advance(u,travelSeconds,world,game);
-  if(loadRate&&wasMoving)u.stamina=Math.max(0,u.stamina-Math.min(travelSeconds,Math.hypot(u.x-px,u.y-py)/CONFIG.speed)*loadRate);
+  if(loadRate&&wasMoving)u.stamina=Math.max(0,u.stamina-Math.min(travelSeconds,segmentTravelCost({x:px,y:py},u,world.road)/CONFIG.speed)*loadRate);
   if(u.stamina<=1e-8){beginRest(u);continue}
   if(result==='blocked'){stopOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
