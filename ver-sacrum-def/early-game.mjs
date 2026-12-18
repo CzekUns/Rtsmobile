@@ -362,7 +362,7 @@ function crewPlans(game,units,site,world){
  }
  return plans;
 }
-function assignPlans(game,site,plans){
+function assignPlans(game,site,plans,world){
  for(const {u,path} of plans){
   stopOrder(game,u);setCrew(site,[...constructionCrew(site),u.id]);u.order={type:'build',building:site.id,path};if(game.logistics)supplyPlan(game,u,u.order,world);
  }
@@ -370,7 +370,7 @@ function assignPlans(game,site,plans){
 }
 export function assistConstruction(game,site,units,world){
  if(!site||site.status!=='site')return 0;
- return assignPlans(game,site,crewPlans(game,units,site,world));
+ return assignPlans(game,site,crewPlans(game,units,site,world),world);
 }
 export function startBuildGroup(game,units,def,a,b,world){
  const crew=units.filter(u=>availableWorker(u)&&!busyBuilder(u)),lead=crew.find(canBuild);
@@ -380,7 +380,7 @@ export function startBuildGroup(game,units,def,a,b,world){
  const plans=crewPlans(game,crew,site,world.withLot?world.withLot(def,a,b):world);
  if(!plans.some(p=>canBuild(p.u)))return 'Nessun costruttore qualificato può raggiungere il lotto (max '+CONFIG.maxDistance+' m)';
  // Reserve once for the site, not once per worker. All workers contribute only upon arrival.
- game.nextBuilding++;if(game.logistics){site.materials=0;site.returnPoint={...plans[0].path.at(-1)}}else game.wood-=site.cost;game.buildings.push(site);assignPlans(game,site,plans);
+ game.nextBuilding++;if(game.logistics){site.materials=0;site.returnPoint={...plans[0].path.at(-1)}}else game.wood-=site.cost;game.buildings.push(site);assignPlans(game,site,plans,world.withLot?world.withLot(def,a,b):world);
  return '';
 }
 export function startBuild(game,u,def,a,b,world){return startBuildGroup(game,[u],def,a,b,world)}
