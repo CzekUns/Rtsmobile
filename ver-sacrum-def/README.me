@@ -10,8 +10,8 @@ Questo file è la memoria di progetto, non un incarico a implementare tutto. Leg
 - Riferimenti: Seven Kingdoms Mobile (CzekUns/sevenkindomsmobile, anche mod) soprattutto per dinamica di selezione, ordini contestuali, gruppi, villaggi e individui riconoscibili; Age of Empires come riferimento estetico desiderato per i villager futuri. Non copiare asset altrui né sostituire i manichini provvisori senza incarico. Il wrapper mobile Seven Kingdoms è stato letto; l'algoritmo nativo moddato non è stato verificato.
 
 ## 2. Quale versione modificare (IMPORTANTE)
-- Base condivisa per i nuovi lavori: main. 0.44 integrata con PR #130, merge 3fc9ffbae35483f79470b08117dea1a495552763. Deploy pubblico 0.43 verificato; 0.44 Actions #50307809269 in corso al checkpoint Cloud. Non confondere merge con pubblicazione.
-- Link preview: https://czekuns.github.io/Rtsmobile/ver-sacrum-def/early-preview.html?v=044 (0.44 dopo deploy verificato; prima resta 0.43).
+- Base condivisa per i nuovi lavori: main, 0.47 integrata con PR #131 e #132, merge finale ff84bbd3d02e6a016ed92ff01da9d8371409e357. Deploy Actions #50343386494 pending al checkpoint; 0.44 ultimo deploy confermato. Non confondere merge con pubblicazione.
+- Link preview: https://czekuns.github.io/Rtsmobile/ver-sacrum-def/early-preview.html?v=047 (0.47 dopo deploy riuscito).
 - Entry point attivo su main: early-preview.html -> gaia-early-preview.mjs. gaia.html -> gaia-engine.mjs su main conserva il precedente sandbox geografico 0.33. index.html è il vecchio motore 2D. NON sviluppare il gameplay nel file sbagliato.
 - Branch storico early-game-p1-p6, PR #127 https://github.com/CzekUns/Rtsmobile/pull/127 : contiene l'implementazione equivalente nell'entry point gaia.html -> gaia-engine.mjs, oltre ai test e al registro storico. Finora i cambiamenti di gameplay venivano riportati in entrambi i percorsi. Non fare merge globale del branch alla cieca: si rischia di sostituire il sandbox mantenuto su main. Se si lavora sul ramo storico, indicare con precisione come la modifica raggiunge la preview pubblica; riconciliare prima di integrare.
 - Main è la fonte per la preview effettiva, non la cronologia della PR. Il nuovo registro condiviso è su main. Non mantenere registri divergenti per ogni agente.
@@ -116,3 +116,6 @@ VS-2026-12-18-07. Sviluppo su ramo cloud/ver-sacrum-village-047 a partire dalla 
 - V1 evoluzione magazzino, V3 sentieri/Agilità, V4 solidità/difesa/HP e 0.45 capanne cooperative restano separati. Numeri e nome iniziale sono scelte prototipali, non decisioni definitive del progettista.
 
 Nota di integrazione: le sezioni 15 e 16 corrispondono alle precedenti sezioni 14 e 15 dei rami candidati; le indicazioni storiche di non pubblicazione saranno aggiornate dopo i merge effettivi.
+
+## 17. Integrazione autorizzata 0.47 — 18 dicembre 2026
+Le sezioni 15–16 descrivono lo sviluppo storico delle candidate; entrambe sono ora integrate su main. Codex in standby per quote, su autorizzazione del progettista si procede con 47/47 verifiche logiche via adattatore JS e smoke sintetici già documentati. Collaudi Node nativo, browser, smartphone, alcuni casi concorrenti/accessi/riposo e salvataggi restano aperti. Conservare modalità legacy e storage separato. Non rilavorare sui rami già integrati. La cooperazione residenziale, i sentieri, l'Agilità, il magazzino e gli HP strutturali non sono implementati. Nessun altro incarico attivato. 
