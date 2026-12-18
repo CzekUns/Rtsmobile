@@ -154,3 +154,11 @@ Modellare materiale→solidità/difesa e HP determinati da solidità e dimension
 
 ### Gate progettuale e verifica
 Nuovo ciclo da verificare quando autorizzato: giovani → punto di raccolta → legna fisicamente depositata → fondazione tramite totem → assegnazione nome → collegamento delle strutture presenti → camminata più rapida sui sentieri, rallentamento sotto carico → evoluzione deposito/totem quando le relative regole saranno definite. Testare persistenza, compatibilità dei salvataggi, assenza di perdite/duplicazioni, confini 20×20 e integrazione con schede e comandi correnti. Il Cloud deve definire le dipendenze operative e chiedere le decisioni mancanti; nessun nuovo ordine di codice da questo addendum.
+
+## 12. Estensione early game — pietra, utensili e villaggio residenziale
+Decisioni in GAMEPLAY_NOTES.md §§13–14. Sequenza tecnica proposta, non incarico esecutivo.
+- R1 — Pietra: estendere la logistica fisica alla seconda risorsa primaria, con raccolta, carico e deposito reali; conservare la progressione della raccolta legna a mani nude. Definire fonti, pesi, skill e rendimenti prima del bilanciamento.
+- R2 — Primi strumenti: legna e pietra utilizzabili per strumenti ed edifici; attendere ricette, sistema di fabbricazione e effetti approvati.
+- R3 — Appartenenza al villaggio: il totem governa le costruzioni nel 20×20, comprese le successive alla fondazione. Superare il limite provvisorio 0.47 senza inventare conseguenze di perdita del totem. Tasse e loyalty gestite dal totem; rinviare la loro logica fino alla definizione delle regole.
+- R4 — Residenze modulari: consentire espansione per tile del complesso abitativo, capienza aggregata, riposo e abitanti inerti impiegabili. Distinguere popolazione disponibile e lavoratori in riposo con ordine sospeso. Conservare modello abitativo esistente e compatibilità save. Definire modalità di assegnazione, occupazione e cap prima di implementare; non introdurre crescita demografica automatica.
+Gate proposto: verificare conservazione delle risorse, appartenenza delle nuove strutture, crescita per tile, cap e ciclo riposo/ripresa senza duplicare o perdere abitanti. Dipendenze con L1–L4, V1–V4 e QA residua della 0.47 da riesaminare con Cloud.
