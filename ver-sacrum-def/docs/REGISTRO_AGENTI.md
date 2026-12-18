@@ -139,3 +139,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Vincoli: conservare l'incarico 0.45 separato; nessun nuovo ordine esecutivo a Codex, nessuna modifica al codice o al deploy. La sequenza L1–L4 è una proposta tecnica, non una scadenza o assegnazione di versione.
 - Test: verifica documentale; nessun test di gioco necessario o eseguito.
 - Prossimo passo: continuare la partita testuale, definire le questioni aperte e far riesaminare a Cloud le dipendenze prima di assegnare nuovi incarichi.
+
+### 2026-12-18 — Orchestratore Cloud — Handoff della logistica a QA Codex
+- Richiesta del progettista: Cloud sviluppa direttamente l'aggiornamento logistica; Codex e i suoi agenti collaudano.
+- Stato: deploy pubblico 0.44 #50307809269 SUCCESS verificato. Candidata 0.46 implementata e pubblicata come bozza [PR #131](https://github.com/CzekUns/Rtsmobile/pull/131) sul ramo cloud/ver-sacrum-logistics, head 6bb1b8205f27d2117acb44e4f1e6a3e1e74911c6. Main gameplay non modificato. Dettagli tecnici e default temporanei nel README.me §14 e nel registro del ramo.
+- Verifiche preliminari: 45/45 fixture precedenti tramite adattatore JS, smoke fisico sintetico a singolo villager PASS (20 legna depositate, 5 consegnate e costruzione completata, 15 residue, scorta comune zero), sintassi/DOM verificati; nessun Node nativo, browser o smartphone fisico eseguito da Cloud.
+- Decisioni: prototipo isolato con storage separato per non migrare o sovrascrivere le vecchie risorse; 0.45 capanne cooperative sospesa prima di presa in carico per evitare sovrapposizioni, non cancellata. Valori numerici e capienza provvisori. Nessun merge/deploy della 0.46.
+- Prossimo passo: VS-2026-12-18-06 assegnato a Codex nella casella su main, commit 548da1875e00d7fe0e75ae15083f2175a50d38ef: QA indipendente L4, regressioni minime, report e test su PR #131. Cloud riesamina prima di integrare.
