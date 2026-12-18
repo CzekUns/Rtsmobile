@@ -162,3 +162,13 @@ Decisioni in GAMEPLAY_NOTES.md §§13–14. Sequenza tecnica proposta, non incar
 - R3 — Appartenenza al villaggio: il totem governa le costruzioni nel 20×20, comprese le successive alla fondazione. Superare il limite provvisorio 0.47 senza inventare conseguenze di perdita del totem. Tasse e loyalty gestite dal totem; rinviare la loro logica fino alla definizione delle regole.
 - R4 — Residenze modulari: consentire espansione per tile del complesso abitativo, capienza aggregata, riposo e abitanti inerti impiegabili. Distinguere popolazione disponibile e lavoratori in riposo con ordine sospeso. Conservare modello abitativo esistente e compatibilità save. Definire modalità di assegnazione, occupazione e cap prima di implementare; non introdurre crescita demografica automatica.
 Gate proposto: verificare conservazione delle risorse, appartenenza delle nuove strutture, crescita per tile, cap e ciclo riposo/ripresa senza duplicare o perdere abitanti. Dipendenze con L1–L4, V1–V4 e QA residua della 0.47 da riesaminare con Cloud.
+
+## 13. Estensione early game — alimentazione e risorse spontanee
+
+Decisione progettuale: GAMEPLAY_NOTES.md §15. L'alimentazione è la prossima necessità del villaggio nella partita testuale; riesaminare la priorità rispetto a R1–R4 e alle altre dipendenze prima di assegnare sviluppo. Sequenza tecnica proposta, non incarico:
+- A1 — Ecologia della fauna selvatica: studio documentato di specie, habitat e densità plausibili per l'Italia intorno al 1000 a.C.; branchi mobili e distribuzione geografica credibile, con simulazione locale/sparsa compatibile con scala nazionale. Non inventare numeri storici.
+- A2 — Approvvigionamento: caccia, pesca marina e raccolta di molluschi, raccolta di piante spontanee. Definire prerequisiti, strumenti, rischi e rendimenti prima di implementare; collegare inventari, peso, stamina, trasporto e depositi.
+- A3 — Alimentazione: definire consumo individuale, accesso fisico al cibo, effetti della carenza e abitanti residenti/inerti; conservazione da discutere. Non introdurre automaticamente fame letale, dieta complessa o deterioramento.
+- A4 — Transizione agricola: partire dalle piante selvatiche per avviare la coltivazione; valutare il sistema agricolo già esistente nella repo, senza importare indiscriminatamente il vecchio motore. Definire propagazione, sementi, tempi, campi e strumenti.
+
+Gate proposto: disponibilità ecologica credibile, raccolta/trasporto/deposito senza duplicazioni, accesso al cibo e percorso dalla pianta selvatica alla coltivazione secondo regole approvate. Preservare prestazioni geografiche, UI contestuale e salvataggi. Nessuna assegnazione automatica di Codex, nessuna nuova versione stabilita.
