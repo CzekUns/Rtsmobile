@@ -126,3 +126,12 @@ Decisione del progettista dalla partita testuale: l'approvvigionamento alimentar
 - **Piante selvatiche:** colture spontanee da individuare e raccogliere; possibilità di avviare l'agricoltura a partire dalle piante selvatiche. Non dare per scontati semi, campi o colture domestiche iniziali. Meccanismo di passaggio dalla raccolta alla coltivazione da definire.
 
 Il cibo deve seguire la logistica fisica già concordata: carico individuale, trasporto e deposito localizzato, senza inventario comune spendibile. Da decidere necessità alimentari per individuo, frequenza di consumo, fame, effetti della carenza, modalità di consumo e distribuzione (anche agli abitanti inerti), commestibilità e preparazione, conservazione, deperimento, attrezzature necessarie, rischi della caccia, rigenerazione delle risorse e stagionalità. Non fissare formule, specie o sistemi di caccia/agricoltura senza ulteriore progettazione.
+
+## 16. Attrezzature funzionali e produzione artigianale — 18 dicembre 2026
+
+Decisioni del progettista: evitare la proliferazione degli item; rappresentare gli utensili con categorie funzionali aggregate, senza simulare per ora ciascun tipo di attrezzo.
+- Caccia: richiede armi da caccia, categoria unica che rappresenta archi, frecce e lance; prodotte con legna e pietra. Non introdurre munizioni o ricette separate per ciascuna arma.
+- Pesca: richiede reti e barche. Ricette, materiali, capacità e distinzione fra pesca e raccolta costiera dei molluschi ancora da definire.
+- Raccolta delle colture: richiede ceste. Agricoltura: richiede la categoria generica attrezzi agricoli, senza distinguere zappe, forconi ecc.
+- Le attrezzature sono prodotte da un artigiano mediante la relativa abilità. Non sono disponibili automaticamente. Applicare la logistica fisica delle risorse e preservare la progressione delle skill.
+- Da decidere: abilità esatte (una o più), qualificazione iniziale, luogo di produzione (eventuale edificio neutro gestito dall'artigiano, coerente con il design precedente ma non requisito già approvato), materiali salvo legna e pietra per armi da caccia, ricette, tempi, quantità, peso, equipaggiamento e assegnazione, usura/consumo, gestione delle barche e prerequisiti della raccolta di molluschi. Nessuna nuova formula o oggetto individuale oltre le categorie concordate.
