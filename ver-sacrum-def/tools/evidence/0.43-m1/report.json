@@ -1,6 +1,6 @@
 {
   "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
-  "startedAt": "2026-12-17T19:36:53.125Z",
+  "startedAt": "2026-12-18T01:03:20.250Z",
   "schemes": [
     "seven",
     "legacy"
@@ -29,7 +29,7 @@
       "touch": false,
       "scheme": "seven",
       "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
-      "startedAt": "2026-12-17T19:36:59.842Z",
+      "startedAt": "2026-12-18T01:03:28.448Z",
       "screenshots": [
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-start.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-wood.png",
@@ -39,11 +39,18 @@
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-occupied.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-reloaded.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-housing-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-rest-outdoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-rest-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-lot-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-occupied-retry.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-rest-indoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-hut2-complete.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-seven-end.png"
       ],
       "checks": {
         "controlSchemeLabel": "Comandi: Seven Kingdom",
-        "seed": 4070115206,
+        "seed": 1863376113,
         "initial": {
           "units": 5,
           "wood": 0,
@@ -58,16 +65,16 @@
         "groupMovement": {
           "selected": 5,
           "moved": 5,
-          "maxSpeed": 1.757,
-          "maxStep": 0.143,
-          "minSpacingDuring": 1.006,
+          "maxSpeed": 1.753,
+          "maxStep": 0.116,
+          "minSpacingDuring": 1.003,
           "minSpacing": 2,
           "uniquePositions": 5
         },
         "gather": {
           "wood": 5,
-          "staminaBefore": 33,
-          "staminaAfter": 29,
+          "staminaBefore": 35,
+          "staminaAfter": 31,
           "woodSkillGain": 25
         },
         "buildPlacement": {
@@ -78,32 +85,115 @@
         },
         "completion": {
           "buildingId": "b1",
-          "ms": 15392,
-          "staminaBefore": 33,
-          "staminaAfter": 14,
+          "ms": 15471,
+          "staminaBefore": 35,
+          "staminaAfter": 16,
           "buildSkillGain": 25
         },
         "enter": true,
         "reload": {
-          "seed": 4070115206,
+          "seed": 1863376113,
           "buildings": 1,
           "managerId": "u2",
           "occupants": 1
         },
         "exit": true,
+        "extraGather": {
+          "wood": 15,
+          "drainCycles": 1,
+          "selectionKeptOrder": true,
+          "warehouse": [
+            [
+              "u1",
+              43
+            ],
+            [
+              "u2",
+              12
+            ],
+            [
+              "u3",
+              45
+            ],
+            [
+              "u4",
+              43
+            ],
+            [
+              "u5",
+              43
+            ]
+          ]
+        },
+        "housingLotPlacement": {
+          "siteId": "b2",
+          "status": "Lotto libero · 5 legna · dislivello 1.04 m · conferma",
+          "wood": 10
+        },
+        "multiVillagerSite": {
+          "siteId": "b2",
+          "addedHelper": "u1",
+          "crewAfterRemoveHelper": [
+            "u2"
+          ],
+          "pausedCrew": 0,
+          "progressAtPause": 0,
+          "restarted": true
+        },
+        "restOutdoorSaveReload": {
+          "progressAtExhaustion": 0.8,
+          "outdoorRate": 0.51,
+          "staminaBeforeReload": 2.04,
+          "staminaAfterReload": 2.16,
+          "resumedAndCompleted": true,
+          "ms": 90556
+        },
+        "housingSecondHut": {
+          "lotId": "b2",
+          "huts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "capacity": 2,
+          "wood": 45
+        },
+        "restIndoorOccupiedAccessRetry": {
+          "occupantId": "u3",
+          "exitAccessOccupiedByC": true,
+          "builderId": "u1",
+          "drainCycles": 8,
+          "outdoorRateWhileOccupied": 0.5,
+          "indoorRate": 1.97,
+          "enteredAfterExit": true,
+          "resumedSecondHut": true
+        },
+        "collisionSpacingAfterVillage": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.771,
+          "maxStep": 0.142,
+          "minSpacingDuring": 1.004,
+          "minSpacing": 3.464,
+          "uniquePositions": 5
+        },
         "terrain": {
-          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
-          "patch": "Mappa statica 64 m · 28 FPS (render)"
+          "terrain": "775 m · 15.6% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 23 FPS (render)"
         },
         "errors": 0
       },
-      "seed": 4070115206,
+      "untested": {
+        "tenUnitGroup": "Not reachable through the current real-game UI: Nuova partita creates CONFIG.count=5 villagers, there is no recruitment/spawn control, and earlyTest exposes read-only diagnostics without a unit mutator. Fabricating a 10-unit save or geography would not be a valid gameplay setup."
+      },
+      "seed": 1863376113,
       "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "buildMs": 15392,
+      "buildMs": 15471,
       "failedRequests": [],
       "pass": true,
-      "ms": 77763,
-      "finishedAt": "2026-12-17T19:38:17.605Z"
+      "ms": 456584,
+      "finishedAt": "2026-12-18T01:11:05.032Z"
     },
     {
       "label": "desktop-1280x720-legacy",
@@ -114,7 +204,7 @@
       "touch": false,
       "scheme": "legacy",
       "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
-      "startedAt": "2026-12-17T19:38:20.511Z",
+      "startedAt": "2026-12-18T01:11:11.128Z",
       "screenshots": [
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-start.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-wood.png",
@@ -124,11 +214,18 @@
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-occupied.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-reloaded.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-housing-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-rest-outdoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-rest-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-lot-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-occupied-retry.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-rest-indoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-hut2-complete.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\desktop-1280x720-legacy-end.png"
       ],
       "checks": {
         "controlSchemeLabel": "Comandi: Ver Sacrum",
-        "seed": 2049276098,
+        "seed": 4270215377,
         "initial": {
           "units": 5,
           "wood": 0,
@@ -143,16 +240,16 @@
         "groupMovement": {
           "selected": 5,
           "moved": 5,
-          "maxSpeed": 1.831,
+          "maxSpeed": 1.74,
           "maxStep": 0.142,
-          "minSpacingDuring": 1.002,
+          "minSpacingDuring": 1,
           "minSpacing": 2,
           "uniquePositions": 5
         },
         "gather": {
           "wood": 5,
-          "staminaBefore": 28,
-          "staminaAfter": 24,
+          "staminaBefore": 22,
+          "staminaAfter": 18,
           "woodSkillGain": 25
         },
         "buildPlacement": {
@@ -163,32 +260,115 @@
         },
         "completion": {
           "buildingId": "b1",
-          "ms": 15467,
-          "staminaBefore": 28,
-          "staminaAfter": 9,
+          "ms": 15371,
+          "staminaBefore": 22,
+          "staminaAfter": 3,
           "buildSkillGain": 25
         },
         "enter": true,
         "reload": {
-          "seed": 2049276098,
+          "seed": 4270215377,
           "buildings": 1,
-          "managerId": "u3",
+          "managerId": "u5",
           "occupants": 1
         },
         "exit": true,
+        "extraGather": {
+          "wood": 10,
+          "drainCycles": 0,
+          "selectionKeptOrder": true,
+          "warehouse": [
+            [
+              "u1",
+              23
+            ],
+            [
+              "u2",
+              38
+            ],
+            [
+              "u3",
+              31
+            ],
+            [
+              "u4",
+              29
+            ],
+            [
+              "u5",
+              3
+            ]
+          ]
+        },
+        "housingLotPlacement": {
+          "siteId": "b2",
+          "status": "Lotto libero · 5 legna · dislivello 0.89 m · conferma",
+          "wood": 5
+        },
+        "multiVillagerSite": {
+          "siteId": "b2",
+          "addedHelper": "u1",
+          "crewAfterRemoveHelper": [
+            "u5"
+          ],
+          "pausedCrew": 0,
+          "progressAtPause": 0.1427,
+          "restarted": true
+        },
+        "restOutdoorSaveReload": {
+          "progressAtExhaustion": 0.2,
+          "outdoorRate": 0.49,
+          "staminaBeforeReload": 2.02,
+          "staminaAfterReload": 2.17,
+          "resumedAndCompleted": true,
+          "ms": 59605
+        },
+        "housingSecondHut": {
+          "lotId": "b2",
+          "huts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "capacity": 2,
+          "wood": 0
+        },
+        "restIndoorOccupiedAccessRetry": {
+          "occupantId": "u2",
+          "exitAccessOccupiedByC": true,
+          "builderId": "u5",
+          "drainCycles": 0,
+          "outdoorRateWhileOccupied": 0.5,
+          "indoorRate": 1.95,
+          "enteredAfterExit": true,
+          "resumedSecondHut": true
+        },
+        "collisionSpacingAfterVillage": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.759,
+          "maxStep": 0.141,
+          "minSpacingDuring": 1.063,
+          "minSpacing": 2,
+          "uniquePositions": 5
+        },
         "terrain": {
-          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
-          "patch": "Mappa statica 64 m · 32 FPS (render)"
+          "terrain": "770 m · 11.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 31 FPS (render)"
         },
         "errors": 0
       },
-      "seed": 2049276098,
+      "untested": {
+        "tenUnitGroup": "Not reachable through the current real-game UI: Nuova partita creates CONFIG.count=5 villagers, there is no recruitment/spawn control, and earlyTest exposes read-only diagnostics without a unit mutator. Fabricating a 10-unit save or geography would not be a valid gameplay setup."
+      },
+      "seed": 4270215377,
       "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "buildMs": 15467,
+      "buildMs": 15371,
       "failedRequests": [],
       "pass": true,
-      "ms": 79109,
-      "finishedAt": "2026-12-17T19:39:39.620Z"
+      "ms": 243320,
+      "finishedAt": "2026-12-18T01:15:14.448Z"
     },
     {
       "label": "touch-873x393-seven",
@@ -199,7 +379,7 @@
       "touch": true,
       "scheme": "seven",
       "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
-      "startedAt": "2026-12-17T19:39:43.302Z",
+      "startedAt": "2026-12-18T01:15:17.305Z",
       "screenshots": [
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-start.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-wood.png",
@@ -209,11 +389,18 @@
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-occupied.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-reloaded.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-housing-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-rest-outdoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-rest-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-lot-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-occupied-retry.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-rest-indoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-hut2-complete.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-seven-end.png"
       ],
       "checks": {
         "controlSchemeLabel": "Comandi: Seven Kingdom",
-        "seed": 756492498,
+        "seed": 1081822134,
         "initial": {
           "units": 5,
           "wood": 0,
@@ -228,8 +415,8 @@
         "groupMovement": {
           "selected": 5,
           "moved": 5,
-          "maxSpeed": 1.709,
-          "maxStep": 0.188,
+          "maxSpeed": 1.706,
+          "maxStep": 0.086,
           "minSpacingDuring": 1.751,
           "minSpacing": 3.204,
           "uniquePositions": 5
@@ -249,32 +436,115 @@
         },
         "completion": {
           "buildingId": "b1",
-          "ms": 15188,
+          "ms": 15175,
           "staminaBefore": 25,
           "staminaAfter": 6,
           "buildSkillGain": 25
         },
         "enter": true,
         "reload": {
-          "seed": 756492498,
+          "seed": 1081822134,
           "buildings": 1,
           "managerId": "u1",
           "occupants": 1
         },
         "exit": true,
+        "extraGather": {
+          "wood": 10,
+          "drainCycles": 0,
+          "selectionKeptOrder": true,
+          "warehouse": [
+            [
+              "u1",
+              6
+            ],
+            [
+              "u2",
+              41
+            ],
+            [
+              "u3",
+              35
+            ],
+            [
+              "u4",
+              40
+            ],
+            [
+              "u5",
+              37
+            ]
+          ]
+        },
+        "housingLotPlacement": {
+          "siteId": "b2",
+          "status": "Lotto libero · 5 legna · dislivello 1.04 m · conferma",
+          "wood": 5
+        },
+        "multiVillagerSite": {
+          "siteId": "b2",
+          "addedHelper": "u2",
+          "crewAfterRemoveHelper": [
+            "u1"
+          ],
+          "pausedCrew": 0,
+          "progressAtPause": 0.0596,
+          "restarted": true
+        },
+        "restOutdoorSaveReload": {
+          "progressAtExhaustion": 0.4,
+          "outdoorRate": 0.5,
+          "staminaBeforeReload": 2.04,
+          "staminaAfterReload": 2.21,
+          "resumedAndCompleted": true,
+          "ms": 66678
+        },
+        "housingSecondHut": {
+          "lotId": "b2",
+          "huts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "capacity": 2,
+          "wood": 30
+        },
+        "restIndoorOccupiedAccessRetry": {
+          "occupantId": "u3",
+          "exitAccessOccupiedByC": true,
+          "builderId": "u5",
+          "drainCycles": 6,
+          "outdoorRateWhileOccupied": 0.5,
+          "indoorRate": 1.96,
+          "enteredAfterExit": true,
+          "resumedSecondHut": true
+        },
+        "collisionSpacingAfterVillage": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.706,
+          "maxStep": 0.188,
+          "minSpacingDuring": 1.002,
+          "minSpacing": 2.828,
+          "uniquePositions": 5
+        },
         "terrain": {
-          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "terrain": "773 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
           "patch": "Mappa statica 64 m · 55 FPS (render)"
         },
         "errors": 0
       },
-      "seed": 756492498,
+      "untested": {
+        "tenUnitGroup": "Not reachable through the current real-game UI: Nuova partita creates CONFIG.count=5 villagers, there is no recruitment/spawn control, and earlyTest exposes read-only diagnostics without a unit mutator. Fabricating a 10-unit save or geography would not be a valid gameplay setup."
+      },
+      "seed": 1081822134,
       "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "buildMs": 15188,
+      "buildMs": 15175,
       "failedRequests": [],
       "pass": true,
-      "ms": 71641,
-      "finishedAt": "2026-12-17T19:40:54.943Z"
+      "ms": 423623,
+      "finishedAt": "2026-12-18T01:22:20.929Z"
     },
     {
       "label": "touch-873x393-legacy",
@@ -285,7 +555,7 @@
       "touch": true,
       "scheme": "legacy",
       "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
-      "startedAt": "2026-12-17T19:40:57.736Z",
+      "startedAt": "2026-12-18T01:22:24.070Z",
       "screenshots": [
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-start.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-wood.png",
@@ -295,11 +565,18 @@
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-occupied.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-reloaded.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-exited.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-housing-site.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-rest-outdoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-rest-reloaded.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-lot-complete.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-occupied-retry.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-rest-indoor.png",
+        "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-hut2-complete.png",
         "C:\\Users\\vince\\Desktop\\Simone\\Rtsmobile-codex-043\\ver-sacrum-def\\tools\\evidence\\0.43-m1\\touch-873x393-legacy-end.png"
       ],
       "checks": {
         "controlSchemeLabel": "Comandi: Ver Sacrum",
-        "seed": 3684935075,
+        "seed": 3776414281,
         "initial": {
           "units": 5,
           "wood": 0,
@@ -314,7 +591,7 @@
         "groupMovement": {
           "selected": 5,
           "moved": 5,
-          "maxSpeed": 1.71,
+          "maxSpeed": 1.716,
           "maxStep": 0.188,
           "minSpacingDuring": 1.751,
           "minSpacing": 3.204,
@@ -323,8 +600,8 @@
         "pinch": true,
         "gather": {
           "wood": 5,
-          "staminaBefore": 23,
-          "staminaAfter": 19,
+          "staminaBefore": 26,
+          "staminaAfter": 22,
           "woodSkillGain": 25
         },
         "buildPlacement": {
@@ -335,35 +612,118 @@
         },
         "completion": {
           "buildingId": "b1",
-          "ms": 15422,
-          "staminaBefore": 23,
-          "staminaAfter": 4,
+          "ms": 16458,
+          "staminaBefore": 26,
+          "staminaAfter": 7,
           "buildSkillGain": 25
         },
         "enter": true,
         "reload": {
-          "seed": 3684935075,
+          "seed": 3776414281,
           "buildings": 1,
-          "managerId": "u3",
+          "managerId": "u5",
           "occupants": 1
         },
         "exit": true,
+        "extraGather": {
+          "wood": 10,
+          "drainCycles": 0,
+          "selectionKeptOrder": true,
+          "warehouse": [
+            [
+              "u1",
+              40
+            ],
+            [
+              "u2",
+              23
+            ],
+            [
+              "u3",
+              36
+            ],
+            [
+              "u4",
+              44
+            ],
+            [
+              "u5",
+              7
+            ]
+          ]
+        },
+        "housingLotPlacement": {
+          "siteId": "b2",
+          "status": "Lotto libero · 5 legna · dislivello 1.04 m · conferma",
+          "wood": 5
+        },
+        "multiVillagerSite": {
+          "siteId": "b2",
+          "addedHelper": "u1",
+          "crewAfterRemoveHelper": [
+            "u5"
+          ],
+          "pausedCrew": 0,
+          "progressAtPause": 0.0463,
+          "restarted": true
+        },
+        "restOutdoorSaveReload": {
+          "progressAtExhaustion": 0.467,
+          "outdoorRate": 0.49,
+          "staminaBeforeReload": 2.04,
+          "staminaAfterReload": 2.07,
+          "resumedAndCompleted": true,
+          "ms": 69584
+        },
+        "housingSecondHut": {
+          "lotId": "b2",
+          "huts": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "capacity": 2,
+          "wood": 35
+        },
+        "restIndoorOccupiedAccessRetry": {
+          "occupantId": "u2",
+          "exitAccessOccupiedByC": true,
+          "builderId": "u1",
+          "drainCycles": 7,
+          "outdoorRateWhileOccupied": 0.46,
+          "indoorRate": 1.98,
+          "enteredAfterExit": true,
+          "resumedSecondHut": true
+        },
+        "collisionSpacingAfterVillage": {
+          "selected": 5,
+          "moved": 5,
+          "maxSpeed": 1.711,
+          "maxStep": 0.087,
+          "minSpacingDuring": 1.007,
+          "minSpacing": 2,
+          "uniquePositions": 5
+        },
         "terrain": {
-          "terrain": "774 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
-          "patch": "Mappa statica 64 m · 56 FPS (render)"
+          "terrain": "773 m · 13.3% · Percorribile · Edificabile · cibo, fibre",
+          "patch": "Mappa statica 64 m · 55 FPS (render)"
         },
         "errors": 0
       },
-      "seed": 3684935075,
+      "untested": {
+        "tenUnitGroup": "Not reachable through the current real-game UI: Nuova partita creates CONFIG.count=5 villagers, there is no recruitment/spawn control, and earlyTest exposes read-only diagnostics without a unit mutator. Fabricating a 10-unit save or geography would not be a valid gameplay setup."
+      },
+      "seed": 3776414281,
       "gpuRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 600 (0x00003185) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "buildMs": 15422,
+      "buildMs": 16458,
       "failedRequests": [],
       "pass": true,
-      "ms": 73412,
-      "finishedAt": "2026-12-17T19:42:11.148Z"
+      "ms": 441775,
+      "finishedAt": "2026-12-18T01:29:45.845Z"
     }
   ],
   "browser": "149.0.7827.55",
   "launchMode": "headed-hardware-gpu",
-  "finishedAt": "2026-12-17T19:42:11.168Z"
+  "finishedAt": "2026-12-18T01:29:45.877Z"
 }

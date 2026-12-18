@@ -59,13 +59,13 @@ export function validateLevelled(def,a,b,occupied,terrain,heightAt){
 
 // Local-space material patterns: no extra meshes, downloads or texture memory.
 const patterns={
- clay:'float grain=vsNoise(p*16.0); float patch=vsNoise(p*2.7); float base=1.0-smoothstep(0.0,0.65,p.y+vsHeight); float tone=0.82+0.20*patch+0.09*grain-0.18*base;',
+ clay:'float grain=vsNoise(p*16.0); float mottle=vsNoise(p*2.7); float base=1.0-smoothstep(0.0,0.65,p.y+vsHeight); float tone=0.82+0.20*mottle+0.09*grain-0.18*base;',
  wood:'float grain=vsNoise(vec3(p.x*46.0,p.y*3.0,p.z*46.0)); float streak=vsNoise(vec3(p.x*14.0,p.y*0.8,p.z*14.0)); float tone=0.73+0.23*streak+0.17*grain;',
  board:'float grain=vsNoise(vec3(p.x*3.0,p.y*32.0,p.z*22.0)); float seams=smoothstep(0.035,0.085,abs(fract(p.y/0.22+0.5)-0.5)); float tone=(0.79+0.25*grain)*(0.82+0.18*seams);',
  straw:'float lane=p.z*22.0; float fiber=vsNoise(vec3(p.z*35.0,p.y*4.0,p.x*4.0)); float bands=0.5+0.5*cos(p.y*24.0+vsNoise(p*3.0)*2.8); float tone=0.78+0.18*fiber+0.12*bands+0.06*vsNoise(vec3(lane,0.0,0.0));',
  cone:'float angle=atan(p.z,p.x+0.00001); float fiber=0.5+0.5*cos(angle*97.0+vsNoise(p*4.0)*1.8); float bands=0.5+0.5*cos(p.y*28.0+vsNoise(p*3.0)*3.0); float tone=0.76+0.13*fiber+0.11*bands+0.14*vsNoise(p*6.0);',
- leaves:'float leaf=vsNoise(vec3(p.x*25.0,p.y*18.0,p.z*32.0)); float patch=vsNoise(p*3.8); float tone=0.68+0.27*patch+0.18*leaf;',
- hide:'float patch=vsNoise(p*3.0); float pores=vsNoise(p*24.0); float seam=smoothstep(0.014,0.045,abs(fract(p.z/0.86+0.5)-0.5)); float tone=(0.79+0.24*patch+0.07*pores)*(0.77+0.23*seam);',
+ leaves:'float leaf=vsNoise(vec3(p.x*25.0,p.y*18.0,p.z*32.0)); float mottle=vsNoise(p*3.8); float tone=0.68+0.27*mottle+0.18*leaf;',
+ hide:'float mottle=vsNoise(p*3.0); float pores=vsNoise(p*24.0); float seam=smoothstep(0.014,0.045,abs(fract(p.z/0.86+0.5)-0.5)); float tone=(0.79+0.24*mottle+0.07*pores)*(0.77+0.23*seam);',
  stone:'vec2 q=vec2(p.x+p.z,p.y); float row=floor(q.y/0.32); q.x+=mod(row,2.0)*0.27; vec2 f=fract(q/vec2(0.54,0.32)); float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y)); float mortar=smoothstep(0.025,0.08,edge); float tone=(0.76+0.29*vsNoise(vec3(floor(q/vec2(0.54,0.32)),0.0))+0.08*vsNoise(p*18.0))*(0.68+0.32*mortar);',
  earth:'float tone=0.73+0.24*vsNoise(p*5.0)+0.13*vsNoise(p*25.0);'
 };

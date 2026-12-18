@@ -54,7 +54,7 @@ async function open(viewport,touch,label){
  await page.goto(next,{waitUntil:'domcontentloaded'});
  await page.locator('#status').waitFor({state:'hidden',timeout:120000});
  const tap=(x,y)=>touch?page.touchscreen.tap(x,y):page.mouse.click(x,y);
- const control=async id=>{const l=page.locator('#'+id);if(touch)await l.tap();else await l.click()};
+ const control=async(id,timeout=30000)=>{const l=page.locator('#'+id);if(touch)await l.tap({timeout});else await l.click({timeout})};
  const press=async locator=>{if(touch)await locator.tap();else await locator.click()};
  return {context,page,errors,failedRequests,tap,control,press,label,touch,viewport};
 }
@@ -101,14 +101,22 @@ const pointOk=(pos,v,touch,panelOpen=false)=>{
  if(touch&&x<70&&y>v.height-150)return false;
  return true;
 };
+const hitsMap=(p,pos)=>p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id==='map',pos).catch(()=>false);
 async function bringIntoView(s,projectKind,id,scheme,panelOpen=false){
  const p=s.page,v=s.viewport,project=projectKind==='building'
   ?id=>window.VerSacrumEarlyTest.projectBuilding(id)
   :id=>window.VerSacrumEarlyTest.projectUnit(id);
  const target=[Math.min(v.width-80,v.width*.62),Math.max(70,Math.min(v.height-80,v.height*.5))];
- for(let i=0;i<7;i++){
+ for(let i=0;i<8;i++){
   const pos=await p.evaluate(project,id);
-  if(pointOk(pos,v,s.touch,panelOpen))return pos;
+  const inBounds=pointOk(pos,v,s.touch,panelOpen);
+  if(inBounds&&await hitsMap(p,pos))return pos;
+  if(inBounds){
+   // Projected point is on screen but covered by a UI control: pan it into the free map area.
+   const dest=[Math.min(v.width-160,v.width*.45),Math.max(70,Math.min(v.height-80,v.height*.5))];
+   const dx=Math.max(-180,Math.min(180,dest[0]-pos[0])),dy=Math.max(-120,Math.min(120,dest[1]-pos[1]));
+   if(dx||dy){await panDrag(s,v.width*.52,v.height*.52,v.width*.52+dx,v.height*.52+dy,scheme);await p.waitForTimeout(250);continue}
+  }
   if(i<3){await s.control('minus');await p.waitForTimeout(250);continue}
   const [cx,cy]=pos||target,dx=Math.max(-180,Math.min(180,target[0]-cx)),dy=Math.max(-120,Math.min(120,target[1]-cy));
   await panDrag(s,v.width*.52,v.height*.52,v.width*.52+dx,v.height*.52+dy,scheme);
@@ -131,10 +139,154 @@ async function ensureCandidate(s,kind,label,extraZoom=3){
  for(let i=0;!c&&i<extraZoom;i++){await s.control('minus');await p.waitForTimeout(250);c=await candidate(p,kind)}
  assert(c,label);return c;
 }
+async function candidateWithZoom(s,kind,maxZoomOut=4){
+ const p=s.page;let c=await candidate(p,kind);
+ for(let i=0;!c&&i<maxZoomOut;i++){await s.control('minus');await p.waitForTimeout(250);c=await candidate(p,kind)}
+ return c;
+}
+async function closePanel(s){
+ const p=s.page;
+ if(await p.locator('#early-panel').isVisible().catch(()=>false)){
+  try{await s.control('early-close',1500)}catch{}
+ }
+}
+async function selectUnit(s,id,scheme){
+ const p=s.page,cur=await selection(p);
+ if(cur.units.length===1&&cur.units[0]===id&&await p.locator('#early-panel').isVisible())return id;
+ await closePanel(s);
+ await s.control('gamezoom');await p.waitForTimeout(200);
+ const pos=await bringIntoView(s,'unit',id,scheme,false);
+ assert(pointOk(pos,s.viewport,s.touch,false),`unit ${id} not visible for selection`);
+ await s.tap(...pos);
+ await wait(p,id=>{const s=window.VerSacrumEarlyTest.selection();return s.units.length===1&&s.units[0]===id},id,5000);
+ return id;
+}
+async function selectBuilding(s,id,scheme){
+ const p=s.page,cur=await selection(p);
+ if(cur.building===id&&await p.locator('#early-panel').isVisible())return id;
+ await closePanel(s);
+ await s.control('gamezoom');await p.waitForTimeout(200);
+ for(let attempt=0;attempt<4;attempt++){
+  const pos=await bringIntoView(s,'building',id,scheme,false);
+  assert(pointOk(pos,s.viewport,s.touch,false),`building ${id} not visible for selection`);
+  await s.tap(...pos);
+  try{
+   await wait(p,id=>window.VerSacrumEarlyTest.selection().building===id&&!document.getElementById('early-panel').hidden,id,1200);
+   return id;
+  }catch{
+   await closePanel(s);
+   const z=await p.evaluate(()=>window.VerSacrumEarlyTest.view().zoom);
+   await s.control(z<8?'plus':'minus');await p.waitForTimeout(220);
+  }
+ }
+ throw Error(`Could not select building ${id}`);
+}
+async function orderUnitOnBuilding(s,unitId,buildingId,scheme){
+ await selectUnit(s,unitId,scheme);
+ const p=s.page;
+ for(let attempt=0;attempt<4;attempt++){
+  const pos=await bringIntoView(s,'building',buildingId,scheme,true);
+  assert(pointOk(pos,s.viewport,s.touch,true),`building ${buildingId} not clickable with unit panel`);
+  // A villager working at the site can overlap the building center and steal the tap.
+  const blocked=await p.evaluate(([x,y])=>{
+   const t=window.VerSacrumEarlyTest,z=t.view().zoom;
+   return t.snapshot().units.some(u=>{if(u.inside)return false;const q=t.projectUnit(u.id);return q&&Math.abs(x-q[0])<=Math.max(9,z*.4)&&Math.abs(y-q[1])<=Math.max(10,z*.85)});
+  },pos);
+  if(!blocked){await orderAt(s,pos[0],pos[1],scheme);return}
+  await s.control('plus');await p.waitForTimeout(220);
+ }
+ throw Error(`Building ${buildingId} tap point blocked by a unit`);
+}
+async function issueGather(s,id,scheme){
+ const p=s.page,v=s.viewport;let spot=null;
+ for(let attempt=0;attempt<4;attempt++){
+  if(attempt){await panDrag(s,v.width*.56,v.height*.44,v.width*.56+110,v.height*.44,scheme);await p.waitForTimeout(200)}
+  await selectUnit(s,id,scheme);
+  spot=await candidateWithZoom(s,'gather',4);
+  if(!spot)continue;
+  const clear=await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id==='map',[spot.sx,spot.sy]).catch(()=>false);
+  if(!clear)continue;
+  await orderAt(s,spot.sx,spot.sy,scheme);
+  try{
+   await wait(p,id=>window.VerSacrumEarlyTest.snapshot().units.find(u=>u.id===id)?.order?.type==='gather',id,2200);
+   return spot;
+  }catch{}
+ }
+ throw Error(`Could not issue gather order for ${id}${spot?'':' (no candidate)'}`);
+}
+async function startGather(s,id,scheme){return issueGather(s,id,scheme)}
+const waitGatherDone=(p,id)=>wait(p,id=>{const u=window.VerSacrumEarlyTest.snapshot().units.find(u=>u.id===id);return u&&u.order===null&&!u.resting},id,180000);
+async function drainWithGathers(s,id,scheme,threshold,maxCycles=10){
+ const p=s.page;let cycles=0,status='ok';
+ for(;;){
+  const g=await snapshot(p),u=g.units.find(v=>v.id===id);
+  if(!u||u.resting||u.inside){status='unavailable';break}
+  if(u.stamina<=threshold+.05)break;
+  if(cycles>=maxCycles){status='cycle-limit';break}
+  await issueGather(s,id,scheme);
+  await waitGatherDone(p,id);
+  cycles++;
+ }
+ const final=(await snapshot(p)).units.find(v=>v.id===id);
+ return {cycles,status,stamina:final?.stamina,available:!!final&&!final.resting&&!final.inside&&final.stamina>0};
+}
+async function extraGroupMove(s,scheme){
+ const p=s.page,v=s.viewport;
+ await closePanel(s);
+ await p.waitForTimeout(120);
+ let pts=[];
+ for(let i=0;i<5;i++){
+  pts=await p.evaluate(()=>window.VerSacrumEarlyTest.snapshot().units.map(u=>u.inside?null:window.VerSacrumEarlyTest.projectUnit(u.id)));
+  const visible=pts.filter(Boolean);
+  if(visible.length&&visible.every(pt=>pt[0]>35&&pt[0]<v.width-65&&pt[1]>45&&pt[1]<v.height-45))break;
+  await s.control('minus');await p.waitForTimeout(220);
+ }
+ const visible=pts.filter(Boolean);
+ assert(visible.length===5,'not all 5 units visible for extended group box');
+ const xs=visible.map(a=>a[0]),ys=visible.map(a=>a[1]);
+ await boxDrag(s,Math.min(...xs)-14,Math.min(...ys)-14,Math.max(...xs)+14,Math.max(...ys)+14,scheme);
+ await wait(p,()=>window.VerSacrumEarlyTest.selection().units.length>=2,null,5000);
+ const group=(await selection(p)).units;
+ assert.equal(group.length,5,'extended group box did not select all 5 units');
+ const before=await snapshot(p),beforeUnits=before.units.filter(u=>group.includes(u.id));
+ const move=await candidate(p,'move');assert(move,'No reachable visible movement target for extended group move');
+ await p.evaluate(()=>{window.__extraMoveSamples=[];window.__extraMoveSampling=true;const tick=()=>{if(!window.__extraMoveSampling)return;const g=window.VerSacrumEarlyTest.snapshot();window.__extraMoveSamples.push({t:performance.now(),u:g.units.map(u=>[u.id,u.x,u.y])});requestAnimationFrame(tick)};requestAnimationFrame(tick)});
+ await orderAt(s,move.sx,move.sy,scheme);
+ await wait(p,ids=>window.VerSacrumEarlyTest.snapshot().units.some(u=>ids.includes(u.id)&&u.order?.type==='move'),group,5000);
+ await wait(p,ids=>window.VerSacrumEarlyTest.snapshot().units.filter(u=>ids.includes(u.id)).every(u=>!u.order),group,120000);
+ const samples=await p.evaluate(()=>{window.__extraMoveSampling=false;return window.__extraMoveSamples});
+ const after=await snapshot(p),afterUnits=after.units.filter(u=>group.includes(u.id));
+ let maxSpeed=0,maxStep=0,minSpacingDuring=Infinity;const byId=new Map();
+ for(const sample of samples){
+  for(const [id,x,y] of sample.u){let arr=byId.get(id);if(!arr){arr=[];byId.set(id,arr)}arr.push({t:sample.t,x,y})}
+  const snapGroup=sample.u.filter(([id])=>group.includes(id));
+  for(let i=0;i<snapGroup.length;i++)for(let j=i+1;j<snapGroup.length;j++)minSpacingDuring=Math.min(minSpacingDuring,Math.hypot(snapGroup[i][1]-snapGroup[j][1],snapGroup[i][2]-snapGroup[j][2]));
+ }
+ for(const id of group){const arr=byId.get(id)||[];
+  for(let i=1;i<arr.length;i++)maxStep=Math.max(maxStep,Math.hypot(arr[i].x-arr[i-1].x,arr[i].y-arr[i-1].y));
+  for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++){const dt=(arr[j].t-arr[i].t)/1000;if(dt<.5)continue;maxSpeed=Math.max(maxSpeed,Math.hypot(arr[j].x-arr[i].x,arr[j].y-arr[i].y)/dt)}
+ }
+ assert(samples.length>1,'no samples for extended group move');
+ assert(maxStep<=.6,`extended group single-frame jump too large: ${maxStep}`);
+ assert(maxSpeed<=1.6*1.35+.2,`extended group speed too high: ${maxSpeed}`);
+ assert(minSpacingDuring>=.95,`extended group overlapped during movement: ${minSpacingDuring}`);
+ let moved=0,minSpacing=Infinity;
+ for(let i=0;i<afterUnits.length;i++){
+  const a=afterUnits[i],b0=beforeUnits.find(u=>u.id===a.id);
+  if(Math.hypot(a.x-b0.x,a.y-b0.y)>.1)moved++;
+  assert.equal(a.hp,b0.hp,'HP changed during extended walk');
+  assert(Math.abs(a.stamina-b0.stamina)<.05,'stamina drained during extended walk');
+  for(let j=i+1;j<afterUnits.length;j++)minSpacing=Math.min(minSpacing,Math.hypot(a.x-afterUnits[j].x,a.y-afterUnits[j].y));
+ }
+ assert(moved>0,'extended group did not move');
+ assert(minSpacing>=.99,`extended group overlap after movement: ${minSpacing}`);
+ assert.equal(new Set(afterUnits.map(u=>u.x.toFixed(2)+':'+u.y.toFixed(2))).size,afterUnits.length,'extended group final positions not distinct');
+ return {selected:group.length,moved,maxSpeed:+maxSpeed.toFixed(3),maxStep:+maxStep.toFixed(3),minSpacingDuring:+minSpacingDuring.toFixed(3),minSpacing:+minSpacing.toFixed(3),uniquePositions:new Set(afterUnits.map(u=>u.x.toFixed(2)+':'+u.y.toFixed(2))).size};
+}
 async function runEarly(viewport,scheme){
  const label=`${viewport.name}-${viewport.width}x${viewport.height}-${scheme}`;
  const s=await open(viewport,viewport.touch,label),p=s.page;
- const rec={label,viewport:{width:viewport.width,height:viewport.height},touch:viewport.touch,scheme,url:next,startedAt:new Date().toISOString(),screenshots:[],checks:{}};
+ const rec={label,viewport:{width:viewport.width,height:viewport.height},touch:viewport.touch,scheme,url:next,startedAt:new Date().toISOString(),screenshots:[],checks:{},untested:{tenUnitGroup:'Not reachable through the current real-game UI: Nuova partita creates CONFIG.count=5 villagers, there is no recruitment/spawn control, and earlyTest exposes read-only diagnostics without a unit mutator. Fabricating a 10-unit save or geography would not be a valid gameplay setup.'}};
  const shot=async name=>{const file=path.join(out,label+'-'+name+'.png');await p.screenshot({path:file});rec.screenshots.push(file)};
  const check=(name,value)=>{rec.checks[name]=value};
  const t0=Date.now();
@@ -316,7 +468,7 @@ async function runEarly(viewport,scheme){
   await orderAt(s,bp[0],bp[1],scheme);
   await wait(p,({id,bid})=>window.VerSacrumEarlyTest.snapshot().units.find(u=>u.id===id)?.inside===bid,{id:builderId,bid:b.id},120000);
   await p.waitForTimeout(400);
-  if(await p.locator('#early-panel').isVisible())await s.control('early-close');
+  await closePanel(s);
   await wait(p,()=>window.VerSacrumEarlyTest.selection().units.length===0,null,3000).catch(()=>{});
   bp=await bringIntoView(s,'building',b.id,scheme,false);
   await s.tap(...bp);
@@ -358,8 +510,181 @@ async function runEarly(viewport,scheme){
   check('exit',true);
   await shot('exited');
 
+  // --- Extended M1 scenarios on the same real local geography ---
+  await closePanel(s);
+  const ext0=await snapshot(p),hpMap=new Map(ext0.units.map(u=>[u.id,u.hp]));
+  const D=builderId;
+  assert(ext0.units.find(u=>u.id===D)&&!ext0.units.find(u=>u.id===D).inside,'base builder not outside for extended scenarios');
+  const H=(ext0.units.find(u=>u.id!==D&&!u.inside&&!u.resting&&u.stamina>0)||{}).id;assert(H,'No helper villager available');
+
+  // Extra wood is gathered by real orders; D is pre-drained only as far as needed to exhaust during the 15 s lot work.
+  const drain1=await drainWithGathers(s,D,scheme,14,10);
+  assert(drain1.available,`base builder unavailable after drain prep: ${JSON.stringify(drain1)}`);
+  let woodSnap=await snapshot(p);
+  let selectionKeptOrder=null;
+  if(woodSnap.wood<10){
+   const candidates=woodSnap.units.filter(u=>u.id!==D&&!u.inside&&!u.resting&&u.stamina>0).sort((a,b)=>b.stamina-a.stamina);
+   const G1=candidates[0].id,G2=candidates[1].id,gatherers=[];
+   await startGather(s,G1,scheme);gatherers.push(G1);
+   // Change selection quickly while G1 walks/works; the active order must survive.
+   const fast=await p.evaluate(id=>window.VerSacrumEarlyTest.projectUnit(id),G2);
+   if(pointOk(fast,viewport,s.touch,false)){
+    await closePanel(s);
+    await s.tap(...fast);
+    await wait(p,id=>{const sel=window.VerSacrumEarlyTest.selection();return sel.units.length===1&&sel.units[0]===id},G2,5000);
+   }else await selectUnit(s,G2,scheme);
+   selectionKeptOrder=(await snapshot(p)).units.find(u=>u.id===G1)?.order?.type==='gather';
+   assert.equal(selectionKeptOrder,true,'changing selection cancelled active gather order');
+   if((await snapshot(p)).wood<10){await startGather(s,G2,scheme);gatherers.push(G2)}
+   await wait(p,ids=>{const g=window.VerSacrumEarlyTest.snapshot();return g.wood>=10&&ids.every(id=>{const u=g.units.find(v=>v.id===id);return u&&!u.order&&!u.resting})},gatherers,180000);
+  }
+  const beforeLot=await snapshot(p);
+  check('extraGather',{wood:beforeLot.wood,drainCycles:drain1.cycles,selectionKeptOrder,warehouse:beforeLot.units.map(u=>[u.id,+u.stamina.toFixed(1)])});
+  assert(beforeLot.wood>=10,'not enough gathered wood for housing lot and second hut');
+
+  // Housing lot placement and multi-villager crew: add/remove helper, pause with no crew, restart.
+  await selectUnit(s,D,scheme);
+  const dLot=beforeLot.units.find(u=>u.id===D);
+  assert(dLot.stamina>0&&!dLot.resting&&!dLot.inside,'builder unavailable for housing lot');
+  await s.press(p.getByRole('button',{name:'Costruisci',exact:true}));
+  await p.locator('#build-menu').waitFor({state:'visible'});
+  await s.control('build-housing');
+  await p.locator('#build-confirm').waitFor({state:'visible'});
+  const lotSpot=await ensureCandidate(s,'build','No reachable valid housing lot',4);
+  await s.tap(lotSpot.sx,lotSpot.sy);
+  await wait(p,()=>{const t=document.getElementById('build-status').textContent;return t.includes('Lotto libero')&&!t.includes('NON EDIFICABILE')},null,5000);
+  const lotStatus=await p.locator('#build-status').textContent();
+  await s.press(p.locator('#confirm-build'));
+  await wait(p,()=>window.VerSacrumEarlyTest.snapshot().buildings.some(b=>b.catalogId==='housing-lot'&&b.status==='site'),null,10000);
+  let gLot=await snapshot(p);const lot=gLot.buildings.find(b=>b.catalogId==='housing-lot');
+  const lotId=lot.id,woodAfterLotReserve=gLot.wood;
+  assert.equal(woodAfterLotReserve,beforeLot.wood-5,'housing lot wood not reserved once');
+  assert.deepEqual(lot.builderIds,[D]);assert.deepEqual(lot.huts,[1,0,0,0]);assert.equal(lot.housingJob,null);
+  check('housingLotPlacement',{siteId:lotId,status:lotStatus,wood:woodAfterLotReserve});
+  await shot('housing-site');
+  await orderUnitOnBuilding(s,H,lotId,scheme);
+  await wait(p,({bid,id})=>window.VerSacrumEarlyTest.snapshot().buildings.find(b=>b.id===bid)?.builderIds.includes(id),{bid:lotId,id:H},5000);
+  assert((await snapshot(p)).buildings.find(b=>b.id===lotId).builderIds.includes(D),'lead builder lost from site crew');
+  await selectBuilding(s,lotId,scheme);
+  const hName=(await snapshot(p)).units.find(u=>u.id===H).name;
+  await s.press(p.getByRole('button',{name:'Rimuovi '+hName,exact:true}));
+  await wait(p,({bid,id})=>!window.VerSacrumEarlyTest.snapshot().buildings.find(b=>b.id===bid)?.builderIds.includes(id),{bid:lotId,id:H},5000);
+  const dName=(await snapshot(p)).units.find(u=>u.id===D).name;
+  await s.press(p.getByRole('button',{name:'Rimuovi '+dName,exact:true}));
+  await wait(p,bid=>window.VerSacrumEarlyTest.snapshot().buildings.find(b=>b.id===bid)?.builderIds.length===0,lotId,5000);
+  const pausedA=await snapshot(p),lotPaused=pausedA.buildings.find(b=>b.id===lotId);
+  assert.equal(lotPaused.status,'site');assert.equal(pausedA.wood,woodAfterLotReserve,'paused site changed wood');assert(pausedA.buildings.some(b=>b.id===lotId));
+  await p.waitForTimeout(700);
+  const pausedB=await snapshot(p),lotStillPaused=pausedB.buildings.find(b=>b.id===lotId);
+  assert.equal(lotStillPaused.progress,lotPaused.progress,'paused site progressed without crew');
+  assert.match(await p.locator('#early-body').textContent(),/Cantiere sospeso/);
+  const progressAtPause=lotPaused.progress;
+  await orderUnitOnBuilding(s,D,lotId,scheme);
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return b?.builderIds.includes(id)&&u?.order?.type==='build'},{bid:lotId,id:D},5000);
+  check('multiVillagerSite',{siteId:lotId,addedHelper:H,crewAfterRemoveHelper:[D],pausedCrew:0,progressAtPause:+progressAtPause.toFixed(4),restarted:true});
+
+  // D exhausts during real lot work with no completed housing: outdoor rest, then save/reload while resting.
+  const restWaitStart=Date.now();
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return u.resting&&u.inside===null&&u.order===null&&u.pausedOrder?.type==='build'&&u.pausedOrder.building===bid&&b.status==='site'&&b.progress>0&&b.progress<1},{bid:lotId,id:D},180000);
+  const restOut=await snapshot(p),dRest=restOut.units.find(u=>u.id===D),lotRest=restOut.buildings.find(b=>b.id===lotId);
+  assert(dRest.stamina<=.1,'outdoor rest started with stamina left');assert.equal(dRest.pausedOrder.type,'build');assert.equal(dRest.pausedOrder.building,lotId);
+  assert(lotRest.progress>0&&lotRest.progress<1,'lot construction progress not preserved at exhaustion');
+  assert.equal(dRest.hp,hpMap.get(D),'HP changed during work/rest onset');assert.equal(restOut.wood,woodAfterLotReserve);
+  const progressAtRest=lotRest.progress;
+  await shot('rest-outdoor');
+  const oT=Date.now(),oA=await snapshot(p);await p.waitForTimeout(1100);const oB=await snapshot(p);
+  const oRate=(oB.units.find(u=>u.id===D).stamina-oA.units.find(u=>u.id===D).stamina)/((Date.now()-oT)/1000);
+  assert(oRate>=.25&&oRate<=.8,`outdoor rest rate unexpected: ${oRate}`);
+  await wait(p,id=>window.VerSacrumEarlyTest.snapshot().units.find(u=>u.id===id).stamina>=2,D,30000);
+  const beforeReload=await snapshot(p);
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('#status').waitFor({state:'hidden',timeout:120000});
+  await p.locator('#start-game').waitFor({state:'visible',timeout:10000});
+  assert.equal(await p.locator('#resume-game').isDisabled(),false,'resume disabled after reload during rest');
+  await s.control('resume-game');
+  await p.locator('#start-game').waitFor({state:'hidden',timeout:10000});
+  const reloadedRest=await snapshot(p),rd=reloadedRest.units.find(u=>u.id===D),rl=reloadedRest.buildings.find(b=>b.id===lotId);
+  assert.equal(reloadedRest.seed,beforeLot.seed);assert.equal(reloadedRest.wood,woodAfterLotReserve);
+  assert(rd.resting&&rd.inside===null&&rd.order===null&&rd.pausedOrder?.type==='build'&&rd.pausedOrder.building===lotId,'rest state not restored on reload');
+  assert.equal(rd.hp,hpMap.get(D),'HP changed across reload during rest');
+  assert(rl&&rl.status==='site'&&rl.progress===progressAtRest,'site progress not restored during rest');
+  assert(Math.abs(rd.stamina-beforeReload.units.find(u=>u.id===D).stamina)<.5,'rest stamina not preserved across reload');
+  await shot('rest-reloaded');
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return b?.status==='complete'&&!u.resting&&u.inside===null&&!u.order&&!u.pausedOrder},{bid:lotId,id:D},180000);
+  const lotDone=await snapshot(p),dDone=lotDone.units.find(u=>u.id===D),lotDoneB=lotDone.buildings.find(b=>b.id===lotId);
+  assert.equal(lotDoneB.status,'complete');assert.deepEqual(lotDoneB.huts,[1,0,0,0]);assert.equal(lotDoneB.housingJob,null);
+  assert.deepEqual(lotDoneB.occupants,[]);assert.equal(lotDoneB.managerId,null);assert.equal(lotDoneB.function,'none');
+  assert.equal(dDone.resting,false);assert.equal(dDone.inside,null);assert.equal(dDone.pausedOrder,null);assert.equal(dDone.order,null);
+  assert.equal(dDone.hp,hpMap.get(D));assert.equal(lotDone.wood,woodAfterLotReserve);
+  check('restOutdoorSaveReload',{progressAtExhaustion:+progressAtRest.toFixed(3),outdoorRate:+oRate.toFixed(2),staminaBeforeReload:+beforeReload.units.find(u=>u.id===D).stamina.toFixed(2),staminaAfterReload:+rd.stamina.toFixed(2),resumedAndCompleted:true,ms:Date.now()-restWaitStart});
+  await shot('lot-complete');
+
+  // Second hut: occupant fills capacity 1, low-stamina builder exhausts and retries outdoors, occupant exits, occupied exit slot avoided, builder enters/rests indoors at +2/s and resumes.
+  const gOcc0=await snapshot(p);
+  const C=(gOcc0.units.find(u=>u.id!==D&&u.id!==H&&!u.inside&&!u.resting&&u.stamina>=u.stats.STA*.8)||gOcc0.units.find(u=>u.id!==D&&!u.inside&&!u.resting&&u.stamina>0)||{}).id;
+  assert(C,'No villager available to occupy first hut');
+  await orderUnitOnBuilding(s,C,lotId,scheme);
+  await wait(p,({bid,id})=>window.VerSacrumEarlyTest.snapshot().units.find(u=>u.id===id)?.inside===bid,{bid:lotId,id:C},180000);
+  let gOcc=await snapshot(p);let lotOcc=gOcc.buildings.find(b=>b.id===lotId);
+  assert.deepEqual(lotOcc.occupants,[C]);assert.equal(lotOcc.huts.filter(n=>n>0).length,1);
+  const builders2=gOcc.units.filter(u=>u.id!==C&&!u.inside&&!u.resting&&u.stamina>0&&u.skills.build>=300).sort((a,b)=>a.stamina-b.stamina);
+  let B2=null,drain2=null;
+  for(const cand of builders2){
+   const dr=await drainWithGathers(s,cand.id,scheme,14,10);
+   const u=(await snapshot(p)).units.find(v=>v.id===cand.id);
+   if(dr.available&&u.stamina<=14.05){B2=cand.id;drain2=dr;break}
+   if(!drain2)drain2=dr;
+  }
+  assert(B2,`No low-stamina builder available for second hut: ${JSON.stringify(drain2)}`);
+  await selectBuilding(s,lotId,scheme);
+  const picker=p.locator('select[aria-label="Costruttore per il lotto"]');
+  await picker.selectOption(B2);
+  const beforeHut2=await snapshot(p),woodBeforeHut2=beforeHut2.wood,skillB2Before=beforeHut2.units.find(u=>u.id===B2).skills.build;
+  const hutBtn=p.locator('#early-body button').filter({hasText:'Costruisci capanna'}).first();
+  await s.press(hutBtn);
+  await wait(p,({bid,id})=>{const b=window.VerSacrumEarlyTest.snapshot().buildings.find(b=>b.id===bid);return b?.housingJob?.slot===1&&b.housingJob.level===1&&b.housingJob.builderId===id},{bid:lotId,id:B2},5000);
+  const afterHutReserve=await snapshot(p);
+  assert.equal(afterHutReserve.wood,woodBeforeHut2-5,'second hut wood not reserved once');
+  await wait(p,({bid,id,cid})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return b?.status==='complete'&&b.occupants.includes(cid)&&b.housingJob?.slot===1&&b.housingJob.builderId===id&&u.resting&&u.inside===null&&u.order===null&&u.pausedOrder?.type==='housing'},{bid:lotId,id:B2,cid:C},180000);
+  const occRest=await snapshot(p),b2Rest=occRest.units.find(u=>u.id===B2),lotOccRest=occRest.buildings.find(b=>b.id===lotId);
+  assert(b2Rest.stamina<=.1);assert.equal(b2Rest.pausedOrder.building,lotId);assert.equal(b2Rest.hp,hpMap.get(B2));
+  assert.deepEqual(lotOccRest.occupants,[C]);assert(lotOccRest.housingJob.progress>0&&lotOccRest.housingJob.progress<1);
+  const occProgress=lotOccRest.housingJob.progress;
+  await shot('occupied-retry');
+  const occT=Date.now(),occA=await snapshot(p);await p.waitForTimeout(3400);const occB=await snapshot(p);
+  const occU=occB.units.find(u=>u.id===B2);
+  const occRate=(occU.stamina-occA.units.find(u=>u.id===B2).stamina)/((Date.now()-occT)/1000);
+  assert(occU.resting&&occU.inside===null&&occU.pausedOrder?.type==='housing','builder wrongly entered occupied hut or changed state');
+  assert(occRate>=.25&&occRate<=.8,`occupied-hut retry outdoor rate unexpected: ${occRate}`);
+  assert.equal(occB.buildings.find(b=>b.id===lotId).housingJob.progress,occProgress,'occupied hut work progressed while builder rested');
+  await selectBuilding(s,lotId,scheme);
+  const cName=(await snapshot(p)).units.find(u=>u.id===C).name;
+  await s.press(p.getByRole('button',{name:'Fai uscire '+cName,exact:true}));
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return b.occupants.length===0&&u.inside===null&&!u.resting},{bid:lotId,id:C},5000);
+  const cExit=await snapshot(p);
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return u.inside===bid&&u.resting&&u.pausedOrder?.type==='housing'},{bid:lotId,id:B2},120000);
+  const inRest=await snapshot(p),b2In=inRest.units.find(u=>u.id===B2);
+  assert.deepEqual(inRest.buildings.find(b=>b.id===lotId).occupants,[B2]);assert.equal(b2In.order,null);assert.equal(b2In.hp,hpMap.get(B2));
+  const inT=Date.now(),inA=await snapshot(p);await p.waitForTimeout(1100);const inB=await snapshot(p);
+  const inRate=(inB.units.find(u=>u.id===B2).stamina-inA.units.find(u=>u.id===B2).stamina)/((Date.now()-inT)/1000);
+  assert(inRate>=1.4&&inRate<=2.6,`indoor rest rate unexpected: ${inRate}`);
+  await shot('rest-indoor');
+  await wait(p,({bid,id})=>{const g=window.VerSacrumEarlyTest.snapshot();const b=g.buildings.find(b=>b.id===bid),u=g.units.find(u=>u.id===id);return b?.status==='complete'&&b.huts[1]===1&&b.housingJob===null&&!u.resting&&u.inside===null&&u.order===null&&u.pausedOrder===null},{bid:lotId,id:B2},180000);
+  const hut2Done=await snapshot(p),b2Done=hut2Done.units.find(u=>u.id===B2),lot2Done=hut2Done.buildings.find(b=>b.id===lotId);
+  assert.deepEqual(lot2Done.huts,[1,1,0,0]);assert.equal(lot2Done.housingJob,null);assert.deepEqual(lot2Done.occupants,[]);
+  assert.equal(lot2Done.status,'complete');assert.equal(lot2Done.huts.filter(n=>n>0).length,2);
+  assert.equal(hut2Done.wood,woodBeforeHut2-5);assert.equal(b2Done.hp,hpMap.get(B2));
+  assert.equal(b2Done.skills.build,skillB2Before+25,'build skill gain missing after resumed second hut');
+  check('housingSecondHut',{lotId,huts:lot2Done.huts,capacity:lot2Done.huts.filter(n=>n>0).length,wood:hut2Done.wood});
+  check('restIndoorOccupiedAccessRetry',{occupantId:C,exitAccessOccupiedByC:true,builderId:B2,drainCycles:drain2.cycles,outdoorRateWhileOccupied:+occRate.toFixed(2),indoorRate:+inRate.toFixed(2),enteredAfterExit:true,resumedSecondHut:true});
+  await shot('hut2-complete');
+
+  // Extra 5-unit group move after housing/rest operations to re-check collision spacing, distinct destinations, speed and cost.
+  const collisionSpacingAfterVillage=await extraGroupMove(s,scheme);
+  check('collisionSpacingAfterVillage',collisionSpacingAfterVillage);
+
   // Terrain diagnostic and final render/error check (no legacy baseline).
-  await s.control('early-close');
+  await closePanel(s);
   await wait(p,()=>window.VerSacrumEarlyTest.selection().units.length===0,null,3000).catch(()=>{});
   await s.control('inspect');await p.locator('#info').waitFor({state:'visible'});
   await panDrag(s,viewport.width*.55,viewport.height*.48,viewport.width*.65,viewport.height*.55,scheme);

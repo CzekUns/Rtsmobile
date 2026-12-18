@@ -3,7 +3,7 @@ import {motionPose} from '../gaia-mannequin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../early-game.mjs';
-import {catalog,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES} from '../gaia-buildings.mjs';
+import {catalog,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
 const def=catalog.find(d=>d.id==='generic-small-basic-timber');
 const land=()=>({code:26,walk:true,build:true,forest:false,water:false});
 const origin={x:0,y:0};
@@ -428,4 +428,15 @@ test('Cloud review: blocked final shelter access releases rest route and recover
  Object.assign(v,{x:-20,y:-20});
  until(g,limited,()=>u.inside===b.id,30);
  assert.equal(b.occupants.length,1);
+});
+
+test('BUG material shader: procedural patterns avoid the GLSL reserved word patch',()=>{
+ class Material{constructor(){this.fragmentShader='';this.vertexShader=''}}
+ for(const kind of ['clay','wood','board','straw','cone','leaves','hide','stone','earth']){
+  const mat=buildingMaterial({MeshLambertMaterial:Material},0xffffff,kind,false,0);
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  mat.onBeforeCompile(shader);
+  assert(!/\bpatch\b/.test(shader.fragmentShader),`${kind} shader uses reserved word patch`);
+  assert.match(shader.fragmentShader,/float tone=/);
+ }
 });
