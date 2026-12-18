@@ -1,10 +1,10 @@
 import {gestureAction,stickVector,miniPoint} from './mobile-input.mjs?v=040';
-import * as EG from './early-game.mjs?v=042';
+import * as EG from './early-game.mjs?v=043';
 import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog,genericCatalog,specialCatalog,housingDefinition,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=037';
+import {catalog,genericCatalog,specialCatalog,housingDefinition,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=043';
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}

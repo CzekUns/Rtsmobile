@@ -1,0 +1,442 @@
+import {gestureAction,stickVector,miniPoint} from '../mobile-input.mjs';
+import {motionPose} from '../gaia-mannequin.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../early-game.mjs';
+import {catalog,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
+const def=catalog.find(d=>d.id==='generic-small-basic-timber');
+const land=()=>({code:26,walk:true,build:true,forest:false,water:false});
+const origin={x:0,y:0};
+function fixture(count=5){
+ const g=E.createGame(42,origin,land,count);
+ const lots=()=>new Set(g.buildings.flatMap(b=>cells(catalog.find(d=>d.id===b.catalogId),b.a,b.b).map(([a,b])=>a+':'+b)));
+ const inside=(d,a,b,x,y)=>{const [i,j]=toGrid(x,y);return i>=a&&i<a+d.w&&j>=b&&j<b+d.h};
+ const blocked=(x,y)=>x>=8&&x<=10&&Math.abs(y)<4;
+ const walk=(x,y,extra)=>{const [a,b]=toGrid(x,y);return !blocked(x,y)&&!lots().has(Math.floor(a)+':'+Math.floor(b))&&(!extra||!inside(extra.d,extra.a,extra.b,x,y))};
+ const segment=(ax,ay,bx,by,extra)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.25));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,extra))return false;return true};
+ const access=b=>{const d=catalog.find(d=>d.id===b.catalogId);return [[b.a+d.w/2,b.b-.22],[b.a-.22,b.b+d.h/2]].map(p=>{const [x,y]=toWorld(...p);return {x,y}})};
+ const w={walk:(x,y)=>walk(x,y),segment:(a,b,c,d)=>segment(a,b,c,d),forest:(x,y)=>x>=2&&x<=7&&y>=5&&y<=9,access,validate:(d,a,b)=>validate(d,a,b,lots(),land),unitOnLot:(game,d,a,b)=>game.units.some(u=>!u.inside&&inside(d,a,b,u.x,u.y)),withLot:(d,a,b)=>({...w,walk:(x,y)=>walk(x,y,{d,a,b}),segment:(x,y,X,Y)=>segment(x,y,X,Y,{d,a,b})})};
+ return {g,w,u:g.units.find(E.canBuild)};
+}
+function until(g,w,condition,max=120,hz=20,onTick=()=>{}){
+ for(let i=0;i<max*hz;i++){E.tick(g,1/hz,w,i*1000/hz);onTick();if(condition())return i/hz}
+ throw Error('timeout simulation');
+}
+// Mirrors the main preview adapter: full perimeter access slots every 1.25 m.
+function perimeterFixture(count=5){
+ const g=E.createGame(42,origin,land,count);
+ const lots=()=>new Set(g.buildings.flatMap(b=>cells(catalog.find(d=>d.id===b.catalogId),b.a,b.b).map(([a,b])=>a+':'+b)));
+ const inside=(d,a,b,x,y)=>{const [i,j]=toGrid(x,y);return i>=a&&i<a+d.w&&j>=b&&j<b+d.h};
+ const blocked=(x,y)=>x>=8&&x<=10&&Math.abs(y)<4;
+ const walk=(x,y,extra)=>{const [a,b]=toGrid(x,y);return !blocked(x,y)&&!lots().has(Math.floor(a)+':'+Math.floor(b))&&(!extra||!inside(extra.d,extra.a,extra.b,x,y))};
+ const segment=(ax,ay,bx,by,extra)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.25));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,extra))return false;return true};
+ const access=b=>{
+  const d=catalog.find(d=>d.id===b.catalogId),a=b.a,c=b.b,slots=n=>Array.from({length:Math.max(1,Math.floor(n*4))},(_,i)=>(i+.5)/4);
+  const front=slots(d.w).map(i=>[a+i,c-.25]);
+  const sides=[...slots(d.h).flatMap(j=>[[a-.25,c+j],[a+d.w+.25,c+j]]),...slots(d.w).map(i=>[a+i,c+d.h+.25])];
+  return [...front,...(b.status==='site'||E.isHousing(b)?sides:[])].map(([i,j])=>{const [x,y]=toWorld(i,j);return {x,y}});
+ };
+ const w={walk:(x,y)=>walk(x,y),segment:(a,b,c,d)=>segment(a,b,c,d),forest:(x,y)=>x>=2&&x<=7&&y>=5&&y<=9,access,validate:(d,a,b)=>validate(d,a,b,lots(),land),unitOnLot:(game,d,a,b)=>game.units.some(u=>!u.inside&&inside(d,a,b,u.x,u.y)),withLot:(d,a,b)=>({...w,walk:(x,y)=>walk(x,y,{d,a,b}),segment:(x,y,X,Y)=>segment(x,y,X,Y,{d,a,b})})};
+ return {g,w,u:g.units.find(E.canBuild)};
+}
+function completedHousing(count=3){
+ const ctx=perimeterFixture(count),home=catalog.find(d=>d.id===E.HOUSING_ID);
+ ctx.g.wood=5;const err=E.startBuildGroup(ctx.g,[ctx.u],home,4,0,ctx.w);assert.equal(err,'');
+ until(ctx.g,ctx.w,()=>ctx.g.buildings[0].status==='complete');
+ return {...ctx,b:ctx.g.buildings[0]};
+}
+test('P1 deterministic IDs, no inherited resources, stat/skill ranges and exact Total Level',()=>{
+ const a=E.createGame(42,origin,land),b=E.createGame(42,origin,land);
+ assert.deepEqual(a,b);assert.equal(a.units.length,5);assert.equal(new Set(a.units.map(u=>u.id)).size,5);assert.equal(a.wood,0);assert.equal(a.buildings.length,0);assert(a.units.some(E.canBuild));
+ for(const u of a.units){assert(Object.values(u.stats).every(v=>Number.isInteger(v)&&v>=20&&v<=50));assert(Object.values(u.skills).every(v=>Number.isInteger(v)&&v>=0&&v<=1000));assert.equal(u.maxHp,u.stats.STR+u.stats.STA);assert.equal(E.totalLevel(u),u.skills.build+u.skills.wood)}
+ for(const u of a.units)for(const v of a.units)if(u!==v)assert(E.distance(u,v)>=1.999);
+ const u=a.units[0];u.skills.build=9999;E.gain(u,'build');assert.equal(u.skills.build,10000);u.skills.wood=10000;assert.equal(E.totalLevel(u),20000);assert.equal(E.formatSkill(20000),'200.00');
+ assert.throws(()=>E.createGame(1,origin,()=>({code:0,walk:false})));
+});
+test('P2 singleton, MOD clear, group fixture and attack placeholder',()=>{
+ const {g,w}=fixture(10),s=E.selectBox(g,u=>[u.x,u.y],[-20,-20,20,20]);assert.equal(s.units.length,10);
+ assert.equal(E.dispatch(g,E.emptySelection(),{kind:'unit',id:'u1'}).selection.units[0],'u1');
+ assert.equal(E.dispatch(g,s,{kind:'ground',x:1,y:2}).command.type,'move');
+ assert.equal(E.dispatch(g,s,{kind:'building',id:'b1'}).command.type,'enter');
+ assert.equal(E.dispatch(g,s,{kind:'forest',x:4,y:6}).command.type,'gather');
+ const a=E.dispatch(g,s,{kind:'enemy',id:'fixture'}).command;assert.equal(a.type,'attack');assert.match(E.execute(g,a,w),/non implementato/);assert(g.units.every(u=>u.order===null));
+ assert.deepEqual(E.dispatch(g,s,{kind:'ground'},true).selection,E.emptySelection());
+});
+test('P3 obstacle detour, 15/30/60 Hz and local distance limit',()=>{
+ const {w}=fixture(),from={x:0,y:0},to={x:15,y:0};assert.equal(w.segment(0,0,15,0),false);
+ assert(E.route(from,to,w.walk,w.segment).length>1);assert.equal(E.route(from,{x:200,y:0},w.walk,w.segment),null);
+ for(const hz of [15,30,60]){const u={...from};assert(E.moveOrder(u,to,w));for(let i=0;i<30*hz;i++){const result=E.advance(u,1/hz,w);assert.notEqual(result,'blocked');if(result==='arrived')break}assert(E.distance(u,to)<.00001)}
+});
+test('P3 group destinations distinct and movement completes',()=>{
+ const {g,w}=fixture();const t={x:15,y:10},ids=g.units.map(u=>u.id),plans=E.groupTargets(g,ids,t,w);assert(plans.every(Boolean));assert.equal(new Set(plans.map(p=>JSON.stringify(p.path.at(-1)))).size,ids.length);
+ E.execute(g,{type:'move',units:ids,target:t},w);until(g,w,()=>g.units.every(u=>!u.order));
+});
+test('P4–P6 from zero: gather, validate, reserve, cancel, reload mid-site, complete, enter, manage, exit',()=>{
+ const {g,w,u}=fixture();assert.match(E.startBuild(g,u,def,4,0,w),/Legna insufficiente/);
+ assert.equal(E.buildCost(catalog.find(d=>d.id==='generic-small-basic-stone')),null);
+ const initialSkill=u.skills.wood;assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>!u.order);assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initialSkill+E.CONFIG.skillGain));
+ assert.equal(E.startBuild(g,u,def,4,0,w),'');assert.equal(g.wood,0);assert.equal(g.buildings[0].status,'site');assert.match(w.validate(def,4,0),/occupato/);
+ E.cancelOrder(g,u);assert.equal(g.wood,5);assert.equal(g.buildings.length,0);
+ assert.equal(E.startBuild(g,u,def,4,0,w),'');const builderSkill=u.skills.build;
+ until(g,w,()=>g.buildings[0].progress>.15);const copy=E.decode(E.encode(g),catalog);assert.deepEqual(copy,g);
+ // Replace original object state, preserving fixture's live occupancy closure.
+ Object.assign(g,copy);const restored=g.units.find(v=>v.id===u.id);
+ until(g,w,()=>g.buildings[0].status==='complete');assert.equal(g.wood,0);assert.equal(restored.skills.build,Math.min(10000,builderSkill+E.CONFIG.skillGain));
+ const b=g.buildings[0];assert.equal(b.function,'none');assert.equal(E.setManager(g,b,restored.id),false);
+ assert(E.enterOrder(restored,b,w));until(g,w,()=>restored.inside===b.id);assert.deepEqual(b.occupants,[restored.id]);assert(E.setManager(g,b,restored.id));assert.equal(b.function,'none');
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);assert(E.exitBuilding(g,restored,b,w));assert.equal(restored.inside,null);assert.equal(b.managerId,null);assert.equal(b.occupants.length,0);
+ assert.throws(()=>E.decode('{"version":1}',catalog));
+});
+test('P4 no resource duplication when multiple units exhaust a zone',()=>{
+ const {g,w}=fixture();for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>g.units.every(u=>!u.order));assert.equal(g.wood,E.CONFIG.zoneCapacity);assert.equal(E.zoneLeft(g,E.zoneKey(4,6),10000),0);
+});
+
+test('Levelled stone foundations: moderate slopes, burial, maximum relief and existing hazards',()=>{
+ const terrain=()=>({code:26,walk:true,height:200,water:false,forest:false,slope:18,build:false});
+ const height=(x,y)=>200+x*.18,profile=foundationProfile(def,0,0,height);
+ assert(Math.abs(profile.relief-1.272792206)<1e-6);
+ assert.equal(validateLevelled(def,0,0,new Set(),terrain,height),'');
+ const layout=foundationLayout(profile,1.35);
+ assert(layout.center-layout.depth/2+FOUNDATION_RULES.clearance < -profile.relief*1.35);
+ assert(Math.abs(layout.center+layout.depth/2+FOUNDATION_RULES.cap)<1e-9);
+ assert.match(validateLevelled(def,0,0,new Set(),terrain,(x,y)=>200+x*.4),/Dislivello/);
+ assert.match(validateLevelled(def,0,0,new Set(),()=>({...terrain(),slope:26}),()=>200),/Pendenza/);
+ assert.match(validateLevelled(def,0,0,new Set(),()=>({...terrain(),water:true}),()=>200),/Acqua/);
+ assert.match(validateLevelled(def,0,0,new Set(['0:0']),terrain,height),/occupato/);
+ assert.equal(validateLevelled(def,0,0,new Set(),terrain,()=>200),'');
+ assert.match(validateLevelled(def,0,0,new Set(),terrain,()=>NaN),/Quote/);
+});
+
+test('Residential lot: one initial hut, timed expansion and upgrade, refund, capacity, resume',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);
+ g.wood=30;assert.equal(E.startBuild(g,u,home,4,0,w),'');
+ until(g,w,()=>g.buildings[0].status==='complete');
+ const b=g.buildings[0];assert.deepEqual(b.huts,[1,0,0,0]);assert.equal(g.wood,25);assert.equal(E.housingCapacity(b),1);
+ assert.equal(E.startHousing(g,u,b,1,w),'');assert.equal(g.wood,20);
+ E.cancelOrder(g,u);assert.equal(g.wood,25);assert.equal(b.housingJob,null);
+ assert.equal(E.startHousing(g,u,b,1,w),'');until(g,w,()=>b.housingJob?.progress>.2);
+ Object.assign(g,E.decode(E.encode(g),catalog));const restored=g.buildings[0],builder=g.units.find(v=>v.id===u.id);
+ until(g,w,()=>!restored.housingJob);assert.deepEqual(restored.huts,[1,1,0,0]);assert.equal(g.wood,20);
+ assert.equal(E.startHousing(g,builder,restored,0,w),'');until(g,w,()=>!restored.housingJob);
+ assert.deepEqual(restored.huts,[2,1,0,0]);assert.equal(g.wood,10);assert.equal(E.housingCapacity(restored),2);
+ assert(E.finishEnter(g.units[0],restored));assert(E.finishEnter(g.units[1],restored));assert.equal(E.finishEnter(g.units[2],restored),false);assert.equal(E.setManager(g,restored,g.units[0].id),false);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+
+test('Stamina work cycle: no HP loss, auto rest in hut, persisted interrupted work and resume',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);g.wood=30;
+ assert.equal(E.startBuild(g,u,home,4,0,w),'');until(g,w,()=>g.buildings[0].status==='complete');
+ const b=g.buildings[0],hp=u.hp;u.stamina=2;
+ assert.equal(E.startHousing(g,u,b,1,w),'');
+ until(g,w,()=>u.inside===b.id&&u.resting);
+ assert.equal(u.stamina,0);assert.equal(u.hp,hp);assert.equal(u.pausedOrder.type,'housing');assert(b.housingJob.progress>0);assert.equal(g.wood,20);
+ assert.equal(E.exitBuilding(g,u,b,w),false);
+ Object.assign(g,E.decode(E.encode(g),catalog));const restored=g.units.find(v=>v.id===u.id),lot=g.buildings[0];
+ until(g,w,()=>!lot.housingJob);assert.deepEqual(lot.huts,[1,1,0,0]);assert.equal(restored.hp,hp);assert.equal(restored.inside,null);assert.equal(restored.pausedOrder,null);assert.equal(g.wood,20);
+});
+test('Stamina: walking free, outdoor fallback before first shelter, cancellation refunds once, legacy saves migrate',()=>{
+ const {g,w,u}=fixture(),home=catalog.find(d=>d.id===E.HOUSING_ID);g.wood=5;
+ const energy=u.stamina;assert(E.moveOrder(u,{x:2,y:4},w));until(g,w,()=>!u.order);assert.equal(u.stamina,energy);
+ u.stamina=1;assert.equal(E.startBuild(g,u,home,4,0,w),'');
+ until(g,w,()=>u.resting);assert.equal(u.pausedOrder.type,'build');assert.equal(g.wood,0);
+ E.cancelOrder(g,u);E.cancelOrder(g,u);assert.equal(g.wood,5);assert.equal(g.buildings.length,0);
+ until(g,w,()=>!u.resting);assert.equal(u.stamina,u.stats.STA);
+ const old=JSON.parse(E.encode(g));for(const unit of old.units){delete unit.stamina;delete unit.resting;delete unit.pausedOrder;delete unit.restRetry}
+ const migrated=E.decode(JSON.stringify(old),catalog);assert(migrated.units.every(v=>v.stamina===v.stats.STA&&!v.resting));
+});
+
+test('Mannequin animation: opposing strides, idle reset, work gestures and lying rest',()=>{
+ const a=motionPose('walk',Math.PI/2),b=motionPose('walk',Math.PI*1.5);
+ assert.equal(a.legs[0],-a.legs[1]);assert(a.legs[0]*b.legs[0]<0);assert(a.legs[0]*a.arms[0]<0);
+ const idle=motionPose('idle'),sleep=motionPose('sleep');assert(idle.legs.every(x=>x===0));assert.equal(sleep.tilt,-Math.PI/2);assert(sleep.height<idle.height);
+ assert.notEqual(motionPose('work',0).elbows[0],motionPose('work',Math.PI).elbows[0]);
+});
+
+test('Seven Kingdoms gestures: select, issue order, box select, pan, pinch and safe placement',()=>{
+ const g=(v={})=>gestureAction(v);
+ assert.equal(g(),'select');assert.equal(g({modified:true}),'order');
+ assert.equal(g({drag:true}),'box');assert.equal(g({modified:true,drag:true}),'pan');
+ assert.equal(g({pinch:true,drag:true}),'none');assert.equal(g({draft:true,drag:true}),'place-drag');assert.equal(g({draft:true}),'place-tap');
+ assert.equal(g({legacy:true,modified:true}),'clear');assert.equal(g({legacy:true,modified:true,drag:true}),'box');
+ assert.equal(g({legacy:true,drag:true}),'pan');assert.equal(g({legacy:true}),'context-tap');
+ assert.deepEqual(stickVector(1,1,40),{x:0,y:0});assert.deepEqual(stickVector(80,0,40),{x:1,y:0});
+ assert.deepEqual(miniPoint(.5,.5,{x:100,y:200},2000,4),{x:100,y:200});
+ assert.deepEqual(miniPoint(1,0,{x:100,y:200},2000,4),{x:350,y:450});
+});
+
+test('Construction crew: one site and one material debit, contextual assist, independent stop and reassign, persistent paused site',()=>{
+ const {g,w,u}=fixture(),v=g.units.find(x=>x!==u);g.wood=5;
+ assert.equal(E.startBuildGroup(g,[u,v],def,4,0,w),'');const b=g.buildings[0];assert.equal(g.wood,0);assert.deepEqual(E.constructionCrew(b),[u.id,v.id]);
+ until(g,w,()=>b.progress>.10&&b.progress<.75);
+ const progress=b.progress;
+ const select={units:[v.id],building:null};
+ const command=E.dispatch(g,select,{kind:'building',id:b.id}).command;
+ assert.equal(command.type,'assist');
+ E.stopOrder(g,v);assert.deepEqual(E.constructionCrew(b),[u.id]);
+ E.execute(g,{type:'move',units:[u.id],target:{x:1,y:5}},w);
+ assert.equal(g.buildings.length,1);assert.equal(g.wood,0);assert.equal(b.progress,progress);assert.equal(E.constructionCrew(b).length,0);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ E.execute(g,command,w);assert.deepEqual(E.constructionCrew(b),[v.id]);assert.equal(g.wood,0);
+ E.assistConstruction(g,b,[u],w);assert.equal(E.constructionCrew(b).length,2);
+ until(g,w,()=>b.status==='complete');assert.equal(b.progress,1);assert.equal(g.wood,0);assert.equal(b.builderIds.length,0);assert(g.units.every(x=>x.order?.building!==b.id&&x.pausedOrder?.building!==b.id));assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('Parallel builders accelerate actual progress; explicit site cancellation refunds once',()=>{
+ const a=fixture(),b=fixture();a.g.wood=b.g.wood=5;
+ assert.equal(E.startBuild(a.g,a.u,def,4,0,a.w),'');
+ assert.equal(E.startBuildGroup(b.g,b.g.units,def,4,0,b.w),'');
+ const sa=a.g.buildings[0],sb=b.g.buildings[0];assert(sb.builderIds.length>=2);
+ // Put workers at their already validated destinations, testing only labour rate.
+ for(const g of [a.g,b.g])for(const u of g.units)if(u.order?.type==='build'){Object.assign(u,u.order.path.at(-1));u.order.path=[]}
+ E.tick(a.g,1,a.w);E.tick(b.g,1,b.w);assert(sb.progress>sa.progress);
+ assert(E.cancelSite(b.g,sb));assert.equal(b.g.wood,5);assert.equal(E.cancelSite(b.g,sb),false);assert.equal(b.g.wood,5);assert(b.g.units.every(u=>!u.order));
+});
+test('Multiple builders retain reservations during exhaustion; completed site clears paused work',()=>{
+ const {g,w,u}=fixture(),v=g.units.find(x=>x!==u);g.wood=5;
+ assert.equal(E.startBuildGroup(g,[u,v],def,4,0,w),'');const b=g.buildings[0];
+ for(const worker of [u,v]){Object.assign(worker,worker.order.path.at(-1));worker.order.path=[]}
+ u.stamina=1;v.stamina=v.stats.STA;
+ E.tick(g,1,w);assert(u.resting);assert.equal(u.pausedOrder.type,'build');assert.equal(E.constructionCrew(b).length,2);
+ const restored=E.decode(E.encode(g),catalog);assert.deepEqual(restored,g);
+ until(g,w,()=>b.status==='complete');assert.equal(u.pausedOrder,null);assert.equal(E.constructionCrew(b).length,0);assert.equal(g.wood,0);
+});
+
+function assertSpacing(g){
+ const outside=g.units.filter(u=>!u.inside);
+ for(let i=0;i<outside.length;i++)for(let j=i+1;j<outside.length;j++){
+  const a=outside[i],b=outside[j],r=u=>u.resting&&u.order?.type!=='rest'?E.CONFIG.sleepRadius:E.CONFIG.bodyRadius;
+  assert(E.distance(a,b)>=Math.max(E.CONFIG.unitSpacing,r(a)+r(b)+.08)-1e-5,'Bodies overlap: '+a.id+' '+b.id);
+ }
+}
+test('Villager spacing: five gatherers use independent destinations and never overlap',()=>{
+ const {g,w}=fixture();
+ for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ const targets=g.units.map(u=>u.order.target);
+ for(let i=0;i<targets.length;i++)for(let j=i+1;j<targets.length;j++)assert(E.distance(targets[i],targets[j])>=E.CONFIG.unitSpacing-1e-6);
+ until(g,w,()=>{assertSpacing(g);return g.units.every(u=>!u.order)});
+ assert.equal(g.wood,E.CONFIG.zoneCapacity);
+});
+test('Villager spacing: crossing movements and standing obstacle',()=>{
+ const g=E.createGame(5,origin,land,3),[a,b,c]=g.units;
+ Object.assign(a,{x:-3,y:0});Object.assign(b,{x:3,y:0});Object.assign(c,{x:0,y:0});
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[]};
+ assert(E.moveOrder(a,{x:3,y:1},w));assert(E.moveOrder(b,{x:-3,y:-1},w));
+ until(g,w,()=>{assertSpacing(g);return g.units.every(u=>!u.order)},60);
+ assert(E.distance(a,{x:3,y:1})<1e-5);assert(E.distance(b,{x:-3,y:-1})<1e-5);
+});
+test('Villager spacing: repair legacy overlaps and allow larger sleeping footprint',()=>{
+ const g=E.createGame(8,origin,land,3),[a,b,c]=g.units;
+ Object.assign(a,{x:0,y:0});Object.assign(b,{x:0,y:0});Object.assign(c,{x:0,y:0});
+ E.beginRest(a);E.beginRest(b);
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[]};
+ assert(E.separateUnits(g,w));assertSpacing(g);
+ assert(a.resting&&b.resting);
+});
+
+// --- 0.42 audit regressions: stamina, housing access, cooperative build, collisions ---
+test('Stamina regression: exact work drain, indoor +2/s and outdoor +0.5/s recovery without HP loss',()=>{
+ const {g,w,u}=perimeterFixture(1),hp=u.hp;
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>u.order&&!u.order.path.length);
+ const before=u.order.remaining;u.stamina=10;
+ E.tick(g,2,w,0);
+ assert.equal(u.stamina,8);assert.equal(u.hp,hp);assert(Math.abs(u.order.remaining-(before-2))<1e-9);
+ const outdoor=perimeterFixture(1),ou=outdoor.g.units[0];
+ ou.stamina=0;E.beginRest(ou);
+ E.tick(outdoor.g,2,outdoor.w,0);
+ assert.equal(ou.stamina,1);assert(ou.resting);
+ const inside=completedHousing(1),iu=inside.g.units[0];
+ iu.stamina=10;iu.resting=true;assert(E.finishEnter(iu,inside.b));
+ E.tick(inside.g,2,inside.w,0);
+ assert.equal(iu.stamina,14);assert.equal(iu.hp,iu.maxHp);
+});
+test('Stamina regression: interrupted gather preserves remaining work and pays wood/skill once after full recovery',()=>{
+ const {g,w,u}=perimeterFixture(1),initial=u.skills.wood;
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>u.order&&!u.order.path.length);
+ const before=u.order.remaining;u.stamina=.2;
+ E.tick(g,.5,w,0);
+ assert(u.resting);assert.equal(u.stamina,0);assert.equal(g.wood,0);
+ assert.equal(u.pausedOrder?.type,'gather');assert(Math.abs(u.pausedOrder.remaining-(before-.2))<1e-9);
+ until(g,w,()=>!u.order&&!u.resting&&!u.pausedOrder,120);
+ assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initial+E.CONFIG.skillGain));assert.equal(u.hp,u.maxHp);
+});
+test('Stamina regression: outdoor rest retries and moves into a hut completed later',()=>{
+ const {g,w}=perimeterFixture(2),home=catalog.find(d=>d.id===E.HOUSING_ID);
+ const builder=g.units.find(E.canBuild),resting=g.units.find(x=>x!==builder);
+ g.wood=5;assert.equal(E.startBuild(g,builder,home,4,0,w),'');
+ Object.assign(resting,{x:-4,y:-4,stamina:0});E.beginRest(resting);
+ until(g,w,()=>g.buildings[0].status==='complete');
+ const b=g.buildings[0];
+ until(g,w,()=>resting.inside===b.id,30);
+ assert(b.occupants.includes(resting.id));
+});
+test('Housing access regression: capacity blocks simultaneous entries and reserves a hut for rest',()=>{
+ const {g,w,b}=completedHousing(2);
+ assert.equal(b.huts[0],1);
+ for(const cmd of g.units.map(u=>E.dispatch(g,{units:[u.id],building:null},{kind:'building',id:b.id}).command))E.execute(g,cmd,w,0);
+ until(g,w,()=>g.units.every(u=>!u.order&&!u.resting));
+ assert.equal(b.occupants.length,1);assert.equal(g.units.filter(u=>u.inside===b.id).length,1);
+ const occupant=g.units.find(u=>u.inside===b.id);assert(E.exitBuilding(g,occupant,b,w));
+ assert.equal(b.occupants.length,0);
+ const [p,q]=g.units;Object.assign(p,{x:-6,y:-6,stamina:0});Object.assign(q,{x:-6,y:-4,stamina:0});
+ E.beginRest(p);E.beginRest(q);
+ let maxOccupants=0;
+ until(g,w,()=>g.units.every(u=>!u.resting),120,20,()=>{maxOccupants=Math.max(maxOccupants,b.occupants.length);assertSpacing(g)});
+ assert.equal(maxOccupants,1);assert.equal(b.occupants.length,1);
+});
+test('Housing access regression: invalid or unreachable hut work never charges wood or leaves a job',()=>{
+ const {g,w,b}=completedHousing(1);
+ g.wood=5;
+ assert.match(E.startHousing(g,g.units[0],b,4,w),/spazio/i);
+ assert.match(E.startHousing(g,g.units[0],b,-1,w),/spazio/i);
+ g.wood=4;assert.match(E.startHousing(g,g.units[0],b,1,w),/Legna/);
+ assert.equal(g.wood,4);assert.equal(b.housingJob,null);
+ g.wood=5;const noAccess={...w,access:()=>[]};
+ assert.match(E.startHousing(g,g.units[0],b,1,noAccess),/raggiungibile/i);
+ assert.equal(g.wood,5);assert.equal(b.housingJob,null);
+ assert.equal(E.startHousing(g,g.units[0],b,1,w),'');assert.equal(g.wood,0);assert(b.housingJob);
+ E.cancelOrder(g,g.units[0]);assert.equal(g.wood,5);assert.equal(b.housingJob,null);
+ E.cancelOrder(g,g.units[0]);assert.equal(g.wood,5);
+});
+test('Housing access regression: execute enter picks a free access slot beside an occupied one',()=>{
+ const {g,w,b}=completedHousing(3),builder=g.units.find(E.canBuild);
+ const [mover,blocker]=g.units.filter(u=>u!==builder);
+ Object.assign(builder,{x:-20,y:-20,order:null,inside:null,resting:false});
+ Object.assign(mover,{x:0,y:0,stamina:mover.stats.STA,order:null,inside:null,resting:false});
+ const nearest=[...w.access(b)].sort((p,q)=>E.distance(mover,p)-E.distance(mover,q))[0];
+ Object.assign(blocker,{...nearest,resting:false,order:null,inside:null});
+ const result=E.execute(g,E.dispatch(g,{units:[mover.id],building:null},{kind:'building',id:b.id}).command,w,0);
+ assert.match(result,/1 ordine/);
+ until(g,w,()=>{assertSpacing(g);return mover.inside===b.id},30);
+});
+test('BUG housing access: enterOrder must not select a blocked nearest access point and stall forever',()=>{
+ const {g,w,b}=completedHousing(3),builder=g.units.find(E.canBuild);
+ const [mover,blocker]=g.units.filter(u=>u!==builder);
+ Object.assign(builder,{x:-20,y:-20,order:null,inside:null,resting:false});
+ Object.assign(mover,{x:0,y:0,stamina:mover.stats.STA,order:null,inside:null,resting:false});
+ const nearest=[...w.access(b)].sort((p,q)=>E.distance(mover,p)-E.distance(mover,q))[0];
+ Object.assign(blocker,{...nearest,resting:false,order:null,inside:null});
+ assert(E.enterOrder(mover,b,w));
+ let entered=false;
+ for(let i=0;i<20*30;i++){E.tick(g,1/20,w,(i+1)*50);assertSpacing(g);if(mover.inside===b.id){entered=true;break}}
+ assert(entered,'enterOrder targeted the occupied nearest slot although 15 free perimeter slots existed');
+});
+test('BUG housing access: enterOrder accepts a resting unit and creates a save rejected by decode',()=>{
+ const {g,w,b}=completedHousing(2),resting=g.units.find(u=>!E.canBuild(u));
+ Object.assign(resting,{x:-5,y:-5,stamina:0,resting:true,order:null,pausedOrder:null,inside:null});
+ assert.equal(E.enterOrder(resting,b,w),false,'enterOrder accepted a resting unit (order enter + resting, decode rejects the save)');
+ assert.doesNotThrow(()=>E.decode(E.encode(g),catalog));
+});
+test('BUG stamina/housing access/collisions: automatic rest deadlocks when its planned access point is occupied',()=>{
+ const {g,w,b}=completedHousing(2),builder=g.units.find(E.canBuild);
+ for(const u of g.units){u.order=null;u.pausedOrder=null;u.inside=null;u.resting=false}b.occupants=[];
+ const target=g.units.find(u=>u!==builder);
+ Object.assign(target,{x:0,y:0,stamina:0,order:null,pausedOrder:null,inside:null,resting:false});
+ Object.assign(builder,{x:-20,y:-20,stamina:builder.stats.STA,order:null,pausedOrder:null,inside:null,resting:false});
+ E.beginRest(target);
+ E.tick(g,.05,w,0);
+ assert.equal(target.order?.type,'rest');
+ const end=target.order.path.at(-1);
+ Object.assign(builder,{x:end.x,y:end.y});
+ let recovered=false;
+ for(let i=0;i<20*30;i++){
+  E.tick(g,1/20,w,(i+1)*50);assertSpacing(g);
+  if(target.inside===b.id||target.stamina>0){recovered=true;break}
+ }
+ assert(recovered,'resting unit stayed at 0 stamina with order rest while another free access slot existed');
+});
+test('Cooperative build regression: five builders use distinct perimeter slots, work in parallel and all gain skill once',()=>{
+ const {g,w}=perimeterFixture(5),before=g.units.map(u=>u.skills.build);g.wood=5;
+ assert.equal(E.startBuildGroup(g,g.units,def,4,0,w),'');
+ const b=g.buildings[0];assert.equal(g.wood,0);assert.equal(E.constructionCrew(b).length,5);
+ const ends=g.units.map(u=>u.order.path.at(-1));
+ for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++)assert(E.distance(ends[i],ends[j])>=E.CONFIG.unitSpacing-1e-6);
+ for(const u of g.units){Object.assign(u,u.order.path.at(-1));u.order.path=[]}
+ for(let i=0;i<100&&b.status!=='complete';i++){E.tick(g,1/20,w,i*50);assertSpacing(g)}
+ assert.equal(b.status,'complete');assert.equal(b.progress,1);assert.equal(g.wood,0);
+ g.units.forEach((u,i)=>{assert.equal(u.skills.build,Math.min(10000,before[i]+E.CONFIG.skillGain));assert.equal(u.order,null)});
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('Cooperative build regression: unreachable qualified builders fail cleanly without site or wood debit',()=>{
+ const {g,w}=perimeterFixture(5),qualified=g.units.filter(E.canBuild),helpers=g.units.filter(u=>!E.canBuild(u));g.wood=5;
+ assert(qualified.length>0&&helpers.length>0);
+ for(const u of qualified)Object.assign(u,{x:200,y:200});
+ assert.match(E.startBuildGroup(g,g.units,def,4,0,w),/Nessun costruttore/);
+ assert.equal(g.wood,5);assert.equal(g.buildings.length,0);assert.equal(g.nextBuilding,1);assert(g.units.every(u=>!u.order));
+ assert.match(E.startBuildGroup(g,helpers,def,4,0,w),/costruttore/i);
+ assert.equal(g.wood,5);assert.equal(g.buildings.length,0);
+});
+test('Cooperative build regression: removing one builder keeps the site; removing the last refunds once',()=>{
+ const {g,w,u}=perimeterFixture(2),v=g.units.find(x=>x!==u);g.wood=5;
+ assert.equal(E.startBuildGroup(g,[u,v],def,4,0,w),'');
+ const b=g.buildings[0];
+ E.cancelOrder(g,u);assert.equal(g.wood,0);assert.equal(g.buildings.length,1);assert.deepEqual(E.constructionCrew(b),[v.id]);assert.equal(b.status,'site');
+ E.cancelOrder(g,v);assert.equal(g.wood,5);assert.equal(g.buildings.length,0);assert(g.units.every(x=>!x.order&&!x.pausedOrder));
+ E.cancelOrder(g,v);assert.equal(g.wood,5);
+});
+test('Cooperative build regression: legacy single-builder saves migrate to crew and contributors',()=>{
+ const {g,w,u}=perimeterFixture(1);g.wood=5;
+ assert.equal(E.startBuild(g,u,def,4,0,w),'');
+ until(g,w,()=>g.buildings[0].progress>.1);
+ const old=JSON.parse(E.encode(g)),site=old.buildings[0];
+ delete site.builderIds;delete site.contributors;site.builderId=u.id;
+ const migrated=E.decode(JSON.stringify(old),catalog),restored=migrated.buildings[0];
+ assert.deepEqual(E.constructionCrew(restored),[u.id]);assert.deepEqual(restored.contributors,[u.id]);
+ until(migrated,w,()=>migrated.buildings[0].status==='complete');
+ assert.deepEqual(E.decode(E.encode(migrated),catalog),migrated);
+});
+test('Collision regression: walker detours around a sleeping body with larger footprint',()=>{
+ const g=E.createGame(5,origin,land,3),[a,b,c]=g.units;
+ Object.assign(a,{x:-3,y:0});Object.assign(b,{x:0,y:0,resting:true,stamina:0,order:null});Object.assign(c,{x:-6,y:4});
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[]};
+ assert(E.moveOrder(a,{x:3,y:0},w));
+ until(g,w,()=>{assertSpacing(g);return !a.order},60);
+ assert(E.distance(a,{x:3,y:0})<1e-5);assert.equal(b.x,0);assert.equal(b.y,0);assert(b.resting);
+});
+test('Collision regression: overlap repair stays on walkable side of a barrier and preserves spacing',()=>{
+ const g=E.createGame(8,origin,land,3),[a,b,c]=g.units;
+ for(const u of [a,b,c])Object.assign(u,{x:-.5,y:0});
+ E.beginRest(a);E.beginRest(b);
+ const walk=(x,y)=>x<.2,segment=(ax,ay,bx,by)=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.05));for(let i=0;i<=n;i++)if(!walk(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;return true};
+ const w={walk:x=>walk(x,0),segment,forest:()=>false,access:()=>[]};
+ for(let i=0;i<5;i++)if(E.separateUnits(g,w))break;
+ assertSpacing(g);assert([a,b,c].every(u=>u.x<.2));assert(a.resting&&b.resting);
+});
+test('BUG collisions: ten-unit group move stalls when a settled unit blocks another route waypoint',()=>{
+ const {g,w}=perimeterFixture(10),ids=g.units.map(u=>u.id),target={x:12,y:-8};
+ const plans=E.groupTargets(g,ids,target,w);assert.equal(plans.filter(Boolean).length,10);
+ assert.equal(new Set(plans.map(p=>JSON.stringify(p.path.at(-1)))).size,10);
+ E.execute(g,{type:'move',units:ids,target},w);
+ until(g,w,()=>{assertSpacing(g);return g.units.every(u=>!u.order)},120);
+ for(const u of g.units)assert(E.distance(u,target)<10);
+});
+
+
+test('Cloud review: blocked final shelter access releases rest route and recovers outside, then retries',()=>{
+ const {g,w,b}=completedHousing(2),[u,v]=g.units;
+ for(const x of g.units){x.order=null;x.pausedOrder=null;x.inside=null;x.resting=false}
+ b.occupants=[];
+ const access=w.access(b)[0],limited={...w,access:()=>[access]};
+ Object.assign(u,{x:0,y:0,stamina:0});
+ Object.assign(v,{x:-20,y:-20,stamina:v.stats.STA});
+ E.beginRest(u);E.tick(g,.05,limited,0);assert.equal(u.order?.type,'rest');
+ Object.assign(v,access);
+ E.tick(g,.05,limited,50);
+ assert.equal(u.order,null);assert(u.resting);assert(u.stamina>0);assert.equal(u.hp,u.maxHp);
+ assert.equal(b.occupants.length,0);assert.doesNotThrow(()=>E.decode(E.encode(g),catalog));
+ until(g,limited,()=>u.stamina>=1,10);
+ Object.assign(v,{x:-20,y:-20});
+ until(g,limited,()=>u.inside===b.id,30);
+ assert.equal(b.occupants.length,1);
+});
+
+test('BUG material shader: procedural patterns avoid the GLSL reserved word patch',()=>{
+ class Material{constructor(){this.fragmentShader='';this.vertexShader=''}}
+ for(const kind of ['clay','wood','board','straw','cone','leaves','hide','stone','earth']){
+  const mat=buildingMaterial({MeshLambertMaterial:Material},0xffffff,kind,false,0);
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  mat.onBeforeCompile(shader);
+  assert(!/\bpatch\b/.test(shader.fragmentShader),`${kind} shader uses reserved word patch`);
+  assert.match(shader.fragmentShader,/float tone=/);
+ }
+});

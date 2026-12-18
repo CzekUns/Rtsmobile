@@ -22,6 +22,31 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Problemi aperti / cosa deve sapere chi subentra:
 - Prossimo passo concreto (o attendere nuova indicazione del progettista):
 
+### 2026-12-17 17:57 Europe/Rome — Codex early-game audit — Audit 0.42 access/collision regressions
+- Incarico / richiesta del progettista: eseguire l'audit early-game 0.42 su `ver-sacrum-def`, riprodurre i problemi e, se possibile, delegare il fix minimo a OpenCode/Antigravity.
+- Stato: bloccato per assenza degli eseguibili richiesti; quattro regressioni riprodotte, nessuna modifica al gameplay.
+- Base: branch `codex/ver-sacrum-early-audit`, SHA iniziale `5c9afa0`; checkout già contiene l'untracked `ver-sacrum-def/tools/test_early_game.mjs`, preservato.
+- Modifiche effettive: nessun file di codice modificato. Questa voce documenta esclusivamente l'audit.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: nessuno.
+- Test effettivi: `node --test ver-sacrum-def/tools/test_early_game.mjs` — 30 pass, 4 fail su 34. Fallimenti: accesso capanna seleziona il punto perimetrale occupato più vicino e resta bloccato; `enterOrder` accetta un'unità già in riposo producendo uno stato che `decode` rifiuta; riposo automatico resta a stamina 0 quando il punto previsto è occupato anche con altri accessi liberi; movimento di gruppo di 10 unità va in timeout quando un'unità stabilizzata blocca un waypoint. Browser/mobile E2E non rieseguito in questo audit.
+- Commit / branch remoto / PR / deploy: solo locale; nessun commit, push o PR perché non è stato possibile avviare OpenCode/Antigravity (`Get-Command`, `where.exe` e `npx -y opencode --help` non hanno trovato un CLI disponibile; npm restituisce 404 per `opencode`).
+- Problemi aperti / cosa deve sapere chi subentra: ispezionare `enterOrder`/`approach` e prenotazione degli accessi in `early-game.mjs` (circa righe 173–180), guardia `resting` in ingresso, `restPlan`/`restTick` (circa 310–352), e ricalcolo collisioni/waypoint per il gruppo. Il file di fixture non tracciato era già presente e non è stato alterato.
+- Prossimo passo concreto (o attendere nuova indicazione del progettista): eseguire il fix tramite un ambiente OpenCode/Antigravity disponibile, aggiungere test di regressione mirati, rieseguire la suite e aprire una PR draft; quindi verificare browser E2E su `early-preview.html`.
+
+### 2026-12-17 — Codex + OpenCode/DeepSeek — Correzione regressioni early game 0.42
+- Incarico / richiesta del progettista: correggere i quattro blocchi riprodotti nell'audit, delegando il coding a OpenCode e sincronizzando il lavoro su GitHub.
+- Stato: completato il fix logico; verifica browser e smartphone fisico ancora da svolgere sulla versione corretta.
+- Base: `main` SHA `5c9afa0ad78c61661c72cc603e626e6789816f47`, ramo `codex/ver-sacrum-early-audit`; nessun cambiamento concorrente su `origin/main` al controllo successivo.
+- Modifiche effettive: `early-game.mjs` evita accessi occupati, ricalcola l'accesso di ingresso/riposo se occupato e aggira waypoint di movimento bloccati; `tools/test_early_game.mjs` recupera fixture storiche e aggiunge verifiche mirate; questo registro documenta audit e correzione.
+- Decisioni / parametri provvisori / eventuali cambiamenti di specifica: nessuna nuova meccanica o parametro; preservati i due schemi di controllo e la mappa.
+- Test effettivi: `node --test ver-sacrum-def/tools/test_early_game.mjs`: 34 pass, 0 fail (prima del fix 30 pass, 4 fail). `node --check` per `early-game.mjs` e `test_early_game.mjs`: pass. Preview pubblica 0.42 verificata prima del fix per avvio con cinque giovani, selezione, movimento e raccolta; il fix non è ancora nella preview pubblica. Smartphone fisico non testato.
+- Commit / branch remoto / PR / deploy: modifiche locali sul ramo `codex/ver-sacrum-early-audit` al momento della voce; collegamenti remoti e commit da inserire dopo sincronizzazione. Nessun deploy.
+- Problemi aperti / cosa deve sapere chi subentra: i test browser end-to-end di cantiere, riposo e ricarica richiedono la versione pubblicata del ramo; i test logici da soli non verificano ergonomia o prestazioni touch.
+- Prossimo passo concreto: pubblicare ramo/PR, verificare diff e CI, poi svolgere il collaudo browser della versione corretta e prova su smartphone reale.
+
+
+- Sincronizzazione completata: PR draft https://github.com/CzekUns/Rtsmobile/pull/129, ramo remoto `codex/ver-sacrum-early-audit`, head `86fae6120aac9fa819bc59faa9c10b834eaf3705` al momento della verifica; nessun merge o deploy. Il push Git HTTPS dal PC ha restituito 403 per le credenziali locali, quindi i tre file sono stati pubblicati tramite il connettore GitHub autorizzato.
+
 ### 2026-12-17 — Codex — Casella incarichi e controllo orario
 - Incarico / richiesta del progettista: creare un luogo condiviso per incarichi dell'altro orchestratore e controllarlo ogni ora.
 - Stato: casella condivisa pubblicata su main; automazione oraria in configurazione al momento di questa voce.
@@ -55,3 +80,19 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Decisioni: nessuna nuova meccanica o bilanciamento. Priorità solidità Early Game, non ripartire da P1–P6, preservare due schemi dei comandi e mappa; proposte future non sono ordini.
 - Roadmap/revisione: docs/ROADMAP_ORCHESTRATORE_2026-12-17.md, commit 14f72cb14a38149e2ebdf7b8a2e81ab4a8b8cd6f su main.
 - Prossimo passo: VS-2026-12-17-02 a Codex per riallineare PR #129 senza perdere log, eseguire suite Node e collaudo reale desktop/touch della candidata, preparare PR verificabile. Nessuna autorizzazione di merge/deploy automatico; fasi successive vincolate ai gate e feedback del progettista.
+
+### 2026-12-17 — Codex + OpenCode — VS-2026-12-17-02 (M0 completo, M1 in corso)
+- Incarico: riconciliare PR #129 con main, preparare candidata 0.43 e collaudare desktop/touch. Nessun merge/deploy su main.
+- Base/commit: branch remoto da c99ca91, main a649157; merge non distruttivo e cache bust 0.43 pubblicati sulla PR #129 al commit 5ea550b009d7216b9937312f6c7c592c11a84962. Tree remoto f6f6ca3edeb2d7c1a0711227402e8a316720ad52 identico al checkout locale testato. Pubblicazione tramite connettore GitHub, poiché push HTTPS locale restituisce 403.
+- File modificati rispetto a main: early-game.mjs, tools/test_early_game.mjs, early-preview.html, gaia-early-preview.mjs, docs/REGISTRO_AGENTI.md. Conflitto del registro risolto preservando entrambe le appendici; documenti della casella e roadmap importati da main. Geografia locale usata solo nel test, non pubblicata.
+- Test: Node 35/35 PASS; node --check su early-game.mjs, gaia-early-preview.mjs e tools/test_early_game.mjs PASS; git diff --check PASS; diff PR circoscritto. Browser locale 1280×720, seed 1022076890: cinque giovani/zero legna, selezione, movimento, raccolta 5 legna, ghost invalido/valido, cantiere, save/reload durante cantiere, edificio completo PASS. Touch 873×393, seed 3229292898: avvio, selezione, movimento con MOD tenuto (Seven Kingdom), movimento contestuale (Ver Sacrum), persistenza schema e partita dopo reload PASS. Zero errori console bloccanti; un favicon 404 iniziale. Screenshot locali in .playwright-cli. Preview pubblica resta 0.42.
+- Limiti: M1 esteso e smartphone fisico ancora da completare; script browser storico in adattamento a cura di OpenCode. Nessuna dichiarazione di 0.43 deployata o pronta al merge.
+- Prossimo passo: completare browser test dei due schemi, gruppi, accessi/riposo/capanne, collisioni e save/reload; pubblicare report sulla PR e richiedere review Cloud prima dell'integrazione.
+
+### 2026-12-18 — Codex + OpenCode + Freebuff — VS-2026-12-17-02 (proposta 0.43 pronta per review)
+- Incarico: completare M0/M1 della PR #129 con la candidata Early Game 0.43, mantenendo main e la preview pubblica 0.42 invariati.
+- Fatto: M0 riconciliato con main e cache bust 0.43 (5ea550b); M1 esteso con Playwright su geografia reale. Freebuff ha completato la matrice finale. Una prova browser ha rivelato che `patch` era parola riservata nel GLSL procedurale: rinominata in `mottle`, con fixture di regressione. Lo script evita nelle prove touch i punti coperti dal pannello destro verificando `elementFromPoint`. PR #129 head d101ce52b585f79c638d61b9f607101148ed9429; nessun merge o deploy.
+- File modificati in questa fase: `gaia-buildings.mjs`, `tools/test_early_game.mjs`, `tools/test_early_browser.mjs`, `tools/evidence/0.43-m1/report.json`, `tools/evidence/0.43-m1/README.md` e questo registro. Gli screenshot PNG (64), i dati geografici scaricati e `node_modules` restano solo nel checkout locale, fuori dalla PR.
+- Test effettivi: `node --test ver-sacrum-def/tools/test_early_game.mjs` 36/36 PASS; `node --check` sui moduli modificati PASS; `git diff --check` PASS. Playwright Chromium 149 headed con GPU Intel UHD 600/D3D11: 4/4 PASS, desktop 1280×720 e touch landscape 873×393, nei due schemi comandi, con zero errori di pagina/console e zero richieste fallite. Coperti nuovo gioco, gruppo da 5, raccolta, cantiere cooperativo, lotti/capanne, riposo esterno/interno, accesso occupato, collisioni, ingresso/uscita e save/reload; seed e prove nel report. URL di prova locale e percorso immagini descritti in `tools/evidence/0.43-m1/README.md`.
+- Problemi/limiti: gruppo da 10 verificato nella suite Node, non nel browser perché la UI reale crea solo 5 e non consente reclutamento; nessuna prova su smartphone fisico o sul dispositivo del progettista. Push Git HTTPS locale 403: pubblicazione tramite connettore GitHub con controllo SHA. Prestazioni device non certificate.
+- Prossimo passo: orchestratore Cloud riesamini la head PR #129, i test e i limiti, poi decida integrazione secondo il gate della roadmap. M2/M3 non sono incarichi esecutivi. Non segnare Completato prima di integrazione verificata.
