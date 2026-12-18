@@ -74,7 +74,7 @@ test('P3 group destinations distinct and movement completes',()=>{
 test('P4–P6 from zero: gather, validate, reserve, cancel, reload mid-site, complete, enter, manage, exit',()=>{
  const {g,w,u}=fixture();assert.match(E.startBuild(g,u,def,4,0,w),/Legna insufficiente/);
  assert.equal(E.buildCost(catalog.find(d=>d.id==='generic-small-basic-stone')),null);
- const initialSkill=u.skills.wood;assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>!u.order);assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initialSkill+E.CONFIG.skillGain));
+ const initialSkill=u.skills.wood;assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>g.wood>=5);assert.equal(g.wood,5);assert.equal(u.order?.type,'gather');E.stopOrder(g,u);assert.equal(u.order,null);assert.equal(u.skills.wood,Math.min(10000,initialSkill+E.CONFIG.skillGain));
  assert.equal(E.startBuild(g,u,def,4,0,w),'');assert.equal(g.wood,0);assert.equal(g.buildings[0].status,'site');assert.match(w.validate(def,4,0),/occupato/);
  E.cancelOrder(g,u);assert.equal(g.wood,5);assert.equal(g.buildings.length,0);
  assert.equal(E.startBuild(g,u,def,4,0,w),'');const builderSkill=u.skills.build;
@@ -257,7 +257,8 @@ test('Stamina regression: interrupted gather preserves remaining work and pays w
  E.tick(g,.5,w,0);
  assert(u.resting);assert.equal(u.stamina,0);assert.equal(g.wood,0);
  assert.equal(u.pausedOrder?.type,'gather');assert(Math.abs(u.pausedOrder.remaining-(before-.2))<1e-9);
- until(g,w,()=>!u.order&&!u.resting&&!u.pausedOrder,120);
+ until(g,w,()=>g.wood>=5,120);
+ assert(!u.resting);assert.equal(u.order?.type,'gather');E.stopOrder(g,u);
  assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initial+E.CONFIG.skillGain));assert.equal(u.hp,u.maxHp);
 });
 test('Stamina regression: outdoor rest retries and moves into a hut completed later',()=>{
@@ -430,6 +431,120 @@ test('Cloud review: blocked final shelter access releases rest route and recover
  assert.equal(b.occupants.length,1);
 });
 
+// --- 0.44 continuous gathering: autonomous cycles, exhaustion, stop, rest, reload, fps ---
+test('Continuous gather 0.44: two automatic cycles, stop and reassignment interrupt, deselection does not',()=>{
+ const {g,w,u}=perimeterFixture(1),initial=u.skills.wood;
+ const selection={units:[u.id],building:null};
+ assert.equal(E.execute(g,{type:'gather',units:[u.id],target:{x:4,y:6}},w,0),'1 ordine/i assegnato/i');
+ assert.equal(u.order?.type,'gather');
+ // MOD clear / selection change in the dispatcher must not interrupt the job.
+ assert.deepEqual(E.dispatch(g,selection,{kind:'ground'},true).selection,E.emptySelection());
+ E.tick(g,1,w,0);assert.equal(u.order?.type,'gather');
+ until(g,w,()=>g.wood>=10,60);
+ assert.equal(g.wood,10);assert.equal(u.skills.wood,Math.min(10000,initial+2*E.CONFIG.skillGain));
+ assert.equal(u.order?.type,'gather');assert(u.order.cycles>=2);assert.equal(u.hp,u.maxHp);
+ E.stopOrder(g,u);assert.equal(u.order,null);assert.equal(u.pausedOrder,null);
+ const wood=g.wood,skill=u.skills.wood;E.tick(g,8,w,16000);
+ assert.equal(g.wood,wood);assert.equal(u.skills.wood,skill);
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,16000));
+ until(g,w,()=>u.order&&!u.order.path.length&&g.wood>wood,30);
+ E.execute(g,{type:'move',units:[u.id],target:{x:1,y:5}},w,16000);
+ assert.equal(u.order?.type,'move');
+ const after=g.wood;until(g,w,()=>!u.order,30);assert.equal(g.wood,after);
+});
+test('Continuous gather 0.44: shared zone cap, explicit exhaustion cause and no double credit',()=>{
+ const {g,w}=perimeterFixture(5),initial=g.units.map(u=>u.skills.wood);
+ for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>g.units.every(u=>!u.order),120,20,()=>assertSpacing(g));
+ assert.equal(g.wood,E.CONFIG.zoneCapacity);
+ assert.equal(E.zoneLeft(g,E.zoneKey(4,6),10000),0);
+ const gains=g.units.reduce((sum,u,i)=>sum+u.skills.wood-initial[i],0);
+ assert.equal(gains,E.CONFIG.skillGain*(E.CONFIG.zoneCapacity/E.CONFIG.gatherAmount));
+ assert(g.units.some(u=>u.gatherStop==='zona esaurita'));
+ assert(g.units.every(u=>u.order===null&&!u.resting&&u.hp===u.maxHp));
+ for(const u of g.units)assert(E.activity(u)==='Raccolta interrotta: zona esaurita'||E.activity(u)==='Disponibile');
+});
+test('Continuous gather 0.44: explicit stop during rest clears paused gather and never resumes',()=>{
+ const {g,w,u}=perimeterFixture(1),initial=u.skills.wood;
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>u.order&&!u.order.path.length,60);
+ u.stamina=.3;E.tick(g,.5,w,0);
+ assert(u.resting);assert.equal(u.pausedOrder?.type,'gather');
+ E.stopOrder(g,u);assert.equal(u.pausedOrder,null);assert.equal(u.order,null);
+ until(g,w,()=>!u.resting&&u.stamina>=u.stats.STA,120);
+ E.tick(g,20,w,100000);
+ assert.equal(g.wood,0);assert.equal(u.skills.wood,initial);assert.equal(u.order,null);
+});
+test('Continuous gather 0.44: indoor rest pauses with exact partial cycle and resumes once',()=>{
+ const {g,w,b,u}=completedHousing(1),initial=u.skills.wood;
+ Object.assign(u,{stamina:1.5,resting:false,order:null,pausedOrder:null,inside:null,gatherStop:null});
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>u.resting,60);
+ assert.equal(u.stamina,0);assert.equal(u.pausedOrder?.type,'gather');
+ const partial=u.pausedOrder.remaining;assert(partial>0&&partial<E.CONFIG.gatherSeconds);
+ assert.equal(g.wood,0);assert.equal(u.skills.wood,initial);
+ assert(E.activity(u).includes('raccolta sospesa'));
+ let sawInside=false;
+ until(g,w,()=>{if(u.inside===b.id&&u.resting)sawInside=true;return g.wood>=5},120);
+ assert(sawInside,'rest inside hut');
+ assert.equal(g.wood,5);assert.equal(u.skills.wood,Math.min(10000,initial+E.CONFIG.skillGain));
+ assert.equal(u.inside,null);assert.equal(u.resting,false);assert.equal(u.pausedOrder,null);
+ E.stopOrder(g,u);assert.equal(g.wood,5);
+});
+test('Continuous gather 0.44: reload mid-cycle and during rest keeps progress without double credit; 0.43 save migrates',()=>{
+ const {g,w,u}=perimeterFixture(1),initial=u.skills.wood;
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>g.wood>=5,60);
+ assert.equal(g.wood,5);
+ until(g,w,()=>u.order&&u.order.remaining<2.5,60);
+ const remaining=u.order.remaining,skill=u.skills.wood;
+ const copy=E.decode(E.encode(g),catalog);assert.deepEqual(copy,g);
+ const r=copy.units.find(v=>v.id===u.id);
+ assert.equal(r.order.remaining,remaining);assert.equal(r.order.cycles,1);
+ // Simulate a 0.43 save: old gather orders have no cycles and units no gatherStop.
+ const legacy=JSON.parse(E.encode(g));
+ for(const unit of legacy.units){delete unit.gatherStop;if(unit.order?.type==='gather')delete unit.order.cycles}
+ const migrated=E.decode(JSON.stringify(legacy),catalog),mu=migrated.units.find(v=>v.id===u.id);
+ assert.equal(mu.gatherStop,null);assert.equal(mu.order.cycles,0);assert.equal(mu.order.remaining,remaining);
+ Object.assign(g,copy);
+ const restored=g.units.find(v=>v.id===u.id);
+ until(g,w,()=>g.wood>=10,60);
+ assert.equal(g.wood,10);assert.equal(restored.skills.wood,Math.min(10000,initial+2*E.CONFIG.skillGain));
+ assert.equal(restored.skills.wood,skill+E.CONFIG.skillGain);
+ E.stopOrder(g,restored);
+ const rest=perimeterFixture(1),ru=rest.g.units[0],rSkill=ru.skills.wood;
+ assert(E.gatherOrder(rest.g,ru,{x:4,y:6},rest.w,0));
+ until(rest.g,rest.w,()=>ru.order&&!ru.order.path.length,60);
+ ru.stamina=.5;E.tick(rest.g,.75,rest.w,6000);
+ assert(ru.resting);assert.equal(ru.pausedOrder?.type,'gather');
+ const partial=ru.pausedOrder.remaining,saved=E.decode(E.encode(rest.g),catalog);
+ assert.equal(saved.units[0].pausedOrder.remaining,partial);
+ Object.assign(rest.g,saved);
+ const rr=rest.g.units[0],woodBefore=rest.g.wood;
+ until(rest.g,rest.w,()=>rest.g.wood>woodBefore,120);
+ const woodAfter=rest.g.wood;assert.equal(woodAfter,woodBefore+E.CONFIG.gatherAmount);
+ assert.equal(rr.skills.wood,Math.min(10000,rSkill+E.CONFIG.skillGain));
+ E.stopOrder(rest.g,rr);E.tick(rest.g,8,rest.w,20000);assert.equal(rest.g.wood,woodAfter);
+});
+test('Continuous gather 0.44: 15/30/60/120 Hz reach the same cycles and stop on an exhausted zone',()=>{
+ for(const hz of [15,30,60,120]){
+  const {g,w,u}=perimeterFixture(1),initial=u.skills.wood;
+  assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+  until(g,w,()=>!u.order&&u.gatherStop==='zona esaurita',120,hz,()=>{assert(u.stamina>=0);assert.equal(u.hp,u.maxHp)});
+  assert.equal(g.wood,E.CONFIG.zoneCapacity);
+  assert.equal(u.skills.wood,Math.min(10000,initial+(E.CONFIG.zoneCapacity/E.CONFIG.gatherAmount)*E.CONFIG.skillGain));
+  assert.equal(u.gatherStop,'zona esaurita');assert.equal(u.order,null);
+  assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ }
+});
+test('Continuous gather 0.44: one large tick spans several cycles without losing time or double credit',()=>{
+ const {g,w,u}=perimeterFixture(1);
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ until(g,w,()=>u.order&&!u.order.path.length,60);
+ g.wood=0;u.skills.wood=0;
+ E.tick(g,10,w,0);
+ assert.equal(g.wood,10);assert.equal(u.order.remaining,E.CONFIG.gatherSeconds-2);assert.equal(u.order.cycles,2);
+});
 test('BUG material shader: procedural patterns avoid the GLSL reserved word patch',()=>{
  class Material{constructor(){this.fragmentShader='';this.vertexShader=''}}
  for(const kind of ['clay','wood','board','straw','cone','leaves','hide','stone','earth']){

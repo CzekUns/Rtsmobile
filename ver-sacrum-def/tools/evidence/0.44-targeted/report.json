@@ -1,0 +1,211 @@
+{
+  "url": "http://127.0.0.1:8001/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-18T10:40:14.385Z",
+  "schemes": [
+    "seven",
+    "legacy"
+  ],
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 720,
+      "touch": false
+    },
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "desktop-1280x720-seven",
+      "scheme": "seven",
+      "startedAt": "2026-12-18T10:40:21.527Z",
+      "checks": {
+        "controlSchemeLabel": "Comandi: Seven Kingdom",
+        "newGame": {
+          "units": 5,
+          "wood": 0,
+          "seed": 4002390891,
+          "gatherer": "u5"
+        },
+        "twoCycles": {
+          "wood": 10,
+          "cycles": 2,
+          "skillGain": 50,
+          "staminaDrain": 8.29,
+          "hpUnchanged": true,
+          "panelActive": true
+        },
+        "stop": {
+          "wood": 10,
+          "orderNull": true,
+          "noFurtherGain": true
+        },
+        "exhaustion": {
+          "wood": 20,
+          "gatherStop": "zona esaurita",
+          "orderNull": true,
+          "skillGain": 100,
+          "panelCause": true
+        }
+      },
+      "screenshots": [
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-seven-start.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-seven-two-cycles.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-seven-stopped.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-seven-exhausted.png"
+      ],
+      "seed": 4002390891,
+      "errors": [],
+      "failedRequests": [],
+      "pass": true,
+      "ms": 48797,
+      "finishedAt": "2026-12-18T10:41:10.324Z"
+    },
+    {
+      "label": "desktop-1280x720-legacy",
+      "scheme": "legacy",
+      "startedAt": "2026-12-18T10:41:16.510Z",
+      "checks": {
+        "controlSchemeLabel": "Comandi: Ver Sacrum",
+        "newGame": {
+          "units": 5,
+          "wood": 0,
+          "seed": 1473360436,
+          "gatherer": "u4"
+        },
+        "twoCycles": {
+          "wood": 10,
+          "cycles": 2,
+          "skillGain": 50,
+          "staminaDrain": 8.17,
+          "hpUnchanged": true,
+          "panelActive": true
+        },
+        "stop": {
+          "wood": 10,
+          "orderNull": true,
+          "noFurtherGain": true
+        },
+        "exhaustion": {
+          "wood": 20,
+          "gatherStop": "zona esaurita",
+          "orderNull": true,
+          "skillGain": 100,
+          "panelCause": true
+        }
+      },
+      "screenshots": [
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-legacy-start.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-legacy-two-cycles.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-legacy-stopped.png",
+        "tools\\evidence\\0.44-targeted\\desktop-1280x720-legacy-exhausted.png"
+      ],
+      "seed": 1473360436,
+      "errors": [],
+      "failedRequests": [],
+      "pass": true,
+      "ms": 46803,
+      "finishedAt": "2026-12-18T10:42:03.313Z"
+    },
+    {
+      "label": "touch-873x393-seven",
+      "scheme": "seven",
+      "startedAt": "2026-12-18T10:42:06.830Z",
+      "checks": {
+        "controlSchemeLabel": "Comandi: Seven Kingdom",
+        "newGame": {
+          "units": 5,
+          "wood": 0,
+          "seed": 734686800,
+          "gatherer": "u4"
+        },
+        "twoCycles": {
+          "wood": 10,
+          "cycles": 2,
+          "skillGain": 50,
+          "staminaDrain": 8.18,
+          "hpUnchanged": true,
+          "panelActive": true
+        },
+        "stop": {
+          "wood": 10,
+          "orderNull": true,
+          "noFurtherGain": true
+        },
+        "exhaustion": {
+          "wood": 20,
+          "gatherStop": "zona esaurita",
+          "orderNull": true,
+          "skillGain": 100,
+          "panelCause": true
+        }
+      },
+      "screenshots": [
+        "tools\\evidence\\0.44-targeted\\touch-873x393-seven-start.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-seven-two-cycles.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-seven-stopped.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-seven-exhausted.png"
+      ],
+      "seed": 734686800,
+      "errors": [],
+      "failedRequests": [],
+      "pass": true,
+      "ms": 46955,
+      "finishedAt": "2026-12-18T10:42:53.784Z"
+    },
+    {
+      "label": "touch-873x393-legacy",
+      "scheme": "legacy",
+      "startedAt": "2026-12-18T10:42:56.477Z",
+      "checks": {
+        "controlSchemeLabel": "Comandi: Ver Sacrum",
+        "newGame": {
+          "units": 5,
+          "wood": 0,
+          "seed": 824335650,
+          "gatherer": "u2"
+        },
+        "twoCycles": {
+          "wood": 10,
+          "cycles": 2,
+          "skillGain": 50,
+          "staminaDrain": 8.21,
+          "hpUnchanged": true,
+          "panelActive": true
+        },
+        "stop": {
+          "wood": 10,
+          "orderNull": true,
+          "noFurtherGain": true
+        },
+        "exhaustion": {
+          "wood": 20,
+          "gatherStop": "zona esaurita",
+          "orderNull": true,
+          "skillGain": 100,
+          "panelCause": true
+        }
+      },
+      "screenshots": [
+        "tools\\evidence\\0.44-targeted\\touch-873x393-legacy-start.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-legacy-two-cycles.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-legacy-stopped.png",
+        "tools\\evidence\\0.44-targeted\\touch-873x393-legacy-exhausted.png"
+      ],
+      "seed": 824335650,
+      "errors": [],
+      "failedRequests": [],
+      "pass": true,
+      "ms": 50875,
+      "finishedAt": "2026-12-18T10:43:47.352Z"
+    }
+  ],
+  "browser": "149.0.7827.55",
+  "launchMode": "headed-hardware-gpu",
+  "finishedAt": "2026-12-18T10:43:47.388Z"
+}
