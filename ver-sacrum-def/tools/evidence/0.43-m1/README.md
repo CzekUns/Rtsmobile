@@ -2,7 +2,7 @@
 
 Branch locale: `codex/vs-043-review`. La candidata è sulla PR #129; il sito pubblico resta alla 0.42. Test eseguiti sulla preview locale `http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1` con dati geografici statici reali (raster nazionale e pack 64 m), Three.js 0.170.0 e Playwright Chromium 149.0.7827.55 in modalità headed con GPU Intel UHD Graphics 600 / Direct3D11.
 
-Esecuzione finale: 18 dicembre 2026, 01:03–01:29 Europe/Rome. Dettagli, seed, tempi e percorsi degli screenshot sono in [report.json](report.json). Le 64 immagini PNG restano nel checkout locale e non sono state pubblicate nella PR.
+Esecuzione finale: 18 dicembre 2026, 02:03–02:29 Europe/Rome. Dettagli, seed, tempi e percorsi degli screenshot sono in [report.json](report.json). Le 64 immagini PNG restano nel checkout locale e non sono state pubblicate nella PR.
 
 | Viewport e schema | Seed | Durata | Esito |
 |---|---:|---:|---|
