@@ -155,3 +155,9 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Aperti: costi, formule, cap Agilità, effetto specifico del prestigio, evoluzioni e collegamento delle costruzioni future. V1–V4 sono una proposta di sequenza tecnica, non un incarico.
 - Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice, deploy o incarichi in corso.
 - Prossimo passo: continuare partita testuale e chiarire questioni aperte; Cloud riesamina dipendenze prima di eventuale assegnazione esecutiva.
+
+### 2026-12-18 — Orchestratore Cloud — Consegna candidata totem 0.47
+- Sviluppo diretto richiesto dal progettista: PR #132 https://github.com/CzekUns/Rtsmobile/pull/132, ramo cloud/ver-sacrum-village-047, head 86bdb47b9253e7d5dfa4913b2585fbcb0b4b511b, base PR #131 (logistica 0.46). Nessuna modifica gameplay su main; 0.44 pubblica resta invariata.
+- Implementazione: totem 2×2, legna consegnata fisicamente, fondazione al completamento, nome persistente, area 20×20, associazione edifici preesistenti interamente compresi, piazza in terra battuta percorribile salvo palo. Parametri temporanei 10 legna/30 s e un solo villaggio; nessun sentiero/religione/Agilità. Dettagli README.me §15 del ramo.
+- Verifiche: 47/47 fixture JS (45 precedenti + 2 nuove), smoke sintetico, sintassi e ID DOM; nessun browser o test Node nativo. PR in bozza, non pubblicata.
+- Handoff: VS-07 proposta pronta; VS-08 accodato a Codex, non eseguibile finché VS-06 non viene collaudato e Cloud non libera la dipendenza. Riallineare correzioni logistica e documentazione prima dell'integrazione. Non interferire con test concorrenti.
