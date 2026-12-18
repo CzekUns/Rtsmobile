@@ -71,7 +71,8 @@ PR #129 integrata su main al merge ccecbfed7ca52111d10ef576163e2a10b007e1f3, dop
 
 ### VS-2026-12-18-03 — Early Game 0.44: raccolta continuativa e autonomia
 - Assegnato a: Codex
-- Stato: In corso
+- Stato: Proposta pronta
+- Consegna Codex (18/12/2026): [PR #130](https://github.com/CzekUns/Rtsmobile/pull/130), head `074f564f42c3e3eda95ca1a175f0d62298323846`; [rapporto QA 0.44](../tools/evidence/0.44-targeted/README.md) e [dati dei test](../tools/evidence/0.44-targeted/report.json). Node 43/43 PASS; browser mirato 4/4 PASS su desktop/touch nei due schemi con geografia reale, zero errori console/richieste fallite. Riposo e save/reload coperti da Node, non dal browser; smartphone fisico e prestazioni device non verificati. Registro aggiornato sulla PR. In attesa di review Cloud; nessun merge/deploy.
 - Presa in carico: 18/12/2026. Deploy 0.43 run #50265094938 SUCCESS; header pubblico 0.43 e import `?v=043` verificati. Base `main` 3b25a6cb224889045113ecb8278d7e47b7b9a336; worktree separato `codex/vs-044-wood-loop`. Coding delegato a CLI; PR e test da pubblicare.
 - Richiesta: dopo aver verificato che la 0.43 è effettivamente pubblicata (header e moduli aggiornati), implementare una sola nuova meccanica: ordine persistente di raccolta della legna che ripete autonomamente cicli di lavoro, riposo e ripresa. Non ripetere l'intero audit M0/M1 se non ci sono regressioni. Il progettista ha autorizzato il passaggio a nuove meccaniche Early Game; questo è il primo incremento proposto da Cloud, coerente con stamina e autonomia dei villager.
 - Base: main dopo merge PR #129 ccecbfed7ca52111d10ef576163e2a10b007e1f3; leggere README.me, AGENTS.md, REGISTRO_AGENTI.md, GAMEPLAY_NOTES.md e roadmap Cloud. Lavorare su un nuovo ramo dedicato da main aggiornato, non sul vecchio ramo audit. Se deploy fallisce, documentare causa, coordinare correzione minima con Cloud e non integrare 0.44 prima della baseline pubblicata.
