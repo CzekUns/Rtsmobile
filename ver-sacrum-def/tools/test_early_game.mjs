@@ -555,3 +555,29 @@ test('BUG material shader: procedural patterns avoid the GLSL reserved word patc
   assert.match(shader.fragmentShader,/float tone=/);
  }
 });
+
+test('Cloud 0.44: exhausted zone immediately releases walking, working and paused gather intents',()=>{
+ const {g,w}=perimeterFixture(3),[a,b,c]=g.units;
+ for(const u of g.units)assert(E.gatherOrder(g,u,{x:4,y:6},w,0));
+ Object.assign(b,b.order.path.at(-1));b.order.path=[];b.order.remaining=2;
+ c.stamina=0;E.beginRest(c);assert.equal(c.pausedOrder.type,'gather');
+ const key=E.zoneKey(a.order.target.x,a.order.target.y);
+ g.zones[key]={left:0,until:E.CONFIG.zoneCooldown};
+ const before=g.units.map(u=>u.stamina),skills=g.units.map(u=>u.skills.wood);
+ E.tick(g,.1,w,100);
+ assert.equal(a.order,null);assert.equal(b.order,null);assert.equal(c.pausedOrder,null);
+ assert.equal(a.stamina,before[0]);assert.equal(b.stamina,before[1]);
+ assert(c.resting);assert(c.stamina>0);assert.equal(g.wood,0);
+ assert.deepEqual(g.units.map(u=>u.skills.wood),skills);
+ assert(g.units.every(u=>u.gatherStop==='zona esaurita'));
+ until(g,w,()=>!c.resting,120);assert.equal(c.order,null);assert.equal(g.wood,0);
+});
+test('Cloud 0.44: zero-residual legacy gather cycle reloads without a stall or free credit',()=>{
+ const {g,w,u}=perimeterFixture(1);
+ assert(E.gatherOrder(g,u,{x:4,y:6},w,0));until(g,w,()=>u.order&&!u.order.path.length,60);
+ u.order.remaining=0;g.wood=5;const skill=u.skills.wood;
+ Object.assign(g,E.decode(E.encode(g),catalog));const restored=g.units[0];
+ assert.equal(restored.order.remaining,E.CONFIG.gatherSeconds);
+ E.tick(g,1,w,1000);assert.equal(g.wood,5);assert.equal(restored.skills.wood,skill);
+ E.tick(g,3,w,4000);assert.equal(g.wood,10);assert.equal(restored.skills.wood,Math.min(10000,skill+E.CONFIG.skillGain));
+});
