@@ -276,7 +276,7 @@ export function advance(u,seconds,world,game=null){
   if(d<1e-6){path.shift();continue}
   // Use time-equivalent distance; sample the actual portion traversed.
   let f=Math.min(1,budget/d);
-  if(world.road&&world.trails?.().length){if(segmentTravelCost(u,next,world.road)<=budget)f=1;else{let lo=f,hi=Math.min(1,budget*CONFIG.pathBonus/d);for(let i=0;i<10;i++){const m=(lo+hi)/2,p={x:u.x+(next.x-u.x)*m,y:u.y+(next.y-u.y)*m};if(segmentTravelCost(u,p,world.road)<=budget)lo=m;else hi=m}f=lo;}}
+  if(world.road){const costAt=t=>segmentTravelCost(u,{x:u.x+(next.x-u.x)*t,y:u.y+(next.y-u.y)*t},world.road);let lo=f,hi=Math.min(1,budget*CONFIG.pathBonus/d);if(costAt(hi)<=budget+1e-10)f=hi;else{for(let i=0;i<10;i++){const m=(lo+hi)/2;if(costAt(m)<=budget)lo=m;else hi=m}f=lo;}}
   const x=u.x+(next.x-u.x)*f,y=u.y+(next.y-u.y)*f,spent=segmentTravelCost(u,{x,y},world.road);
   if(!world.segment(u.x,u.y,x,y))return 'blocked';
   if(!collisionFree(game,u,x,y)){
