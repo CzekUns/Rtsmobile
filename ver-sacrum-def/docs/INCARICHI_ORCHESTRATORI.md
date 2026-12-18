@@ -112,5 +112,15 @@ PR #129 integrata su main al merge ccecbfed7ca52111d10ef576163e2a10b007e1f3, dop
 
 ### VS-2026-12-18-07 — Candidata 0.47: totem neutro e fondazione
 - Assegnato a: Orchestratore Cloud
-- Stato: In corso
+- Stato: Proposta pronta — QA dopo logistica
 - Richiesta del progettista: implementare direttamente V2 (GAMEPLAY_NOTES §10); non sovrapporsi a QA 0.46 (VS-06). Ramo dedicato cloud/ver-sacrum-village-047 derivato dalla head 6bb1b8205f27d2117acb44e4f1e6a3e1e74911c6 della PR #131, nuova PR stacked verso cloud/ver-sacrum-logistics. Prima di integrare riallineare alle correzioni QA e main; nessun deploy autonomo. Codex mantiene la priorità VS-06. Valori costo/tempo e politica nome/confine provvisori documentati. Niente sentieri, Agilità, magazzini, religioni o combattimento in questa fase.
+
+- Consegna: [PR #132](https://github.com/CzekUns/Rtsmobile/pull/132), head 86bdb47b9253e7d5dfa4913b2585fbcb0b4b511b, ramo cloud/ver-sacrum-village-047 verso cloud/ver-sacrum-logistics. 47/47 fixture tramite adattatore JS, smoke sintetico, sintassi e DOM verificati. Non browser/Node nativo. 10 legna/30 s provvisori; fondazione al completamento, area 20×20, nome persistente, piazza aperta salvo palo, un solo villaggio. Nessun merge/deploy.
+
+### VS-2026-12-18-08 — QA indipendente fondazione 0.47
+- Assegnato a: Codex
+- Stato: In attesa — dipendenza VS-2026-12-18-06 (non eseguire in parallelo)
+- Richiesta: dopo consegna QA della 0.46 e via libera Cloud, riallineare PR #132 alle correzioni logistica effettive, poi collaudare la fondazione. Se main/logistica avanzano preservare tutte le appendici di documentazione e registro, evitare force-push; coordinare con Cloud prima di eventuale cambio base della PR. Non alterare la PR #131 mentre i suoi test sono in corso. Il nuovo incarico non sostituisce VS-06. Nessun merge/deploy autonomo.
+- Base: cloud/ver-sacrum-village-047 head 86bdb47b9253e7d5dfa4913b2585fbcb0b4b511b, leggere README.me §15 del ramo e GAMEPLAY_NOTES §10 su main. Verificare che i fix logistica siano inclusi e che il numero di versione/cache sia coerente. Non ripetere tutte le prove browser logistica se già documentate sul codice identico, ma rieseguire la suite Node consolidata.
+- Test: 47 fixture attuali più test QA logistica; nessun villaggio prima del completamento; validazione terreno 2×2, acqua/bosco/lotto occupato/unità/deposito, richiesta di legna depositata, trasporti concorrenti e multi-viaggio, progresso zero prima della consegna, annullamento senza duplicazioni; unico totem, nome persistente e validazione salvataggio, area esatta 20×20 e inclusione/esclusione ai confini (solo edifici preesistenti completamente compresi), nessun ingresso/gestore, cammino sulla piazza e ostacolo del palo, riposo/ricarica durante approvvigionamento e lavoro, compatibilità legacy. Browser desktop e touch landscape in entrambi gli schemi, con geografia reale; verificare modello, pendenze, ghost, nome e comandi senza regressioni. Registrare risultati e limiti.
+- Vincoli: correzioni minime riprodotte, valori provvisori immutati salvo necessità concordata, nessun sentiero, Agilità, religione, magazzino o altro sistema. Pubblicare report/fixture e aggiornare registro sul ramo; attendere revisione Cloud. Non avviare prima del rilascio del gate.
