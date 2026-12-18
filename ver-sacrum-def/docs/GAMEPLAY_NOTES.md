@@ -90,3 +90,20 @@ Origine: partita testuale di progettazione dell'early game. Queste decisioni del
 - **UI:** informazioni su carico personale, scorte di un punto e materiali richiesti/consegnati dal cantiere nelle rispettive schede contestuali. Plancia sempre minimalista.
 
 Questioni aperte, da discutere durante la partita testuale: comando e modalità di designazione del punto, dimensione e capienza, punto misto o specifico per risorsa, formula Forza→peso, peso unitario dei materiali, curva di affaticamento e consumo a vuoto, comportamento con carico pieno o deposito assente/pieno, scelta del deposito, prenotazioni e gestione delle consegne concorrenti, regola di avvio lavori a materiali completi o per sottofasi, annullamento e destinazione dei materiali residui, applicabilità a upgrade/ampliamenti, migrazione delle partite con riserva globale. Nessun esempio numerico discusso in chat è un valore approvato.
+
+## 10. Fondazione del villaggio e totem — decisioni del progettista
+
+- Il punto di raccolta a terra può essere ampliato/evoluto in magazzino. Non è necessario avere subito un edificio di deposito.
+- Dopo aver raccolto la legna, i giovani possono piazzare un totem neutro. Il piazzamento/fondazione del totem costituisce l'atto di fondazione del villaggio e abilita l'assegnazione di un nome. Prima del totem, le costruzioni e i depositi non costituiscono ancora un villaggio fondato.
+- Il totem è il centro del villaggio e rappresenta la futura componente religiosa. Inizialmente è neutro; in futuro saranno possibili tipi differenti. Anche il totem può evolvere. Non introdurre ora religioni, culto, bonus o livelli specifici non concordati.
+- Lotto del totem: 2×2 tile interamente liberi e calpestabili prima del piazzamento, con totem al centro e terra battuta circostante. Con tile attuali da 5 m, il lotto è 10×10 m.
+- Area iniziale: 20×20 tile centrati sul totem (100×100 m con la griglia attuale). Al piazzamento del totem tutte le costruzioni già presenti nell'area vengono collegate automaticamente mediante piccoli sentieri di terra battuta. I villager prediligono questi percorsi perché permettono maggiore velocità di cammino. L'area è una superficie quadrata complessiva, non un raggio di 20 tile.
+- Da definire: costo e modalità effettiva di realizzazione del totem, tempo/nome iniziale, gestione di più villaggi, regole di confine, collegamento di nuove costruzioni dopo la fondazione, percorso e aggiornamento dei sentieri, ostacoli, evoluzioni del totem e del deposito. Non assumere funzioni amministrative o territoriali ulteriori.
+
+## 11. Agilità e velocità di movimento
+
+Aggiungere Agilità alle statistiche primarie. La velocità di cammino cresce in proporzione all'Agilità e diminuisce in funzione della percentuale di riempimento della capacità di trasporto individuale (peso / capacità), non del peso assoluto. La terra battuta aumenta la velocità rispetto al terreno naturale. Il pathfinding deve prediligere i sentieri in funzione del vantaggio di percorrenza, senza obbligare a deviazioni arbitrarie. Restano valide le decisioni sulla stamina sotto carico del §9. Proposta coerente con le altre stat, non ancora specificata esplicitamente: Agilità intera 0–100. Formula di velocità, moltiplicatori, limiti e valori iniziali ancora da definire; nessun coefficiente illustrativo della chat è approvato.
+
+## 12. Attributi strutturali degli edifici
+
+Ogni costruzione di base possiede una tipologia di materiale che determina la solidità strutturale e quindi la difesa dell'edificio. Gli HP strutturali dipendono sia da tale valore sia dalla grandezza. Materiale, dimensione e prestigio devono avere significato nel gameplay oltre all'aspetto. La relazione specifica fra prestigio e attributi, le formule di difesa/HP, la solidità dei diversi materiali e le regole applicabili a strutture speciali rimangono da definire. Non introdurre un sistema di combattimento o danni agli edifici in questa fase di progettazione.
