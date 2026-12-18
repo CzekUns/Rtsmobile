@@ -64,3 +64,6 @@ Il progettista individua l'approvvigionamento alimentare come prossima necessit�
 
 ## I. Addendum 18 dicembre — attrezzature e artigianato
 Il progettista richiede un catalogo essenziale: armi da caccia aggregate prodotte con legna/pietra, reti e barche, ceste e attrezzi agricoli generici; produzione da artigiano con skill relativa. GAMEPLAY_NOTES.md §16 e EARLY_GAME_ROADMAP.md §14 T1–T3. Riesaminare R2 e A2/A4 alla luce dei prerequisiti artigianali. Nessun nuovo incarico di codice.
+
+## J. Addendum 18 dicembre — deposito degli attrezzi
+Estendere T1–T3 con T4: il deposito ospita anche attrezzature artigianali finite. Ciclo fisico proposto e questioni aperte in GAMEPLAY_NOTES.md §17. Nessun nuovo incarico di codice.
