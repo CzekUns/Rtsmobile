@@ -495,12 +495,15 @@ function drawMini(now){if($('mini-panel').hidden||!$('start-game').hidden)return
 }
 syncControls();zoomMini(1);
 let lastSave=0,savePending=false;
-function saveGame(){if(!game)return;try{localStorage.setItem(EG.SAVE_KEY,EG.encode(game));$('storage-warning').hidden=true;lastSave=performance.now();savePending=false}catch(e){$('storage-warning').textContent='Salvataggio non riuscito: '+e.message;$('storage-warning').hidden=false}}
+const LOGISTICS_SAVE_KEY='ver-sacrum-def:logistics:v1';
+function saveGame(){if(!game)return;try{localStorage.setItem(game.logistics?LOGISTICS_SAVE_KEY:EG.SAVE_KEY,EG.encode(game));$('storage-warning').hidden=true;lastSave=performance.now();savePending=false}catch(e){$('storage-warning').textContent='Salvataggio non riuscito: '+e.message;$('storage-warning').hidden=false}}
 function centerGroup(){if(!game){setZoom(VILLAGE_ZOOM);return}const u=game.units.find(u=>selection.units.includes(u.id)&&!u.inside)||game.units.find(u=>!u.inside)||game.units[0];view.x=u.x;view.y=u.y;setZoom(VILLAGE_ZOOM)}
 function loadSession(g){game=g;deselect();reserveSet();$('start-game').hidden=true;centerGroup();saveGame();dirty=true;if(!g.logistics)notice('Partita precedente: modalità scorta comune legacy. Nuova partita per la logistica fisica.');else notice('Seleziona un giovane e designa un punto di raccolta.')}
-function showMenu(){stopStick();setMod(false);resetGesture();cancelDraft();$('start-game').hidden=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}renderPanel(true)}
+function syncResumeButtons(){try{$('resume-game').disabled=!game?.logistics&&!localStorage.getItem(LOGISTICS_SAVE_KEY);$('resume-legacy').disabled=!(game&&!game.logistics)&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game?.logistics;$('resume-legacy').disabled=!(game&&!game.logistics)}}
+function showMenu(){stopStick();setMod(false);resetGesture();cancelDraft();saveGame();$('start-game').hidden=false;syncResumeButtons();renderPanel(true)}
 $('game-menu').onclick=showMenu;
-$('resume-game').onclick=()=>{try{if(game){$('start-game').hidden=true;renderPanel(true);dirty=true;return}loadSession(EG.decode(localStorage.getItem(EG.SAVE_KEY),catalog))}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}};
+function resumeMode(logistics){try{if(game&&!!game.logistics===logistics){$('start-game').hidden=true;renderPanel(true);dirty=true;return}const g=EG.decode(localStorage.getItem(logistics?LOGISTICS_SAVE_KEY:EG.SAVE_KEY),catalog);if(!!g.logistics!==logistics)throw Error('Modalità del salvataggio non corrispondente');saveGame();loadSession(g)}catch(e){$('session-note').textContent=e.message+' · Il salvataggio non è stato sovrascritto.'}}
+$('resume-game').onclick=()=>resumeMode(true);$('resume-legacy').onclick=()=>resumeMode(false);
 // Find a viable starter from the existing geography, not a fixed mountain coordinate.
 // National raster is used only to shortlist nearby packs; detailed terrain verifies each candidate.
 function starterCandidates(){
@@ -543,9 +546,9 @@ async function prepareTerrain(origin){
  for(let i=0;i<100&&!local.has(key)&&!streamDisabled&&!(failed.get(key)>Date.now());i++)await new Promise(r=>setTimeout(r,100));
  return local.has(key);
 }
-$('new-game').onclick=async()=>{const btn=$('new-game');btn.disabled=true;$('resume-game').disabled=true;try{
- let hasSave=!!game;try{hasSave=hasSave||!!localStorage.getItem(EG.SAVE_KEY)}catch{}
- if(hasSave&&!confirm('Iniziare una nuova partita? Il salvataggio early game corrente verrà sostituito.'))return;
+$('new-game').onclick=async()=>{const btn=$('new-game');btn.disabled=true;$('resume-game').disabled=true;$('resume-legacy').disabled=true;try{
+ let hasSave=!!game?.logistics;try{hasSave=hasSave||!!localStorage.getItem(LOGISTICS_SAVE_KEY)}catch{}
+ if(hasSave&&!confirm('Iniziare una nuova partita logistica? Il salvataggio logistico corrente verrà sostituito. Le partite precedenti restano separate.'))return;
  const seed=crypto.getRandomValues(new Uint32Array(1))[0],candidates=starterCandidates();
  if(!candidates.length)throw Error('Nessuna zona iniziale individuata nei dati geografici');
  for(let i=0;i<candidates.length;i++){
@@ -556,7 +559,7 @@ $('new-game').onclick=async()=>{const btn=$('new-game');btn.disabled=true;$('res
   await new Promise(r=>setTimeout(r,0));
  }
  throw Error('Nessun terreno iniziale verificato. Riprova Nuova partita dopo il caricamento dei dati locali.');
- }catch(e){$('session-note').textContent=e.message}finally{btn.disabled=false;try{$('resume-game').disabled=!game&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game}}};
+ }catch(e){$('session-note').textContent=e.message}finally{btn.disabled=false;syncResumeButtons()}};
 addEventListener('pagehide',saveGame);
 $('epoch').onclick=()=>{ancient=!ancient;hydro=makeHydro(ancient?historicalRivers(coast.rivers,forward,inverse):coast.rivers);riverKey='';treeKey='';$('epoch').textContent=ancient?'1000 a.C.':'Oggi';$('epoch').title=ancient?historyNote:'Rete moderna Natural Earth';$('geo-source').textContent=ancient?'1000 a.C. indicativo · Po ricostruito':'Idrografia moderna · Natural Earth';dirty=true};
 $('plus').onclick=()=>setZoom(view.zoom*1.7);$('minus').onclick=()=>setZoom(view.zoom/1.7);$('gamezoom').onclick=centerGroup;$('reset').onclick=()=>{view.x=0;view.y=-50000;setZoom(Math.min(W,H)/1350000)};
