@@ -210,3 +210,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Test: 50/50 fixture in runtime JS con adattatore (non Node nativo), 3 nuovi test per ostacoli e confini, tempo/velocità, membership e migrazione; compilazione sintattica engine e riferimenti ID DOM PASS. Nessun test browser/visivo/smartphone. Restano da verificare prestazioni e grafica su mappa reale, QA logistica/fondazione pregressa. Nessuna estensione oltre V3 parziale/R3, nessuna nuova assegnazione Codex. Prossimo passo: integrazione e prova giocabile.
 
 - Esito integrazione 0.48: PR #133 merge fcba8ae0b03ea86c8e9649aa42055284dbc9faa5. Risolti conflitti documentali da appendici concorrenti con contenuto condiviso identico; nessuna decisione del game designer persa. Header main 0.48 verificato, deploy #50347635654 in coda alla prima verifica. Nessun nuovo incarico Codex; prossimo passo prova e mobilità (Agilità/carico), poi risorse primarie.
+
+### 2026-12-18 — ChatGPT (game design) — Attrezzature funzionali e artigiani
+- Incarico: conservare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §16 (418b7aedbd9ecda89382c88430b159a11cd7bb40), EARLY_GAME_ROADMAP.md §14 T1–T3 (3eac690a6d5df342d8bc8a41e146b1f416e2983b), README.me (71f2f2092cf3a35a01ccbf015cc91099ab283cd8), roadmap Cloud addendum I (f2ab3a66d9729c93d2d0db6fd2e397cbd91983de).
+- Decisioni: catalogo aggregato armi da caccia (legna e pietra), reti e barche, ceste, attrezzi agricoli generici; produzione da artigiano con relativa abilità. Ricette ulteriori, luogo, assegnazione e usura aperti. T1–T3 proposta tecnica, non incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
