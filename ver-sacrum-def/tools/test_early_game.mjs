@@ -841,3 +841,23 @@ test('0.55: cancellation returns delivered inputs once, unqualified manager rema
  assert.equal(g.depots.reduce((n,p)=>n+p.stone,0)+g.units.reduce((n,x)=>n+E.carriedStone(x),0),5);
  assert.equal(E.toolCount(d,'hunting'),0);E.decode(E.encode(g),catalog);
 });
+
+test('0.55 C1-C4: queued crafting accumulates in internal storage, pauses at capacity, artisan delivers and resumes',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;
+ for(const x of g.units){Object.assign(x.stats,{STR:30,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:80,hp:80});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[{x:20,y:10},{x:20,y:12},{x:20,y:14},{x:22,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];Object.assign(d,{wood:50,stone:5,fiber:20});
+ assert.equal(E.startBuildGroup(g,[v],def,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',300);
+ u.skills.craft=E.CONFIG.craftMin;assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));
+ for(let i=0;i<5;i++)assert.equal(E.startCraft(g,b,'boats'),'');
+ assert.equal(b.craftQueue.length,4);assert.equal(E.startCraft(g,b,'nets'),'');assert(E.removeCraftOrder(b,4));assert.equal(b.craftQueue.length,4);
+ assert.equal(E.assignCraftHauler(g,b,v,w,'inputs'),'');
+ until(g,w,()=>E.toolCount(b,'boats')===4&&b.craftJob?.wood===5&&b.craftJob.fiber===2&&u.inside===b.id,800,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(E.craftStockWeight(b),E.craftStockCapacity(b));assert.equal(E.toolCount(d,'boats'),0);assert.equal(b.craftJob.progress,0);
+ for(let i=0;i<200;i++)E.tick(g,.05,w,i*50);assert.equal(b.craftJob.progress,0);assert.equal(E.toolCount(b,'boats'),4);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ E.stopOrder(g,v);assert.equal(E.selfDeliverCraft(g,b,u,w),'');
+ until(g,w,()=>E.toolCount(d,'boats')===4&&u.inside===b.id&&b.managerId===u.id,600,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(E.toolCount(b,'boats'),0);assert.equal(E.toolCount(u,'boats'),0);
+ assert.equal(E.assignCraftHauler(g,b,v,w,'outputs'),'');until(g,w,()=>E.toolCount(d,'boats')===5,300,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(d.wood,20);assert.equal(d.fiber,10);assert.equal(b.craftJob,undefined);assert.equal(E.toolCount(b,'boats'),0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
