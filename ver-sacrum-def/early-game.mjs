@@ -354,8 +354,8 @@ export function updateFauna(game,seconds,world){
 }
 function huntPlan(game,u,o,world){
  const a=game.fauna.find(a=>a.id===o.animal);
- if(!a?.count||!freeLoad(u,'food')){
-  if(carriedFood(u)>0&&sendDeposit(game,u,o,world))return true;
+ if(!a?.count||freeLoad(u,'food')<CONFIG.huntFood){
+  if(CARGO.some(r=>carryAmount(u,r)>0)&&sendDeposit(game,u,o,world))return true;
   u.order=null;return false;
  }
  const points=candidatePoints(a,2.2).filter(p=>distance(p,a)<=3),path=freeApproach(game,u,points,world);
@@ -374,18 +374,20 @@ export function requestRation(game,u,d,world){
  stopOrder(game,u);u.order={type:'ration',depot:d.id,path};return '';
 }
 export function deliverRations(game,u,b,world){
- if(!game.foodEnabled||!availableWorker(u)||busyBuilder(u)||!game.buildings.includes(b)||b.status!=='complete'||isTotem(b))return 'Serve un giovane disponibile e un edificio abitabile';
+ if(!game.foodEnabled||!availableWorker(u)||busyBuilder(u)||!game.buildings.includes(b)||b.status!=='complete'||isTotem(b)||carryingCapacity(u)-toolWeight(u)<1)return 'Serve un giovane disponibile e un edificio abitabile';
  stopOrder(game,u);u.order={type:'food-delivery',building:b.id,path:[],phase:'waiting'};foodDeliveryPlan(game,u,u.order,world);return '';
 }
 function foodDeliveryPlan(game,u,o,world){
  const b=game.buildings.find(b=>b.id===o.building);
  if(!b){u.order=null;return}
  if(carriedFood(u)>0){const path=freeApproach(game,u,world.access(b),world);if(path){Object.assign(o,{phase:'delivery',path});return}}
- else if(freeLoad(u,'food')>0){for(const d of [...game.depots].filter(d=>(d.food??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){const path=depotPath(game,u,d,world);if(path){Object.assign(o,{phase:'pickup',depot:d.id,path});return}}}
+ else if(!freeLoad(u,'food')){const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return}}
+ else {for(const d of [...game.depots].filter(d=>(d.food??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){const path=depotPath(game,u,d,world);if(path){Object.assign(o,{phase:'pickup',depot:d.id,path});return}}}
  Object.assign(o,{phase:'waiting',path:[],retry:1});
 }
 function foodDeliveryTick(game,u,o,seconds,world,events){
  if(o.phase==='waiting'){o.retry=Math.max(0,(o.retry??0)-seconds);if(o.retry>0)return}
+ if(o.phase==='unload'){const d=game.depots.find(d=>d.id===o.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6)unload(game,u,d,false)}
  if(o.phase==='pickup'){const d=game.depots.find(d=>d.id===o.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),4);d.food=(d.food??0)-n;u.carriedFood+=n}}
  if(o.phase==='delivery'){const b=game.buildings.find(b=>b.id===o.building);if(b&&world.access(b).some(p=>distance(p,u)<.01)&&carriedFood(u)){b.food=(b.food??0)+carriedFood(u);u.carriedFood=0;u.order=null;events.push(u.name+': razioni consegnate');return}}
  foodDeliveryPlan(game,u,o,world);
@@ -398,7 +400,7 @@ function nutritionTick(game,u,seconds,events){
   if(carriedFood(u)>0){u.carriedFood--;u.hunger=Math.max(0,u.hunger-CONFIG.rationRelief);events.push(u.name+': consuma una razione')}
   else if((b?.food??0)>0){b.food--;u.hunger=Math.max(0,u.hunger-CONFIG.rationRelief);events.push(u.name+': consuma una razione nell’edificio')}
  }
- return old!==u.hunger;
+ return Math.floor(old)!==Math.floor(u.hunger);
 }
 function returnMaterials(game,job){
  if(!job.materials)return;
@@ -1047,7 +1049,7 @@ export function decode(raw,catalog){
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
    if(o.type==='hunt'&&(!g.foodEnabled||!toolCount(u,'hunting')||!g.fauna.some(a=>a.id===o.animal)||!['hunt','deposit'].includes(o.phase)||!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.huntSeconds||o.phase==='deposit'&&!g.depots.some(d=>d.id===o.depot)))throw Error('Caccia non valida');
    if(o.type==='ration'&&(!g.foodEnabled||!g.depots.some(d=>d.id===o.depot)))throw Error('Razione non valida');
-   if(o.type==='food-delivery'&&(!g.foodEnabled||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b))||!['waiting','pickup','delivery'].includes(o.phase)||o.phase==='pickup'&&!g.depots.some(d=>d.id===o.depot)))throw Error('Consegna razioni non valida');
+   if(o.type==='food-delivery'&&(!g.foodEnabled||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b))||!['waiting','pickup','delivery','unload'].includes(o.phase)||['pickup','unload'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Consegna razioni non valida');
    if(o.type==='craft-return'&&(!g.logistics||!isArtisan(u)||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isHousing(b)&&!isTotem(b))))throw Error('Rientro artigiano non valido');
    if(o.type==='craft-haul'&&(!g.logistics||!g.buildings.some(b=>b.id===o.building&&b.craftHaulerId===u.id)||!['waiting','pickup','delivery','unload','output','external'].includes(o.phase)||!['both','inputs','outputs'].includes(o.mode)||o.phase==='pickup'&&!MATERIALS.includes(o.resource)||['pickup','unload','external'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Trasporto artigianale non valido');
    if(['practice','tool-pickup'].includes(o.type)&&(!g.logistics||!g.depots.some(d=>d.id===o.depot)||(o.type==='practice'&&(!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.practiceSeconds))||(o.type==='tool-pickup'&&!Object.hasOwn(RECIPES,o.item))))throw Error('Ordine artigianale non valido');
