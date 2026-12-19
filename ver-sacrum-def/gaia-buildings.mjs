@@ -12,6 +12,9 @@ export const sizes=[{id:'small',name:'Piccolo',w:1,h:1},{id:'medium',name:'Medio
 export const qualities=[{id:'basic',name:'Economico'},{id:'standard',name:'Normale'},{id:'rich',name:'Ricco'}];
 export const wallMaterials=[{id:'clay',name:'Intreccio e argilla'},{id:'timber',name:'Legno'},{id:'stone',name:'Pietra a secco'}];
 export const genericCatalog=sizes.flatMap(s=>qualities.flatMap(q=>wallMaterials.map(m=>({id:'generic-'+s.id+'-'+q.id+'-'+m.id,name:s.name+' · '+q.name+' · '+m.name,w:s.w,h:s.h,quality:q.id,wall:m.id,generic:true,desc:'Struttura polifunzionale'}))));
+// Preview-only dimension scale; retain legacy catalog IDs, sizes and meshes.
+export const earlySizes=[{id:'hut',name:'Piccolo',w:.5,h:.5},...sizes.map((s,i)=>({...s,name:['Medio','Grande','Epico'][i]}))];
+export const earlyGenericCatalog=earlySizes.flatMap(s=>qualities.flatMap(q=>wallMaterials.map(m=>({id:'generic-'+s.id+'-'+q.id+'-'+m.id,name:s.name+' · '+q.name+' · '+m.name,w:s.w,h:s.h,quality:q.id,wall:m.id,generic:true,micro:s.id==='hut',desc:'Struttura polifunzionale'}))));
 export const specialCatalog=[{id:'watchtower',name:'Torre di guardia',w:1,h:1,special:true,desc:'Struttura speciale in legno'}];
 export const housingDefinition={id:'housing-lot',name:'Lotto residenziale',w:1,h:1,housing:true,desc:'Quattro spazi per capanne, migliorabili individualmente'};
 export const catalog=[...legacyCatalog,...genericCatalog,...specialCatalog,housingDefinition];
@@ -21,13 +24,13 @@ export const uses=[['none','Nessuna'],['home','Abitazione'],['store','Deposito']
 const C=Math.SQRT1_2;
 export const toGrid=(x,y)=>[(x+y)*C/5,(y-x)*C/5];
 export const toWorld=(a,b)=>[(a-b)*5*C,(a+b)*5*C];
-export function footprint(def,x,y){const [a,b]=toGrid(x,y);return {a:Math.floor(a-def.w/2+.5),b:Math.floor(b-def.h/2+.5)}}
-export function cells(def,a,b){const out=[];for(let i=0;i<def.w;i++)for(let j=0;j<def.h;j++)out.push([a+i,b+j]);return out}
-export function validate(def,a,b,occupied,terrain){
- const reasons=new Set();for(const [i,j] of cells(def,a,b)){
+export function footprint(def,x,y){const [a,b]=toGrid(x,y),step=def.micro?.5:1;return {a:Math.floor((a-def.w/2)/step+.5)*step,b:Math.floor((b-def.h/2)/step+.5)*step}}
+export function cells(def,a,b,step=1){const out=[];for(let i=0;i<def.w;i+=step)for(let j=0;j<def.h;j+=step)out.push([a+i,b+j]);return out}
+export function validate(def,a,b,occupied,terrain,step=1){
+ const reasons=new Set();for(const [i,j] of cells(def,a,b,step)){
  if(occupied.has(i+':'+j))reasons.add('Lotto già occupato');
  for(const [u,v] of [[.5,.5],[.05,.05],[.95,.05],[.05,.95],[.95,.95]]){
- const s=terrain(...toWorld(i+u,j+v));if(!s.code){reasons.add('Dati geografici assenti');continue}if(s.build)continue;
+ const s=terrain(...toWorld(i+u*step,j+v*step));if(!s.code){reasons.add('Dati geografici assenti');continue}if(s.build)continue;
  const why=[];if(s.water)why.push('Acqua o fiume');if(s.river?.bank)why.push('Sponda fluviale');if(s.forest)why.push('Bosco');if(s.code===35)why.push('Zona umida');if(s.code===32)why.push('Terreno roccioso');if(s.kind==='Scogliera'||s.kind==='Dirupo')why.push(s.kind);if(s.height>=1500)why.push('Altitudine '+Math.round(s.height)+' m (limite 1500 m)');if(s.slope>=(s.buildSlopeLimit??8))why.push('Pendenza '+s.slope.toFixed(1)+'% (richiesta inferiore a '+(s.buildSlopeLimit??8)+'%)');if(!why.length)why.push('Terreno non edificabile: codice '+s.code);
  for(const reason of why)reasons.add(reason);
  }}return [...reasons].join(' · ');
@@ -36,9 +39,9 @@ export function validate(def,a,b,occupied,terrain){
  // Early-game levelling: physical metres, independent of camera tilt/zoom.
 export const FOUNDATION_RULES=Object.freeze({maxSlope:25,maxRelief:2,embed:.35,cap:.10,clearance:.08});
 // The open plaza follows terrain rather than receiving a stone foundation.
-export function validateTotem(def,a,b,occupied,terrain){
+export function validateTotem(def,a,b,occupied,terrain,step=1){
  if(def.w!==2||def.h!==2||!Number.isSafeInteger(a)||!Number.isSafeInteger(b))return 'Lotto totem non valido (2×2)';
- for(const [i,j] of cells(def,a,b))if(occupied.has(i+':'+j))return 'Lotto già occupato';
+ for(const [i,j] of cells(def,a,b,step))if(occupied.has(i+':'+j))return 'Lotto già occupato';
  for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){
   const t=terrain(...toWorld(a+i/4,b+j/4));
   if(!t?.code||t.local===false)return 'Dati geografici locali assenti';
@@ -58,12 +61,12 @@ export function foundationLayout(profile,vertical=1){
  const r=FOUNDATION_RULES,depth=Math.max(r.embed,profile.relief*vertical+r.embed);
  return {depth,center:-r.cap-depth/2,capCenter:-r.cap/2,top:profile.max};
 }
-export function validateLevelled(def,a,b,occupied,terrain,heightAt){
+export function validateLevelled(def,a,b,occupied,terrain,heightAt,step=1){
  const reason=validate(def,a,b,occupied,(x,y)=>{
   const s=terrain(x,y);
   const build=!!s.code&&s.walk&&!s.water&&!s.river?.bank&&!s.forest&&s.code!==35&&s.code!==32&&s.kind!=='Scogliera'&&s.kind!=='Dirupo'&&s.height<1500&&Number.isFinite(s.slope)&&s.slope<FOUNDATION_RULES.maxSlope;
   return {...s,build,buildSlopeLimit:FOUNDATION_RULES.maxSlope};
- });
+ },step);
  if(reason)return reason;
  const profile=foundationProfile(def,a,b,heightAt);
  if(!profile)return 'Quote del terreno non disponibili';
@@ -103,6 +106,7 @@ diffuseColor.rgb*=mix(0.92,clamp(tone,0.55,1.12),vsDetail);
  return mat;
 }
 export function model(T,def,ghost=false,huts=[1,0,0,0]){
+ if(def.micro)return microModel(T,def,ghost);
  if(def.totem)return totemModel(T,ghost);
  if(def.housing)return housingModel(T,ghost,huts);
  if(def.generic||def.special)return genericModel(T,def,ghost);
@@ -201,4 +205,17 @@ function totemModel(T,ghost){
  for(const y of [.5,1.18,1.98,2.5])add(new T.CylinderGeometry(.31,.31,.11,8),band,y);
  add(new T.CylinderGeometry(.19,.31,.27,8),wood,2.785);
  group.userData.materials=[earth,wood,band];return group;
+}
+
+function microModel(T,def,ghost){
+ const group=new T.Group(),mats=[],q=qualities.findIndex(v=>v.id===def.quality);
+ // Match the footprint and height of a level-1 residential hut, but keep a distinct neutral building.
+ const wall=buildingMaterial(T,{timber:[0x796044,0x927453,0xa38862],clay:[0x987653,0xb09270,0xc0a480],stone:[0x858073,0x999385,0xada597]}[def.wall][q],{timber:'board',clay:'clay',stone:'stone'}[def.wall],ghost);
+ const roof=buildingMaterial(T,[0x777b4c,0xa88d54,0xb49b61][q],'cone',ghost);
+ const door=buildingMaterial(T,0x4c3b2b,'wood',ghost);mats.push(wall,roof,door);
+ const mesh=(geo,mat,x,y,z)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);group.add(o)};
+ mesh(new T.CylinderGeometry(.79*.94,.79,1.02,12),wall,0,.51,0);
+ mesh(new T.ConeGeometry(.92,.76,14),roof,0,1.40,0);
+ mesh(new T.BoxGeometry(.46,.90,.08),door,0,.45,.79*.98);
+ group.userData.materials=mats;return group;
 }
