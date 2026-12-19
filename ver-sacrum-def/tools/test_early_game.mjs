@@ -682,3 +682,36 @@ test('0.49: small neutral hut is supplied physically, completed, enterable and n
  assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));assert.deepEqual(E.decode(E.encode(g),defs),g);
  assert(E.exitBuilding(g,u,b,w));assert.equal(u.inside,null);
 });
+
+test('0.50: agility, mixed load, road bonus and actual walking speed',()=>{
+ const make=(a,wood,stone)=>({x:0,y:0,stats:{AGI:a,STR:30},carriedWood:wood,carriedStone:stone,order:{path:[{x:30,y:0}]}});
+ const slow=make(20,0,0),fast=make(50,0,0),loaded=make(50,2,2),road=make(50,2,2);
+ const w={walk:()=>true,segment:()=>true};
+ assert(E.unitSpeed(fast)>E.unitSpeed(slow));assert.equal(E.carriedWeight(loaded),6);assert.equal(E.loadFraction(loaded),1);
+ for(const u of [slow,fast,loaded])E.advance(u,1,w);
+ E.advance(road,1,{...w,road:()=>true});
+ assert(fast.x>slow.x);assert(loaded.x<fast.x);assert(Math.abs(road.x-loaded.x*E.CONFIG.pathBonus)<1e-6);
+});
+test('0.51: stone trips use a shared weight limit and a separate resource zone, including rest and save',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:20,AGI:35});Object.assign(u,{stamina:20,maxHp:40,hp:40});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const d=g.depots[0];
+ const target={kind:'stone',x:12,y:15};assert(E.gatherOrder(g,u,target,w,0));
+ let rest=false,loaded=false;
+ for(let i=0;i<20000&&(u.order||u.resting);i++){E.tick(g,.05,w,i*50);assert(E.carriedWeight(u)<=E.carryingCapacity(u));rest||=u.resting;loaded||=u.carriedStone>0;if(i%100===0)assert.deepEqual(E.decode(E.encode(g),catalog),g)}
+ assert(loaded);assert(rest);assert.equal(d.stone,20);assert.equal(d.wood,0);assert.equal(u.carriedStone,0);assert(u.skills.stone>0);
+ assert.equal(g.zones[E.zoneKey(12,15,'stone')].left,0);assert.equal(E.zoneLeft(g,E.zoneKey(12,15),0),20);
+});
+test('0.51: builder carrying only stone unloads it before fetching required wood, old saves migrate',()=>{
+ const g=E.createGame(6,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:50,AGI:35});Object.assign(u,{stamina:50,maxHp:70,hp:70,carriedStone:2});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=5;
+ assert.equal(E.startBuildGroup(g,[u],def,5,0,w),'');const b=g.buildings[0];assert.equal(u.order.phase,'unload');
+ until(g,w,()=>b.status==='complete',400,20,()=>{assert(E.carriedWeight(u)<=E.carryingCapacity(u));if(b.materials<b.cost)assert.equal(b.progress,0)});
+ assert.equal(g.depots[0].stone,2);assert.equal(g.depots[0].wood+u.carriedWood,0);assert.equal(b.materials,5);
+ const old=JSON.parse(E.encode(g));delete old.units[0].stats.AGI;delete old.units[0].skills.stone;delete old.units[0].carriedStone;delete old.depots[0].stone;
+ const restored=E.decode(JSON.stringify(old),catalog);assert.equal(restored.units[0].stats.AGI,35);assert.equal(restored.units[0].carriedStone,0);assert.equal(restored.depots[0].stone,0);
+ restored.units[0].carriedStone=3;assert.throws(()=>E.decode(E.encode(restored),catalog));
+});
