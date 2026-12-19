@@ -151,5 +151,8 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-12 — Prime coltivazioni 0.59
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione autorizzata
+- Stato: Integrata — PR #138, deploy #50470220449 success; QA browser residua
 - A4 e T3 residua: sementi, semina con attrezzi, maturazione, raccolta con ceste, risemina e logistica. Ramo cloud/ver-sacrum-farms-059. 72/72 fixture JS, sintassi/DOM verificati; QA reale aperta. Ricette/tempi/resi provvisori. Tasse/lealtà ancora senza regole, non dichiarare concluse. Codex sospeso.
+
+
+**Esito VS-12:** 0.59 — PR #138 integrata in main (`2288e05f74c7e8b6922e49e8960fd8a2a0c8fe6d`); deploy Pages #50470220449 concluso con successo. Suite logica 72/72 tramite adapter JS; sintassi e riferimenti DOM verificati. Browser/mobile e Node nativo non verificati. Parametri agricoli provvisori; tasse/lealtà non definite, navigazione/varo reale, bilanciamento e rifiniture ancora aperti.
