@@ -176,7 +176,7 @@ const carryKey=r=>({wood:'carriedWood',stone:'carriedStone',fiber:'carriedFiber'
 const carryAmount=(u,r)=>u[carryKey(r)]??0;
 function addCarry(u,r,n){u[carryKey(r)]=carryAmount(u,r)+n}
 function addTool(o,id,n){o.tools??={};o.tools[id]=(o.tools[id]??0)+n;if(!o.tools[id])delete o.tools[id];if(!Object.keys(o.tools).length)delete o.tools}
-function unload(game,u,d){for(const r of MATERIALS){const n=carryAmount(u,r);if(n||r!=='fiber')d[r]=(d[r]??0)+n;u[carryKey(r)]=0}for(const id of Object.keys(u.tools??{})){addTool(d,id,toolCount(u,id));addTool(u,id,-toolCount(u,id))}}
+function unload(game,u,d,includeTools=true){for(const r of MATERIALS){const n=carryAmount(u,r);if(n||r!=='fiber')d[r]=(d[r]??0)+n;u[carryKey(r)]=0}if(includeTools)for(const id of Object.keys(u.tools??{})){addTool(d,id,toolCount(u,id));addTool(u,id,-toolCount(u,id))}}
 export const storedWood=g=>(g.depots||[]).reduce((n,d)=>n+d.wood,0);
 export function createDepot(game,units,target,world){
  if(!game.logistics||!Number.isFinite(target.x)||!Number.isFinite(target.y))return 'Punto non valido';
@@ -305,10 +305,10 @@ function sendDeposit(game,u,o,world){
 function gatherLeg(game,u,o,world,now,events){
  const resource=resourceOf(o);
  if(zoneLeft(game,zoneKey(o.target.x,o.target.y,resource),now)<=0){
-  if(carriedWeight(u)&&sendDeposit(game,u,o,world)){o.finishAfterDeposit=true;return true}
+  if(MATERIALS.some(r=>carryAmount(u,r)>0)&&sendDeposit(game,u,o,world)){o.finishAfterDeposit=true;return true}
   stopGather(u,'zona esaurita',events);return false;
  }
- if(!freeLoad(u,resource)){if(sendDeposit(game,u,o,world))return true;stopGather(u,'carico pieno, deposito non raggiungibile',events);return false}
+ if(!freeLoad(u,resource)){if(carryingCapacity(u)-toolWeight(u)>=weightOf(resource)&&sendDeposit(game,u,o,world))return true;stopGather(u,'carico pieno, deposito non raggiungibile',events);return false}
  const path=gatherPath(game,u,o.target,world,resource);
  if(!path){stopGather(u,'risorsa non raggiungibile',events);return false}
  o.phase='forest';o.path=path;o.target={...path.at(-1)};return true;
@@ -541,13 +541,13 @@ export function zoneKey(x,y,resource='wood'){return (resource==='wood'?'':resour
 export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until>now?z.left:CONFIG.zoneCapacity}
 export function gatherOrder(game,u,target,world,now){
  const resource=target.kind==='stone'?'stone':target.kind==='fiber'?'fiber':'wood';
- if(resource!=='wood'&&(!game.logistics||carryingCapacity(u)<weightOf(resource)))return false;
+ if(resource!=='wood'&&!game.logistics||game.logistics&&carryingCapacity(u)-toolWeight(u)<weightOf(resource))return false;
  if(u.inside||u.resting||u.stamina<=0||!resourceAt(world,resource,target.x,target.y)||zoneLeft(game,zoneKey(target.x,target.y,resource),now)<=0)return false;
  const path=gatherPath(game,u,target,world,resource);if(!path)return false;
  const found=game.logistics?findDepot(game,{...u,...path.at(-1)},world):null;
  if(game.logistics&&!found)return false;
  stopOrder(game,u);u.order={type:'gather',path,target:{...path.at(-1)},remaining:CONFIG.gatherSeconds,cycles:0};
- if(game.logistics){if(resource!=='wood')u.order.resource=resource;u.order.phase='forest';u.order.depot=found.d.id;if(!freeLoad(u,resource))sendDeposit(game,u,u.order,world)}return true;
+ if(game.logistics){if(resource!=='wood')u.order.resource=resource;u.order.phase='forest';u.order.depot=found.d.id;if(!freeLoad(u,resource)&&!sendDeposit(game,u,u.order,world)){u.order=null;return false}}return true;
 }
 // Leaving a site and demolishing a site are distinct operations.
 export function cancelSite(game,b){
@@ -758,7 +758,7 @@ export function tick(game,seconds,world,now=Date.now()){
    if(game.logistics&&order.phase==='deposit'){
     const d=game.depots.find(d=>d.id===order.depot);
     if(!d||distance(u,d)>CONFIG.depotRadius+1e-6){if(!sendDeposit(game,u,order,world))stopGather(u,'deposito non raggiungibile',events)}
-    else{unload(game,u,d);events.push(u.name+': risorse depositate');if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events)}
+    else{unload(game,u,d,false);events.push(u.name+': risorse depositate');if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events)}
     continue;
    }
    if(game.logistics&&(zoneLeft(game,zoneKey(order.target.x,order.target.y,resource),now)<=0||!freeLoad(u,resource))){gatherLeg(game,u,order,world,now,events);continue}
