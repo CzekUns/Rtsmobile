@@ -289,3 +289,7 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Prosecuzione autorizzata; base 56f1505710046c84c5f0886cbd5e78fd48033acd, ramo cloud/ver-sacrum-farms-059. A4 e T3 residua: sementi selvatiche, campo, attrezzi agricoli e ceste, raccolta e risemina.
 - early-game.mjs e60aface, 43a274fe, be54fe5f: nuova risorsa sementi, campo 1×1 percorribile ma riservato, ordini e prelievi fisici, semina, crescita, raccolta, risemina, stop/rest/save; rifiuto sovrapposizioni. gaia-early-preview.mjs fe51a826, 7462c292: comandi, pannelli, filari e terreno in cache; early-preview.html 48fbaa04. tools/test_early_game.mjs 2aaaa48b: 2 fixture. Parametri temporanei 1 semente, 10 s lavoro, 90 s crescita, 6 razioni/2 sementi, raccolta 4 s. Non specie o rendimenti storici; niente offline.
 - Test 72/72 via adattatore JS, smoke ciclo completo e risemina; sintassi/DOM verificati. Non eseguiti browser, Node nativo, telefono; vecchio agriculture.js non disponibile nel percorso provato (404), non importato. Restano regole tasse/lealtà, bilanciamento, rifiniture e QA reale. Nessuna riattivazione Codex.
+
+
+### Checkpoint Cloud — 0.59
+0.59 — PR #138 integrata in main (`2288e05f74c7e8b6922e49e8960fd8a2a0c8fe6d`); deploy Pages #50470220449 concluso con successo. Suite logica 72/72 tramite adapter JS; sintassi e riferimenti DOM verificati. Browser/mobile e Node nativo non verificati. Parametri agricoli provvisori; tasse/lealtà non definite, navigazione/varo reale, bilanciamento e rifiniture ancora aperti.
