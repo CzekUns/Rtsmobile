@@ -10,8 +10,8 @@ Questo file è la memoria di progetto, non un incarico a implementare tutto. Leg
 - Riferimenti: Seven Kingdoms Mobile (CzekUns/sevenkindomsmobile, anche mod) soprattutto per dinamica di selezione, ordini contestuali, gruppi, villaggi e individui riconoscibili; Age of Empires come riferimento estetico desiderato per i villager futuri. Non copiare asset altrui né sostituire i manichini provvisori senza incarico. Il wrapper mobile Seven Kingdoms è stato letto; l'algoritmo nativo moddato non è stato verificato.
 
 ## 2. Quale versione modificare (IMPORTANTE)
-- Base condivisa per i nuovi lavori: main, 0.59, PR #138 integrata; deploy #50470220449 success.
-- Link preview: https://czekuns.github.io/Rtsmobile/ver-sacrum-def/early-preview.html?v=059
+- Base condivisa per i nuovi lavori: main, 0.60 integrata con PR #139, merge 2ee5a22c3c0ba4e28766a5518b16ffa131beeba3. Deploy Pages #50474713743 non ancora confermato.
+- Link preview: https://czekuns.github.io/Rtsmobile/ver-sacrum-def/early-preview.html?v=060 (dopo deploy riuscito).
 - Entry point attivo su main: early-preview.html -> gaia-early-preview.mjs. gaia.html -> gaia-engine.mjs su main conserva il precedente sandbox geografico 0.33. index.html è il vecchio motore 2D. NON sviluppare il gameplay nel file sbagliato.
 - Branch storico early-game-p1-p6, PR #127 https://github.com/CzekUns/Rtsmobile/pull/127 : contiene l'implementazione equivalente nell'entry point gaia.html -> gaia-engine.mjs, oltre ai test e al registro storico. Finora i cambiamenti di gameplay venivano riportati in entrambi i percorsi. Non fare merge globale del branch alla cieca: si rischia di sostituire il sandbox mantenuto su main. Se si lavora sul ramo storico, indicare con precisione come la modifica raggiunge la preview pubblica; riconciliare prima di integrare.
 - Main è la fonte per la preview effettiva, non la cronologia della PR. Il nuovo registro condiviso è su main. Non mantenere registri divergenti per ogni agente.
@@ -210,3 +210,6 @@ Base main a3ab96e328e7d4bef9f7aa6b113791ace0522a28 (0.59 pubblicata), ramo cloud
 - Tutti i coefficienti e la rappresentazione del tributo sono ipotesi dell'orchestratore, esplicitamente modificabili dopo prova del progettista. Le specifiche di amministrazione avanzata, residenza/cittadinanza e scopi della riserva restano aperte.
 - Test: 75/75 fixture via adattatore JavaScript (72 precedenti +3 nuove), include fondazione reale prima di attivare amministrazione, confini anche sui bordi, conservazione risorse, cooldown, sblocco, indisponibilità al prelievo, andamento lealtà, escursioni, migrazione e rifiuto save corrotti. Sintassi preview e riferimenti DOM PASS; non Node nativo, browser su mappa reale o smartphone. Legacy invariato.
 - Prossimo blocco: QA consolidata, navigazione/varo reale, capacità di stoccaggio e distribuzione alimentare, bilanciamento e rifiniture ancora aperti. Nessuna riattivazione Codex.
+
+### Checkpoint Cloud — 0.60
+0.60 — PR #139 integrata in main (`2ee5a22c3c0ba4e28766a5518b16ffa131beeba3`); deploy Pages #50474713743 non ancora confermato. 75/75 fixture via adattatore JavaScript, sintassi e riferimenti DOM verificati. Node nativo, browser su mappa reale e smartphone non verificati. Tributo e lealtà prototipali, nessuna tassazione personale, sanzione o moneta; QA, bilanciamento, capienze, navigazione/varo reale e rifiniture ancora aperti. Codex sospeso.
