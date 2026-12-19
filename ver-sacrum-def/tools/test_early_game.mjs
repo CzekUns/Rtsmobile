@@ -1065,3 +1065,47 @@ test('0.61: tribute reserves occupy capacity and release does not create free sp
  assert.equal(E.releaseTribute(g,d),10);assert.equal(E.depotSpace(g,d),0);assert.equal(E.depotWeight(d),50);
  d.food--;until(g,w,()=>!u.order&&!u.resting,120);assert.equal(E.depotWeight(d),50);assert.equal(d.wood,1);assert.deepEqual(E.decode(E.encode(g),defs),g);
 });
+
+function distributionFixture(count=3){
+ const {g,w,d}=storageFixture(count);E.enableFood(g);
+ const home=catalog.find(d=>d.id===E.HOUSING_ID),u=g.units.at(-1);d.wood=10;
+ assert.equal(E.startBuildGroup(g,[u],home,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',200);
+ E.enableFoodDistribution(g);for(const v of g.units){v.hunger=0;E.setAutoRations(g,v,false)}
+ return {g,w,d,b};
+}
+test('0.62: assigned courier repeatedly replenishes occupied buildings, preserves capacity and physical stock',()=>{
+ const {g,w,d,b}=distributionFixture(),[resident,courier,worker]=g.units;
+ assert(E.finishEnter(resident,b));assert(E.setFoodCourier(g,courier,true));d.food=12;
+ assert(E.gatherOrder(g,worker,{kind:'wood',x:10,y:15},w,0));assert(E.setFoodCourier(g,worker,true));const manual=worker.order;
+ let consumed=0,delivered=false;
+ const run=(limit,done)=>{for(let i=0;i<limit;i++){const r=E.tick(g,.05,w,i*50);consumed+=r.events.filter(e=>e.includes('consuma una razione')).length;assert.equal(d.food+(b.food??0)+g.units.reduce((n,v)=>n+E.carriedFood(v),0)+consumed,12);if(b.food===2)delivered=true;assert((b.food??0)<=2);assert(E.carriedWeight(courier)<=E.carryingCapacity(courier));if(i%50===0)assert.deepEqual(E.decode(E.encode(g),catalog),g);if(done())return}throw Error('delivery timed out')};
+ run(3000,()=>delivered);assert.equal(d.food,10);assert.equal(worker.order,manual);
+ resident.hunger=80;run(3000,()=>consumed>=2&&b.food===2);
+ assert.equal(E.distributionSummary(g).need,0);assert(E.setFoodCourier(g,courier,false));assert(!courier.foodCourier);
+});
+test('0.62: two couriers avoid duplicate targets, prioritize hunger, and retain cargo on cancellation',()=>{
+ const {g,w,d,b}=distributionFixture(4),[a,c,u,v]=g.units;d.food=10;
+ const second={...JSON.parse(JSON.stringify(b)),id:'b2',a:b.a+1,huts:[1,0,0,0],occupants:[],housingJob:null};g.buildings.push(second);g.nextBuilding=3;
+ assert(E.finishEnter(a,b));assert(E.finishEnter(c,second));a.hunger=15;c.hunger=95;assert(E.setFoodCourier(g,u,true));assert(E.setFoodCourier(g,v,true));
+ E.dispatchFood(g,2,w);assert.equal(u.order.building,second.id);assert.equal(v.order.building,b.id);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ until(g,w,()=>E.carriedFood(u)>0,80,20,()=>{assert.equal(E.carriedFood(a),0)});
+ const cargo=E.carriedFood(u);assert(E.setFoodCourier(g,u,false));assert.equal(u.order,null);assert.equal(E.carriedFood(u),cargo);
+});
+test('0.62: idle personal ration pickup is optional and does not interrupt an explicit job',()=>{
+ const {g,w,d}=storageFixture(2),[u,v]=g.units;E.enableFood(g);E.enableFoodDistribution(g);d.food=6;u.hunger=80;v.hunger=80;
+ assert(E.gatherOrder(g,v,{kind:'wood',x:12,y:15},w,0));const explicit=v.order;
+ E.dispatchFood(g,2,w);assert.equal(u.order.type,'ration');assert.equal(v.order,explicit);
+ until(g,w,()=>!u.order&&u.hunger<40,100,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(d.food,4);assert(E.setAutoRations(g,u,false));u.hunger=100;E.dispatchFood(g,2,w);assert.equal(u.order,null);
+ const old=JSON.parse(E.encode(g));delete old.foodDistributionEnabled;delete old.units[0].autoRations;
+ const migrated=E.decode(JSON.stringify(old),catalog);assert(!migrated.foodDistributionEnabled);assert(E.enableFoodDistribution(migrated));assert.equal(migrated.depots[0].food,d.food);
+ const invalid=JSON.parse(E.encode(g));invalid.units[0].foodCourier='yes';assert.throws(()=>E.decode(JSON.stringify(invalid),catalog));
+});
+test('0.62: reserved tribute is never used for automatic rations or building deliveries',()=>{
+ const {g,u,v,w,depot:d,defs}=civicFixture();E.enableGovernance(g);E.enableStorage(g);E.enableFoodDistribution(g);
+ d.food=10;assert(E.setTributeRate(g,20));assert.equal(E.collectTribute(g).amount,2);d.food=0;u.hunger=80;v.hunger=80;
+ E.dispatchFood(g,2,w);assert.equal(u.order,null);assert.equal(v.order,null);assert.equal(d.reserveFood,2);
+ assert.equal(E.releaseTribute(g,d),2);E.dispatchFood(g,2,w);assert.equal(u.order.type,'ration');assert.equal(v.order.type,'ration');
+ assert.deepEqual(E.decode(E.encode(g),defs),g);
+});
