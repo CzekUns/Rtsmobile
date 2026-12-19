@@ -254,3 +254,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Prossimo passo: merge autorizzato dal progettista, deploy da verificare; consolidare QA, poi T1–T6 artigianato con decisioni mancanti su apprendimento e ricette, A1–A4, capienza magazzini, prestigio/speciali, tasse e loyalty.
 
 - Esito integrazione 0.52: PR #135 merge 28d640c9bf0b53d636e3174b33e8ad4fd6360015, header main 0.52 verificato; deploy #50466800881 inizialmente in coda. VS-04 recuperato nella versione cumulativa; Codex resta sospeso, prossimo blocco artigianato T1–T6 dopo definizione delle regole. Nessuna dichiarazione di completamento QA browser.
+
+### 2026-12-19 — ChatGPT (game design) — Coda di crafting e deposito interno
+- Incarico: registrare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §20 (860716be0cd160886848de95bd48b5606fefff02), EARLY_GAME_ROADMAP.md §16 C1–C4 (c8192a184e2dc839ca9ea0804584a6ae1cccedc7), README.me (8b6ea50e88e19d5a2c46163f356eaa88b359f02d), roadmap Cloud addendum M (dff914eccbeb393eb440fe2863aad26d8b01f4ed).
+- Decisioni: coda di produzione artigianale, output fisico nell'inventario interno del laboratorio, ritiro e consegna al deposito del villaggio dall'artigiano o altro villager incaricato. Capienza, sospensione/ripresa a pieno, input e regole degli ordini ancora da definire; sospensione a pieno proposta, non approvata. C1–C4 sequenza tecnica proposta.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
