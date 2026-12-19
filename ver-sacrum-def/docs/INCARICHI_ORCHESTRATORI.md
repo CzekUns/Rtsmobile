@@ -159,7 +159,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-13 — Amministrazione del villaggio 0.60
 - Assegnato a: Orchestratore Cloud
-- Stato: Integrata — PR #139, deploy non ancora confermato; QA residua
+- Stato: Integrata — PR #139, deploy completato con successo; QA residua
 - Ripresa dalla 0.59 già pubblicata, C5 verificata nel codice. Registro abitanti, lealtà e tributo in natura prototipali dal totem, riserva locale senza trasferimenti virtuali. Ramo cloud/ver-sacrum-governance-060. 75/75 fixture via adattatore JS, sintassi/DOM verificati; QA browser/mobile e Node nativo aperta. Valori e regole provvisori documentati, niente economia monetaria o sanzioni. Codex rimane sospeso.
 
-- Esito VS-13: PR #139 merged, 2ee5a22c3c0ba4e28766a5518b16ffa131beeba3, deploy #50474713743 non ancora confermato. 75/75 fixture JS; collaudo browser/mobile e bilanciamento ancora aperti. Non riattivare automaticamente Codex.
+- Esito VS-13: PR #139 merged, 2ee5a22c3c0ba4e28766a5518b16ffa131beeba3, deploy #50474713743 completato con successo. 75/75 fixture JS; collaudo browser/mobile e bilanciamento ancora aperti. Non riattivare automaticamente Codex.
