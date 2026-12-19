@@ -772,3 +772,20 @@ test('0.45 recovered: cooperative housing with physical mixed inventory, one del
  until(g,w,()=>!lot.housingJob,300,20,()=>{if(lot.housingJob&&lot.housingJob.materials<lot.housingJob.cost)assert.equal(lot.housingJob.progress,0);assert.equal(d.stone+g.units.reduce((n,u)=>n+u.carriedStone,0),3)});
  assert.equal(wood(),10);assert.equal(lot.huts[1],1);assert.deepEqual(E.decode(E.encode(g),catalog),g);
 });
+
+test('R4: completed side-adjacent housing tiles aggregate capacity, not diagonal or unfinished lots',()=>{
+ const {g,w,b}=completedHousing(3);
+ const lot=(id,a,c,status='complete')=>({...JSON.parse(JSON.stringify(b)),id,a,b:c,status,huts:[1,1,0,0],occupants:[],housingJob:null});
+ const adjacent=lot('b2',b.a+1,b.b),diagonal=lot('b3',b.a+2,b.b+1),site=lot('b4',b.a+2,b.b,'site');g.buildings.push(adjacent,diagonal,site);g.nextBuilding=5;
+ const [u,v]=g.units;assert(E.finishEnter(u,b));assert(E.finishEnter(v,adjacent));v.resting=true;v.stamina=0;
+ const complex=E.housingComplex(g,adjacent);assert.deepEqual(complex.tiles.map(t=>t.id),['b1','b2']);assert.equal(complex.capacity,3);assert.equal(complex.inhabitants.length,2);assert.deepEqual(complex.available.map(u=>u.id),[u.id]);assert.equal(complex.resting.length,1);
+ assert(!E.activateResident(g,v,w));assert(E.activateResident(g,u,w));assert.equal(u.inside,null);assert.equal(g.units.length,3);assert.equal(E.housingComplex(g,b).inhabitants.length,1);
+ assert.equal(E.housingComplex(g,diagonal).tiles.length,1);site.status='complete';assert.equal(E.housingComplex(g,b).tiles.length,4);
+});
+test('V4: provisional structure values depend on material and area, not prestige',()=>{
+ const pick=(size,q,m)=>earlyGenericCatalog.find(d=>d.id==='generic-'+size+'-'+q+'-'+m);
+ const micro=E.structuralStats(pick('hut','basic','timber')),medium=E.structuralStats(pick('small','basic','timber')),epic=E.structuralStats(pick('large','basic','timber')),stone=E.structuralStats(pick('small','basic','stone'));
+ assert.equal(micro.solidity,medium.solidity);assert.equal(micro.defense,medium.defense);assert.equal(medium.maxHp,4*micro.maxHp);assert.equal(epic.maxHp,4*medium.maxHp);
+ assert(stone.solidity>medium.solidity);assert(stone.defense>medium.defense);assert(stone.maxHp>medium.maxHp);
+ assert.deepEqual(E.structuralStats(pick('small','rich','timber')),medium);assert.equal(E.structuralStats(totemDefinition),null);
+});
