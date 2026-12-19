@@ -990,3 +990,57 @@ test('0.60: a new village receives civic state only at physical completion',()=>
  assert.equal(E.civicSummary(g).rate,0);assert.equal(E.civicSummary(g).members.length,1);
  assert.deepEqual(E.decode(E.encode(g),[...catalog,totemDefinition]),g);
 });
+
+function storageFixture(count=1){
+ const g=E.createGame(5,{x:10,y:10},land,count,true);E.enableStorage(g);
+ for(const u of g.units){Object.assign(u.stats,{STR:40,STA:50,AGI:35});Object.assign(u,{stamina:50,maxHp:90,hp:90});u.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,warehouseAllowed:()=>true,access:()=>[{x:20,y:10},{x:20,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,g.units,{x:12,y:10},w),'');return {g,w,d:g.depots[0]};
+}
+test('0.61: mixed-weight partial unloading reroutes to a second depot without losing cargo',()=>{
+ const {g,w,d}=storageFixture(),u=g.units[0];d.wood=47;u.carriedWood=2;u.carriedStone=1;u.tools={baskets:1};
+ assert.equal(E.createDepot(g,[u],{x:21,y:10},w),'');const other=g.depots[1];
+ assert.equal(E.depotWeight(d),47);assert.equal(E.depotCapacity(d),50);
+ E.execute(g,{type:'deposit',units:[u.id],target:{kind:'depot',id:d.id}},w);
+ until(g,w,()=>!u.order&&!u.resting,180,20,()=>{assert(E.depotWeight(d)<=50);assert(E.depotWeight(other)<=50);assert.equal(E.depotWeight(d)+E.depotWeight(other)+E.carriedWeight(u),52);E.decode(E.encode(g),catalog)});
+ assert.equal(d.wood,49);assert.equal(E.toolCount(d,'baskets'),1);assert.equal(other.stone,1);assert.equal(E.carriedWeight(u),0);
+});
+test('0.61: two deliveries compete safely for remaining space, wait and resume after stock withdrawal',()=>{
+ const {g,w,d}=storageFixture(2),[u,v]=g.units;d.wood=48;u.carriedWood=4;v.carriedStone=2;
+ E.execute(g,{type:'deposit',units:[u.id,v.id],target:{kind:'depot',id:d.id}},w);
+ until(g,w,()=>g.units.every(x=>x.order?.storageWait!==undefined),180,20,()=>{assert(E.depotWeight(d)<=50);assert.equal(E.depotWeight(d)+g.units.reduce((n,x)=>n+E.carriedWeight(x),0),56)});
+ assert.equal(E.depotWeight(d),50);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ d.wood-=8;until(g,w,()=>g.units.every(x=>!x.order&&!x.resting),180);
+ assert.equal(E.depotWeight(d),48);assert(g.units.every(x=>E.carriedWeight(x)===0));
+});
+test('0.61: gatherer pauses at a full depot, resumes and retains its basket',()=>{
+ const {g,w,d}=storageFixture(),u=g.units[0];d.wood=50;u.tools={baskets:1};
+ assert(E.gatherOrder(g,u,{kind:'fiber',x:12,y:15},w,0));
+ until(g,w,()=>u.order?.storageWait!==undefined,180);
+ assert(E.carriedFiber(u)>0);assert.equal(E.depotWeight(d),50);assert.equal(E.toolCount(u,'baskets'),1);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ assert.equal(E.createDepot(g,[u],{x:22,y:10},w),'');const other=g.depots[1];
+ until(g,w,()=>!u.order&&!u.resting,400,20,()=>{assert(E.depotWeight(d)<=50);assert(E.depotWeight(other)<=50);assert.equal(E.toolCount(u,'baskets'),1)});
+ assert.equal(other.fiber,20);assert.equal(E.carriedFiber(u),0);assert.equal(d.wood,50);
+});
+test('0.61: migrated surplus persists; upgrade tiers reserve physical material and cancel safely',()=>{
+ const {g,w,d}=storageFixture(),u=g.units[0];delete g.storageEnabled;d.wood=80;d.stone=10;
+ const old=E.decode(E.encode(g),catalog);assert.equal(E.depotWeight(old.depots[0]),100);assert(E.enableStorage(old));assert.equal(E.depotSpace(old,old.depots[0]),0);
+ assert.equal(E.startWarehouse(old,old.units[0],old.depots[0],w),'');const p=old.depots[0];assert.equal(E.depotWeight(p),100);
+ assert(E.cancelWarehouse(old,p));assert.equal(E.depotWeight(p),100);assert.equal(E.startWarehouse(old,old.units[0],p,w),'');
+ until(old,w,()=>p.warehouse,200);assert.equal(E.depotTier(p),1);assert.equal(E.depotCapacity(p),150);assert.equal(E.depotWeight(p),84);
+ p.wood=100;p.stone=20;assert.equal(E.startWarehouse(old,old.units[0],p,w),'');assert.equal(p.upgradeJob.targetTier,2);assert.equal(E.depotWeight(p),140);
+ until(old,w,()=>p.upgradeJob.progress>.1,120);E.stopOrder(old,old.units[0]);assert.deepEqual(E.decode(E.encode(old),catalog),old);
+ assert.equal(E.startWarehouse(old,old.units[0],p,w),'');until(old,w,()=>E.depotTier(p)===2,300);assert.equal(E.depotCapacity(p),500);assert.equal(E.depotWeight(p),108);
+ assert.deepEqual(E.decode(E.encode(old),catalog),old);
+ p.warehouseTier=5;assert.throws(()=>E.decode(E.encode(old),catalog));
+});
+test('0.61: output waiting for external storage is not duplicated and resumes when space is freed',()=>{
+ const {g,w,d}=storageFixture(2),[u,v]=g.units;d.wood=10;
+ assert.equal(E.startBuildGroup(g,[v],def,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',200);
+ u.skills.craft=E.CONFIG.craftMin;assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));b.tools={boats:1};
+ d.wood=50;assert.equal(E.assignCraftHauler(g,b,v,w,'outputs'),'');
+ until(g,w,()=>v.order?.phase==='waiting'&&E.toolCount(v,'boats')===1,150);
+ assert.equal(E.toolCount(b,'boats'),0);assert.equal(E.toolCount(d,'boats'),0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ d.wood-=4;until(g,w,()=>E.toolCount(d,'boats')===1,150);assert.equal(E.toolCount(v,'boats'),0);assert.equal(E.depotWeight(d),50);
+});
