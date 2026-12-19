@@ -861,3 +861,45 @@ test('0.55 C1-C4: queued crafting accumulates in internal storage, pauses at cap
  assert.equal(E.assignCraftHauler(g,b,v,w,'outputs'),'');until(g,w,()=>E.toolCount(d,'boats')===5,300,20,()=>E.decode(E.encode(g),catalog));
  assert.equal(d.wood,20);assert.equal(d.fiber,10);assert.equal(b.craftJob,undefined);assert.equal(E.toolCount(b,'boats'),0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
 });
+
+test('0.56: local habitat fauna is deterministic, moves, persists and never spawns in unsuitable terrain',()=>{
+ const make=()=>{const g=E.createGame(5,{x:10,y:10},land,1,true);E.enableFood(g);return g};
+ const a=make(),b=make(),w={walk:()=>true,segment:()=>true,faunaHabitat:()=> 'deer'};
+ E.updateFauna(a,.5,w);E.updateFauna(b,.5,w);assert.deepEqual(a.fauna,b.fauna);assert(a.fauna.length>0);
+ const group=a.fauna[0];Object.assign(a.units[0],{x:group.x,y:group.y});const p={x:group.x,y:group.y};
+ E.updateFauna(a,.5,w);assert(E.distance(group,p)>0);assert(a.fauna.every(x=>x.kind==='deer'&&x.count>=2&&x.count<=4));
+ group.count=0;const len=a.fauna.length;for(let i=0;i<20;i++)E.updateFauna(a,.5,w);assert.equal(group.count,0);assert.equal(a.fauna.filter(x=>x.id===group.id).length,1);assert(a.fauna.length>=len);
+ assert.deepEqual(E.decode(E.encode(a),catalog),a);
+ const c=make();E.updateFauna(c,.5,{...w,faunaHabitat:()=>null});assert.equal(c.fauna.length,0);
+});
+test('0.57: actual wild-food, shellfish and fishing deposits, hunting requires weapons, preserves tools',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;E.enableFood(g);
+ for(const x of g.units){Object.assign(x.stats,{STR:40,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:90,hp:90});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,wild:()=>true,fish:()=>true,shell:()=>true,access:()=>[{x:20,y:10},{x:20,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];
+ assert(!E.gatherOrder(g,u,{kind:'fish',x:12,y:15},w,0));assert(E.gatherOrder(g,u,{kind:'wild',x:12,y:15},w,0));
+ until(g,w,()=>!u.order&&!u.resting,300);assert.equal(d.food,20);assert(u.skills.forage>0);
+ const a={id:'f:0:0',kind:'boar',x:16,y:15,homeX:16,homeY:15,count:3,angle:0,turn:5,turns:0};g.fauna=[a];g.faunaCells={'0:0':true};
+ assert(!E.huntOrder(g,u,{id:a.id},w));u.tools={hunting:1};assert(E.huntOrder(g,u,{id:a.id},w));
+ until(g,w,()=>!u.order&&!u.resting,300,20,()=>{assert(E.carriedWeight(u)<=E.carryingCapacity(u));E.decode(E.encode(g),catalog)});
+ assert.equal(a.count,0);assert.equal(d.food,26);assert.equal(E.toolCount(u,'hunting'),1);assert(u.skills.hunt>0);
+ v.tools={nets:1};assert(!E.gatherOrder(g,v,{kind:'fish',x:12,y:15},w,0));v.tools.boats=1;
+ assert(E.gatherOrder(g,v,{kind:'fish',x:12,y:15},w,0));until(g,w,()=>!v.order&&!v.resting,400);
+ assert.equal(d.food,46);assert(v.skills.fish>0);assert.equal(E.toolCount(v,'nets'),1);assert.equal(E.toolCount(v,'boats'),1);
+ // Use a fresh unit's hunger for the shellfish check; independent depletion.
+ u.hunger=0;assert(E.gatherOrder(g,u,{kind:'shell',x:12,y:15},w,0));until(g,w,()=>!u.order&&!u.resting,300);
+ assert.equal(d.food,66);assert.equal(g.zones[E.zoneKey(12,15,'shell')].left,0);assert.equal(g.wood,0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('0.58: ration transport to residents and personal consumption are local; hunger is nonlethal',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;E.enableFood(g);
+ for(const x of g.units){Object.assign(x.stats,{STR:40,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:90,hp:90});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[{x:20,y:10},{x:20,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];d.wood=5;d.food=8;
+ const home=catalog.find(d=>d.id===E.HOUSING_ID);assert.equal(E.startBuildGroup(g,[v],home,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',300);
+ assert(E.finishEnter(u,b));u.hunger=80;v.hunger=0;
+ assert.equal(E.deliverRations(g,v,b,w),'');until(g,w,()=>!v.order,200);assert.equal(d.food,4);assert.equal(b.food,4);
+ until(g,w,()=>u.hunger<40,10);assert.equal(b.food,2);assert.equal(u.carriedFood,0);
+ v.hunger=80;assert.equal(E.requestRation(g,v,d,w),'');until(g,w,()=>!v.order,120);until(g,w,()=>v.hunger<40,10);assert.equal(d.food,0);assert.equal(v.carriedFood,2);
+ assert.equal(E.nutritionFactor({hunger:100}),.8);const hp=u.hp;u.hunger=100;b.food=0;E.tick(g,20,w,100000);assert.equal(u.hp,hp);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
