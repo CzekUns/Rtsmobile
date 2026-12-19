@@ -148,3 +148,8 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 - A1–A3 prototipali e T3 caccia/pesca: fauna locale, raccolta spontanea, caccia/pesca/molluschi, trasporto e consumo razioni, fame non letale, residenti. Ramo cloud/ver-sacrum-food-058. 70/70 fixture JS; sintassi/DOM verificati. Densità, rese, peso e fame provvisori; pesca costiera, navigazione non implementata. A4 e attrezzi agricoli ancora aperti. Codex sospeso.
 
 - Esito VS-11: PR #137 merged, c90ab7552407eabcb0123652bddcee5211c30eb5, deploy #50469487640 inizialmente in_progress. A1–A3 prototipali, A4 ancora da completare; QA browser aperta.
+
+### VS-2026-12-19-12 — Prime coltivazioni 0.59
+- Assegnato a: Orchestratore Cloud
+- Stato: Proposta pronta — integrazione autorizzata
+- A4 e T3 residua: sementi, semina con attrezzi, maturazione, raccolta con ceste, risemina e logistica. Ramo cloud/ver-sacrum-farms-059. 72/72 fixture JS, sintassi/DOM verificati; QA reale aperta. Ricette/tempi/resi provvisori. Tasse/lealtà ancora senza regole, non dichiarare concluse. Codex sospeso.
