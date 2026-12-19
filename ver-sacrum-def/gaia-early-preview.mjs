@@ -378,6 +378,7 @@ function staminaBar(parent,u){
  track.max=Math.max(1,u.stats.STA);track.value=u.stamina;track.setAttribute('aria-label','Stamina residua');
  wrap.append(label,track);parent.append(wrap);
 }
+const housingPicks=new Map();
 function renderPanel(force=false){
  const panel=$('early-panel'),body=$('early-body');
  const units=(game?.units||[]).filter(u=>selection.units.includes(u.id)&&!u.inside),b=game?.buildings.find(b=>b.id===selection.building),depot=game?.depots?.find(d=>d.id===selection.depot);
@@ -385,7 +386,7 @@ function renderPanel(force=false){
  if(selection.building&&!b)selection.building=null;
  if(!units.length&&!b&&!depot){panel.hidden=true;panelSignature='';return}
  panel.hidden=chooser;
- const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,Math.ceil(u.stamina),EG.activity(u),u.pausedOrder?.type,u.pausedOrder?.remaining,u.gatherStop,u.carriedWood,u.carriedStone]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants.map(id=>{const u=game.units.find(v=>v.id===id);return [id,Math.ceil(u?.stamina||0),u?.resting,u?.pausedOrder?.type]}),b.managerId,EG.constructionCrew(b).map(id=>{const u=game.units.find(v=>v.id===id);return [id,EG.activity(u)]}),b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100)],EG.isHousing(b)?game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser,depotPlacement,depot&&[depot.id,depot.wood,depot.stone],b?.materials,b?.housingJob?.materials,game.village?.name,game.village?.buildingIds,trailRevision,EG.hasTotem(game)]);
+ const sig=JSON.stringify([units.map(u=>[u.id,u.stats,u.skills,u.hp,Math.ceil(u.stamina),EG.activity(u),u.pausedOrder?.type,u.pausedOrder?.remaining,u.gatherStop,u.carriedWood,u.carriedStone]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants.map(id=>{const u=game.units.find(v=>v.id===id);return [id,Math.ceil(u?.stamina||0),u?.resting,u?.pausedOrder?.type]}),b.managerId,EG.constructionCrew(b).map(id=>{const u=game.units.find(v=>v.id===id);return [id,EG.activity(u)]}),b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100),EG.constructionCrew(b.housingJob)],EG.isHousing(b)?game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser,depotPlacement,depot&&[depot.id,depot.wood,depot.stone],b?.materials,b?.housingJob?.materials,game.village?.name,game.village?.buildingIds,trailRevision,EG.hasTotem(game)]);
  if(!force&&sig===panelSignature)return;panelSignature=sig;body.replaceChildren();
  $('early-title').textContent=depot?'Punto di raccolta '+depot.id:units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
  if(game.logistics){line(body,game.village?'Villaggio: '+game.village.name:EG.hasTotem(game)?'Fondazione in corso':'Villaggio non ancora fondato');if(depot){line(body,'Legna depositata: '+depot.wood);line(body,'Pietra depositata: '+(depot.stone??0));line(body,'Punto a terra · nessuna costruzione · capacità provvisoria illimitata');line(body,'Seleziona un giovane con carico e ordina il deposito qui.');return}if(units.length){button(body,depotPlacement?'Annulla designazione':'Designa punto di raccolta',()=>{depotPlacement=!depotPlacement;notice(depotPlacement?'Tocca un terreno libero per designare il punto':'Designazione annullata');renderPanel(true)});if(depotPlacement)line(body,'Tocca il terreno e conferma il punto.');if(!game.depots.length)line(body,'Prima della raccolta designa un punto a terra.')}}else line(body,'Legna del gruppo: '+game.wood);
@@ -413,19 +414,27 @@ function renderPanel(force=false){
   if(EG.isHousing(b)){
    line(body,'Residenziale · '+b.huts.filter(n=>n>0).length+'/4 capanne');
    if(b.status==='complete'){
-    const builders=game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u));
-    let chosen=builders[0]?.id;
+    const builders=game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u));
+    const qualified=builders.filter(EG.canBuild);let picks=housingPicks.get(b.id);if(!picks){picks=new Set(qualified[0]?[qualified[0].id]:[]);housingPicks.set(b.id,picks)}
+    for(const id of picks)if(!builders.some(u=>u.id===id))picks.delete(id);
     if(game.logistics&&b.housingJob)line(body,'Materiali consegnati: '+b.housingJob.materials+'/'+b.housingJob.cost+' legna');
-    if(builders.length){const picker=document.createElement('select');picker.setAttribute('aria-label','Costruttore per il lotto');for(const u of builders){const o=document.createElement('option');o.value=u.id;o.textContent=u.name;picker.append(o)}picker.onchange=()=>{chosen=picker.value};body.append(picker)}
+    if(!b.housingJob){
+     line(body,'Squadra per il lotto (almeno un costruttore qualificato)');
+     for(const u of builders){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=picks.has(u.id);check.onchange=()=>{if(check.checked)picks.add(u.id);else picks.delete(u.id);renderPanel(true)};label.append(check,document.createTextNode(' '+u.name+(EG.canBuild(u)?' · qualificato':' · aiutante')));body.append(label)}
+    }else{
+     const crew=EG.constructionCrew(b.housingJob);line(body,'Squadra lavori: '+crew.length+(crew.length?'':' · sospesi'));
+     for(const id of crew){const u=game.units.find(v=>v.id===id);if(!u)continue;line(body,u.name+' · '+EG.activity(u));button(body,'Rimuovi '+u.name,()=>{EG.stopOrder(game,u);saveGame();renderPanel(true);dirty=true})}
+     for(const u of builders)button(body,'Aggiungi '+u.name+' ai lavori',()=>{if(!EG.assistHousing(game,b,[u],world))notice('Accesso non raggiungibile');saveGame();renderPanel(true);dirty=true});
+    }
     for(let i=0;i<4;i++){
      const level=b.huts[i],job=b.housingJob?.slot===i?b.housingJob:null;
      line(body,'Spazio '+(i+1)+' · '+(level?'Capanna livello '+level:'Libero')+(job?' · Lavori '+Math.floor(job.progress*100)+'%':''));
      if(level<EG.CONFIG.hutMaxLevel&&!b.housingJob)button(body,(level?'Migliora al livello '+(level+1):'Costruisci capanna')+' · '+EG.hutCost(level+1)+' legna',()=>{
-      const u=game.units.find(v=>v.id===chosen);const reason=EG.startHousing(game,u,b,i,world);
+      const reason=EG.startHousingGroup(game,builders.filter(v=>picks.has(v.id)),b,i,world);
       if(reason)notice(reason);else{saveGame();renderPanel(true);dirty=true;notice('Lavori residenziali assegnati')}
-     },!builders.length||(!game.logistics&&game.wood<EG.hutCost(level+1)));
+     },!qualified.some(u=>picks.has(u.id))||(!game.logistics&&game.wood<EG.hutCost(level+1)));
     }
-    if(b.housingJob)button(body,'Annulla lavori residenziali',()=>{const u=game.units.find(v=>v.id===b.housingJob?.builderId);if(u){EG.cancelOrder(game,u);saveGame();renderPanel(true);dirty=true}});
+    if(b.housingJob)button(body,'Annulla lavori residenziali',()=>{if(!confirm('Annullare il lavoro e recuperare i materiali?'))return;EG.cancelHousing(game,b);saveGame();renderPanel(true);dirty=true});
    }
    line(body,'Occupanti: '+b.occupants.length+'/'+(b.status==='complete'?EG.housingCapacity(b):0));
   }else{
@@ -568,7 +577,7 @@ let lastSave=0,savePending=false;
 const LOGISTICS_SAVE_KEY='ver-sacrum-def:logistics:v1';
 function saveGame(){if(!game)return;try{localStorage.setItem(game.logistics?LOGISTICS_SAVE_KEY:EG.SAVE_KEY,EG.encode(game));$('storage-warning').hidden=true;lastSave=performance.now();savePending=false}catch(e){$('storage-warning').textContent='Salvataggio non riuscito: '+e.message;$('storage-warning').hidden=false}}
 function centerGroup(){if(!game){setZoom(VILLAGE_ZOOM);return}const u=game.units.find(u=>selection.units.includes(u.id)&&!u.inside)||game.units.find(u=>!u.inside)||game.units[0];view.x=u.x;view.y=u.y;setZoom(VILLAGE_ZOOM)}
-function loadSession(g){game=g;trailKey='';deselect();reserveSet();refreshTrails();$('start-game').hidden=true;centerGroup();saveGame();dirty=true;if(!g.logistics)notice('Partita precedente: modalità scorta comune legacy. Nuova partita per la logistica fisica.');else notice('Seleziona un giovane e designa un punto di raccolta.')}
+function loadSession(g){game=g;housingPicks.clear();trailKey='';deselect();reserveSet();refreshTrails();$('start-game').hidden=true;centerGroup();saveGame();dirty=true;if(!g.logistics)notice('Partita precedente: modalità scorta comune legacy. Nuova partita per la logistica fisica.');else notice('Seleziona un giovane e designa un punto di raccolta.')}
 function syncResumeButtons(){try{$('resume-game').disabled=!game?.logistics&&!localStorage.getItem(LOGISTICS_SAVE_KEY);$('resume-legacy').disabled=!(game&&!game.logistics)&&!localStorage.getItem(EG.SAVE_KEY)}catch{$('resume-game').disabled=!game?.logistics;$('resume-legacy').disabled=!(game&&!game.logistics)}}
 function showMenu(){stopStick();setMod(false);resetGesture();cancelDraft();saveGame();$('start-game').hidden=false;syncResumeButtons();renderPanel(true)}
 $('game-menu').onclick=showMenu;
