@@ -86,7 +86,7 @@ PR #129 integrata su main al merge ccecbfed7ca52111d10ef576163e2a10b007e1f3, dop
 
 ### VS-2026-12-18-04 — Early Game 0.45: costruzione cooperativa delle capanne
 - Assegnato a: Codex
-- Stato: Proposta recuperata da Cloud nella 0.52 — integrazione da verificare
+- Stato: Integrata da Cloud nella 0.52 — QA browser residua, non riprendere vecchio incarico
 - Richiesta: dopo verifica della pubblicazione 0.44, estendere il sistema già implementato di squadra di costruzione agli ampliamenti e miglioramenti delle singole capanne nel lotto residenziale. È una prosecuzione circoscritta della richiesta del progettista di assegnare più paesani alla costruzione e della crescita progressiva degli alloggi prevista dal game designer. Non introdurre nuovi sistemi di economia o specializzazione.
 - Base: main aggiornato dopo merge #130 3fc9ffbae35483f79470b08117dea1a495552763. Verificare Actions #50307809269/header pubblico 0.44, correggere eventuali regressioni con priorità. Leggere AGENTS.md, README.me, registro e roadmap. Ramo dedicato, nuovo PR. Conservare tutte le correzioni Cloud e le 45 fixture.
 - Specifica: oggi housingJob ha builderId singolo. Estendere con squadra e contributi effettivi sul modello dei cantieri; un solo lavoro attivo per lotto, un solo costo per aggiunta o upgrade. Selezione di gruppo con almeno un qualificato per avviare; aiutanti aggiunti tramite ordine contestuale al lotto durante lavoro attivo (distinguere ingresso da assistenza: fornire comando esplicito nella scheda se serve a evitare ambiguità; non togliere la possibilità di entrare/riposare). Ogni operaio lavora solo dopo arrivo in posizione distinta, contribuisce al progresso durante lavoro effettivo, riposa e riprende se esaurito, guadagna skill una sola volta al completamento se ha contribuito. Rimuovere/ridirigere un lavoratore non annulla il job degli altri; senza operai job sospeso, riprendibile; annullamento esplicito rimborsa una volta. Completamento libera ordini attivi/sospesi di quel job. Preservare capienza, accessi alle capanne e ciclo di recupero mentre il lavoro è attivo. Migrare housingJob legacy builderId singolo senza perdere progresso o risorse. Non modificare durata unitaria, costi, capienza, catalogo, numero iniziale, terreno o controlli. Usare modello esistente, niente nuovo menu globale.
@@ -130,5 +130,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-09 — Candidata cumulativa 0.52 (Cloud)
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione autorizzata
+- Stato: Integrata — PR #135, deploy da verificare; QA residua
 - Mobilità, pietra, magazzini, capanne cooperative (recupero VS-04), complessi residenziali di base e attributi strutturali neutri. Ramo cloud/ver-sacrum-mobility-stone-051; 63/63 fixture JS, sintassi/DOM verificati; no browser o Node nativo. Parametri provvisori documentati nel README.me e nel registro. T1–T6 e A1–A4 restano da sviluppare secondo regole approvate, non inventare valori. Codex sospeso; non avviare vecchi incarichi.
+
+- Esito VS-09: PR #135 merged, 28d640c9bf0b53d636e3174b33e8ad4fd6360015, deploy #50466800881 inizialmente in coda. 63/63 fixture JS; collaudo browser da riprendere su main aggiornato. Non riattivare automaticamente Codex.
