@@ -789,3 +789,75 @@ test('V4: provisional structure values depend on material and area, not prestige
  assert(stone.solidity>medium.solidity);assert(stone.defense>medium.defense);assert(stone.maxHp>medium.maxHp);
  assert.deepEqual(E.structuralStats(pick('small','rich','timber')),medium);assert.equal(E.structuralStats(totemDefinition),null);
 });
+
+test('0.55: practice, qualified manager, five recipes, rest/automatic return, physical supply and output',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;
+ for(const x of g.units){Object.assign(x.stats,{STR:30,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:80,hp:80});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[{x:20,y:10},{x:20,y:12},{x:20,y:14},{x:22,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert(!E.isArtisan(u));assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];Object.assign(d,{wood:30,stone:10,fiber:20});
+ assert.equal(E.practiceCraft(g,u,d,w),'');assert.equal(E.startBuildGroup(g,[v],def,5,0,w),'');const b=g.buildings[0];
+ until(g,w,()=>E.isArtisan(u)&&b.status==='complete',300);assert.equal(d.wood,22);assert.equal(u.skills.craft,E.CONFIG.craftMin);
+ assert(E.startCraft(g,b,'hunting'));assert.match(E.execute(g,{type:'enter',units:[u.id],target:{kind:'building',id:b.id}},w),/1 ordine/);
+ until(g,w,()=>u.inside===b.id,120);assert(E.setManager(g,b,u.id));assert.equal(b.function,'craft');
+ let rest=false,returned=false;let consumed={wood:8,stone:0,fiber:0};
+ for(const [id,r] of Object.entries(E.RECIPES)){
+  assert.equal(E.startCraft(g,b,id),'');assert.equal(b.craftJob.progress,0);assert.equal(E.assignCraftHauler(g,b,v,w),'');assert(E.assignCraftHauler(g,b,v,w));
+  until(g,w,()=>E.toolCount(d,id)===1,500,20,()=>{
+   rest||=u.resting;if(rest&&u.inside===b.id&&b.managerId===u.id)returned=true;
+   if(b.craftJob&&['wood','stone','fiber'].some(k=>b.craftJob[k]<r[k]))assert.equal(b.craftJob.progress,0);
+   assert(E.carriedWeight(v)<=E.carryingCapacity(v));E.decode(E.encode(g),catalog);
+  });
+  assert.equal(b.craftJob,undefined);assert.equal(E.toolCount(v,id),0);
+  for(const k of ['wood','stone','fiber'])consumed[k]+=r[k];
+  assert.equal(d.wood,30-consumed.wood);assert.equal(d.stone,10-consumed.stone);assert.equal(d.fiber,20-consumed.fiber);
+ }
+ assert(rest&&returned);assert.equal(u.skills.craft,E.CONFIG.craftMin+Object.keys(E.RECIPES).length*E.CONFIG.skillGain);assert.equal(g.wood,0);
+ assert.equal(E.requestTool(g,v,d,'hunting',w),'');until(g,w,()=>E.toolCount(v,'hunting')===1,120);assert.equal(E.toolCount(d,'hunting'),0);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('0.55: fibers collected physically, automatic material unloading retains tools, explicit deposit returns tools',()=>{
+ const g=E.createGame(7,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:30,STA:30,AGI:35});Object.assign(u,{stamina:30,maxHp:60,hp:60,tools:{baskets:1}});
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const d=g.depots[0];
+ assert(E.gatherOrder(g,u,{kind:'fiber',x:12,y:15},w,0));until(g,w,()=>!u.order&&!u.resting,300,20,()=>{assert.equal(E.toolCount(u,'baskets'),1);assert(E.carriedWeight(u)<=E.carryingCapacity(u))});
+ assert.equal(d.fiber,20);assert.equal(d.wood,0);assert.equal(d.stone,0);assert.equal(E.toolCount(d,'baskets'),0);
+ assert.equal(E.zoneLeft(g,E.zoneKey(12,15),0),20);assert.equal(E.zoneLeft(g,E.zoneKey(12,15,'stone'),0),20);assert(u.skills.fiber>0);
+ E.execute(g,{type:'deposit',units:[u.id],target:{kind:'depot',id:d.id}},w);until(g,w,()=>E.toolCount(d,'baskets')===1,120);assert.equal(E.toolCount(u,'baskets'),0);
+ const old=JSON.parse(E.encode(g));delete old.units[0].skills.craft;delete old.units[0].skills.fiber;delete old.units[0].carriedFiber;const restored=E.decode(JSON.stringify(old),catalog);
+ assert.equal(restored.units[0].skills.craft,0);assert.equal(restored.units[0].skills.fiber,0);assert.equal(restored.units[0].carriedFiber,0);
+ restored.units[0].tools={boats:2};assert.throws(()=>E.decode(E.encode(restored),catalog));
+});
+test('0.55: cancellation returns delivered inputs once, unqualified manager remains neutral',()=>{
+ const g=E.createGame(8,{x:10,y:10},land,2,true),[u,v]=g.units;
+ for(const x of g.units){Object.assign(x.stats,{STR:30,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:80,hp:80});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[{x:20,y:10},{x:20,y:12},{x:20,y:14}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];Object.assign(d,{wood:15,stone:5,fiber:8});
+ assert.equal(E.startBuildGroup(g,[v],def,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',300);
+ assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));assert.equal(b.function,'none');assert(E.startCraft(g,b,'hunting'));
+ u.skills.craft=E.CONFIG.craftMin;assert(E.setManager(g,b,u.id));assert.equal(E.startCraft(g,b,'hunting'),'');assert.equal(E.assignCraftHauler(g,b,v,w),'');
+ until(g,w,()=>b.craftJob?.wood>0,200);assert(E.cancelCraft(g,b));assert(!E.cancelCraft(g,b));assert.equal(b.craftJob,undefined);
+ assert.equal(g.depots.reduce((n,p)=>n+p.wood,0)+g.units.reduce((n,x)=>n+E.carriedWood(x),0),10);
+ assert.equal(g.depots.reduce((n,p)=>n+p.stone,0)+g.units.reduce((n,x)=>n+E.carriedStone(x),0),5);
+ assert.equal(E.toolCount(d,'hunting'),0);E.decode(E.encode(g),catalog);
+});
+
+test('0.55 C1-C4: queued crafting accumulates in internal storage, pauses at capacity, artisan delivers and resumes',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;
+ for(const x of g.units){Object.assign(x.stats,{STR:30,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:80,hp:80});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,access:()=>[{x:20,y:10},{x:20,y:12},{x:20,y:14},{x:22,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];Object.assign(d,{wood:50,stone:5,fiber:20});
+ assert.equal(E.startBuildGroup(g,[v],def,5,0,w),'');const b=g.buildings[0];until(g,w,()=>b.status==='complete',300);
+ u.skills.craft=E.CONFIG.craftMin;assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));
+ for(let i=0;i<5;i++)assert.equal(E.startCraft(g,b,'boats'),'');
+ assert.equal(b.craftQueue.length,4);assert.equal(E.startCraft(g,b,'nets'),'');assert(E.removeCraftOrder(b,4));assert.equal(b.craftQueue.length,4);
+ assert.equal(E.assignCraftHauler(g,b,v,w,'inputs'),'');
+ until(g,w,()=>E.toolCount(b,'boats')===4&&b.craftJob?.wood===5&&b.craftJob.fiber===2&&u.inside===b.id,800,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(E.craftStockWeight(b),E.craftStockCapacity(b));assert.equal(E.toolCount(d,'boats'),0);assert.equal(b.craftJob.progress,0);
+ for(let i=0;i<200;i++)E.tick(g,.05,w,i*50);assert.equal(b.craftJob.progress,0);assert.equal(E.toolCount(b,'boats'),4);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ E.stopOrder(g,v);assert.equal(E.selfDeliverCraft(g,b,u,w),'');
+ until(g,w,()=>E.toolCount(d,'boats')===4&&u.inside===b.id&&b.managerId===u.id,600,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(E.toolCount(b,'boats'),0);assert.equal(E.toolCount(u,'boats'),0);
+ assert.equal(E.assignCraftHauler(g,b,v,w,'outputs'),'');until(g,w,()=>E.toolCount(d,'boats')===5,300,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(d.wood,20);assert.equal(d.fiber,10);assert.equal(b.craftJob,undefined);assert.equal(E.toolCount(b,'boats'),0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});

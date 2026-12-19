@@ -134,3 +134,8 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 - Mobilità, pietra, magazzini, capanne cooperative (recupero VS-04), complessi residenziali di base e attributi strutturali neutri. Ramo cloud/ver-sacrum-mobility-stone-051; 63/63 fixture JS, sintassi/DOM verificati; no browser o Node nativo. Parametri provvisori documentati nel README.me e nel registro. T1–T6 e A1–A4 restano da sviluppare secondo regole approvate, non inventare valori. Codex sospeso; non avviare vecchi incarichi.
 
 - Esito VS-09: PR #135 merged, 28d640c9bf0b53d636e3174b33e8ad4fd6360015, deploy #50466800881 inizialmente in coda. 63/63 fixture JS; collaudo browser da riprendere su main aggiornato. Non riattivare automaticamente Codex.
+
+### VS-2026-12-19-10 — Artigianato e attrezzature 0.55
+- Assegnato a: Orchestratore Cloud
+- Stato: Proposta pronta — integrazione autorizzata
+- T1/T2/T4/T5/T6; pratica iniziale, qualifica, laboratorio gestito, produzione di cinque categorie e deposito/prelievo fisici, fibre. T3 parziale: attrezzi trasportabili, attività alimentari ancora assenti. Ramo cloud/ver-sacrum-craft-055. 66/66 fixture JS, sintassi/DOM verificati; QA browser ancora aperta, valori e ricette provvisori documentati. Codex sospeso.
