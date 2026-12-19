@@ -1,11 +1,11 @@
 import {gestureAction,stickVector,miniPoint} from './mobile-input.mjs?v=040';
-import * as EG from './early-game.mjs?v=048';
+import * as EG from './early-game.mjs?v=049';
 import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
 import {historicalRivers,historyNote} from './gaia-history.mjs?v=020';
-import {catalog as baseCatalog,genericCatalog,specialCatalog,housingDefinition,totemDefinition,validateTotem,sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=047';
-const catalog=[...baseCatalog,totemDefinition];
+import {catalog as baseCatalog,earlyGenericCatalog as genericCatalog,specialCatalog,housingDefinition,totemDefinition,validateTotem,earlySizes as sizes,qualities,wallMaterials,toGrid,toWorld,footprint,cells,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,model,buildingMaterial} from './gaia-buildings.mjs?v=049';
+const catalog=[...baseCatalog.filter(d=>!d.generic),...genericCatalog,totemDefinition];
 const $=id=>document.getElementById(id),EXT=1e6,REG=4096,PACK=528,PAD=8,AT=PACK*3,STEP=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),R=6371008.8;
 function forward(lon,lat){const p=lat*Math.PI/180,l=(lon-12.5)*Math.PI/180,p0=42*Math.PI/180,c=Math.acos(clamp(Math.sin(p0)*Math.sin(p)+Math.cos(p0)*Math.cos(p)*Math.cos(l),-1,1)),k=c<1e-8?1:c/Math.sin(c);return [R*k*Math.cos(p)*Math.sin(l),R*k*(Math.cos(p0)*Math.sin(p)-Math.sin(p0)*Math.cos(p)*Math.cos(l))]}
@@ -72,7 +72,7 @@ vec3 normal=normalize(groundNormal);
 float steep=1.-normal.y;float stone=smoothstep(.12,.38,steep);float strata=.5+.5*sin(point.y*.55+noise(world/32.)*5.);vec3 rock=mix(vec3(.33,.31,.26),vec3(.68,.65,.56),strata*.55+noise(world/13.)*.35);
 float shore=0.;if(detail>.18){float sd=d<10.?16.:d;shore=1.-min(min(landAt(world+vec2(sd,0.)),landAt(world-vec2(sd,0.))),min(landAt(world+vec2(0.,sd)),landAt(world-vec2(0.,sd))));}
 float low=1.-smoothstep(4.,15.,heightAt(world));vec3 sand=vec3(.72,.65,.46)+(noise(world/6.)-.5)*.07;col=mix(col,sand,shore*low*(1.-stone)*.78);col=mix(col,rock,max(stone*.92,shore*(1.-low)*.66));crowns*=1.-stone;float light=mix(1.,.45+.78*max(0.,dot(normal,normalize(vec3(-.65,.65,-.4)))),smoothstep(.025,.065,detail));col=(col+land*(n+fine+crowns))*mix(1.,light,land);float wet=rr.g*(1.-rr.r);col=mix(col,vec3(.30,.43,.22),wet*.38);float channel=smoothstep(.18,.9,rr.r);float ripple=sin(world.x*.37+world.y*.63+waterTime*.9+noise(world/7.)*5.);float glint=pow(max(0.,ripple),8.)*.09*smoothstep(.15,1.,detail);vec3 waterColor=mix(vec3(.28,.47,.43),vec3(.12,.29,.35),channel);waterColor+=glint;waterColor=mix(waterColor,vec3(.51,.49,.33),rr.b*.8);col=mix(col,waterColor,smoothstep(.25,.65,rr.r));
-if(gridOn>.5){float m=5.;
+if(gridOn>.5){float m=gridOn>1.5?2.5:5.;
 vec2 gp=mix(world,vec2(world.x+world.y,world.y-world.x)*.70710678118,gridIso);vec2 cell=gp/m;vec2 dist=abs(fract(cell+.5)-.5);vec2 px=max(fwidth(cell),vec2(.00001));float line=1.-min(1.,min(dist.x/px.x,dist.y/px.y)/1.35);
 vec2 major=gp/(m*4.);vec2 md=abs(fract(major+.5)-.5)/max(fwidth(major),vec2(.00001));float strong=1.-smoothstep(.55,1.8,min(md.x,md.y));
 col=mix(col,vec3(.12,.15,.11),line*.55);col=mix(col,vec3(.98,.94,.76),max(line*.78,strong*.92));}
@@ -135,7 +135,7 @@ function updateRiver(){const span=Math.max(512,2**Math.ceil(Math.log2(Math.max(W
  if(span<=8192)for(const s of lines){if(s.width>18)continue;let a=Math.ceil((s.along+137*s.id-814)/1600);for(;a*1600+786-137*s.id<s.along+s.len;a++){const f=a*1600+800-137*s.id-s.along,lo=Math.max(0,(f-14)/s.len),hi=Math.min(1,(f+14)/s.len);if(hi<=lo)continue;rg.strokeStyle='#ffffff';rg.lineWidth=Math.max(.65,s.width*sc);line(s,lo,hi)}}
  riverTex.needsUpdate=true;}
 function projection(){return {yaw:0,pitch:view.tilt&&view.zoom>=.035?Math.PI/4:Math.PI/2-.0001}}
-function cameraUpdate(){const z=view.zoom,span=H/z,aspect=W/H,{pitch,yaw}=projection(),base=read(view.x,view.y).height,dist=Math.max(10000,span*3);camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;camera.near=.1;camera.far=dist*2+20000;camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();mesh.geometry=z<.035?coarseGeo:fineGeo;uniforms.center.value.set(view.x,view.y);uniforms.extent.value=Math.max(Math.max(W,H)/z*1.05,(Math.abs(Math.cos(yaw))*W+Math.abs(Math.sin(yaw))*H/Math.sin(pitch))/(2*z),(Math.abs(Math.sin(yaw))*W+Math.abs(Math.cos(yaw))*H/Math.sin(pitch))/(2*z))+Math.min(1200,span*.4);uniforms.baseHeight.value=base;uniforms.vertical.value=view.tilt&&z>=.035?1.35:0;sea.scale.setScalar(uniforms.extent.value*2);sea.position.y=-base*uniforms.vertical.value-.5;uniforms.detail.value=z;uniforms.localOn.value=z>=.045?1:0;uniforms.gridOn.value=grid&&z>=4?1:0;uniforms.gridIso.value=view.iso?1:0;const i=Math.floor(view.x/REG)-1,j=Math.floor(view.y/REG)-1;if(i!==ai||j!==aj){ai=i;aj=j;atlasDirty=true}if(atlasDirty&&z>=.045)rebuildAtlas();uniforms.atlasOrigin.value.set(ai,aj)}
+function cameraUpdate(){const z=view.zoom,span=H/z,aspect=W/H,{pitch,yaw}=projection(),base=read(view.x,view.y).height,dist=Math.max(10000,span*3);camera.left=-span*aspect/2;camera.right=span*aspect/2;camera.top=span/2;camera.bottom=-span/2;camera.near=.1;camera.far=dist*2+20000;camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();mesh.geometry=z<.035?coarseGeo:fineGeo;uniforms.center.value.set(view.x,view.y);uniforms.extent.value=Math.max(Math.max(W,H)/z*1.05,(Math.abs(Math.cos(yaw))*W+Math.abs(Math.sin(yaw))*H/Math.sin(pitch))/(2*z),(Math.abs(Math.sin(yaw))*W+Math.abs(Math.cos(yaw))*H/Math.sin(pitch))/(2*z))+Math.min(1200,span*.4);uniforms.baseHeight.value=base;uniforms.vertical.value=view.tilt&&z>=.035?1.35:0;sea.scale.setScalar(uniforms.extent.value*2);sea.position.y=-base*uniforms.vertical.value-.5;uniforms.detail.value=z;uniforms.localOn.value=z>=.045?1:0;uniforms.gridOn.value=grid&&z>=4?(buildType?.micro?2:1):0;uniforms.gridIso.value=view.iso?1:0;const i=Math.floor(view.x/REG)-1,j=Math.floor(view.y/REG)-1;if(i!==ai||j!==aj){ai=i;aj=j;atlasDirty=true}if(atlasDirty&&z>=.045)rebuildAtlas();uniforms.atlasOrigin.value.set(ai,aj)}
 // The simulation is independent of Three.js; views are disposable.
 let game=null,selection=EG.emptySelection(),draft=null,ghost=null,buildType=null,builderId=null,chooser=false;
 const unitViews=new Map(),buildingViews=new Map(),buildingRoot=new THREE.Group(),unitRoot=new THREE.Group();
@@ -144,11 +144,11 @@ const occupied=new Set();
 const definition=b=>catalog.find(d=>d.id===b.catalogId);
 function gameTerrain(x,y){gameplaySampling=true;try{return inspectAt(x,y)}finally{gameplaySampling=false}}
 function lotContains(def,a,b,x,y){const [i,j]=toGrid(x,y);return i>=a&&i<a+def.w&&j>=b&&j<b+def.h}
-function reserveSet(){occupied.clear();for(const b of game?.buildings||[])for(const [i,j] of cells(definition(b),b.a,b.b))occupied.add(i+':'+j)}
+function reserveSet(){occupied.clear();for(const b of game?.buildings||[])for(const [i,j] of cells(definition(b),b.a,b.b,.5))occupied.add(i+':'+j)}
 function walkAt(x,y,extra=null){
  const t=gameTerrain(x,y),[a,b]=toGrid(x,y);
  if(!t.code||!t.walk||extra&&lotContains(extra.def,extra.a,extra.b,x,y))return false;
- if(!occupied.has(Math.floor(a)+':'+Math.floor(b)))return true;
+ if(!occupied.has(Math.floor(a*2)/2+':'+Math.floor(b*2)/2))return true;
  // Completed plaza remains reserved for construction but walkable around the post.
  const v=game?.village;
  return !!v&&a>=v.centerA-1&&a<v.centerA+1&&b>=v.centerB-1&&b<v.centerB+1&&Math.hypot(a-v.centerA,b-v.centerB)*5>=.8;
@@ -190,10 +190,10 @@ const world={
  trails:()=>villageTrails,road:isDirtPath,trailWalk,trailSegment,
  walk:(x,y)=>walkAt(x,y),segment:(a,b,c,d)=>segmentAt(a,b,c,d),
  forest:(x,y)=>{const t=gameTerrain(x,y);return !!t.code&&t.forest&&t.walk},
- access:accessPoints,validate:(d,a,b)=>d.totem?validateTotem(d,a,b,occupied,gameTerrain):validateLevelled(d,a,b,occupied,gameTerrain,foundationTerrainHeight),
+ access:accessPoints,validate:(d,a,b)=>d.totem?validateTotem(d,a,b,occupied,gameTerrain,.5):validateLevelled(d,a,b,occupied,gameTerrain,foundationTerrainHeight,.5),
  unitOnLot:(g,d,a,b)=>g.units.some(u=>!u.inside&&lotContains(d,a,b,u.x,u.y)),
- depotOnLot:(g,d,a,b)=>(g.depots||[]).some(p=>{if(!d.totem)return lotContains(d,a,b,p.x,p.y);const [i,j]=toGrid(p.x,p.y),dx=i-Math.max(a,Math.min(a+d.w,i)),dy=j-Math.max(b,Math.min(b+d.h,j));return Math.hypot(dx,dy)*5<=EG.CONFIG.depotRadius}),
- depotAllowed:(x,y)=>{const t=gameTerrain(x,y),[a,b]=toGrid(x,y);return t.local&&t.walk&&!t.water&&!occupied.has(Math.floor(a)+':'+Math.floor(b))},
+ depotOnLot:(g,d,a,b)=>(g.depots||[]).some(p=>{if(!d.totem&&!d.micro)return lotContains(d,a,b,p.x,p.y);const [i,j]=toGrid(p.x,p.y),dx=i-Math.max(a,Math.min(a+d.w,i)),dy=j-Math.max(b,Math.min(b+d.h,j));return Math.hypot(dx,dy)*5<=EG.CONFIG.depotRadius}),
+ depotAllowed:(x,y)=>{const t=gameTerrain(x,y),[a,b]=toGrid(x,y);return t.local&&t.walk&&!t.water&&!occupied.has(Math.floor(a*2)/2+':'+Math.floor(b*2)/2)},
  withLot:(def,a,b)=>({...world,walk:(x,y)=>walkAt(x,y,{def,a,b}),segment:(x,y,X,Y)=>segmentAt(x,y,X,Y,{def,a,b})})
 };
 function disposeObject(o){o.traverse(v=>{v.geometry?.dispose();if(v.material){for(const m of Array.isArray(v.material)?v.material:[v.material])m.dispose()}});o.removeFromParent()}
@@ -336,10 +336,10 @@ function updateBuildings(){
  for(const m of ghost.userData.materials){m.emissive.setHex(previewOnly?0x000000:reason?0x992222:0x225522);m.emissiveIntensity=previewOnly?0:.65}
 }
 function addChoice(id,options){const select=$(id);for(const d of options){const o=document.createElement('option');o.value=d.id;o.textContent=d.name;select.append(o)}}
-addChoice('build-size',sizes.map(s=>({...s,name:s.name+' · '+s.w*s.h*25+' m²'})));addChoice('build-quality',qualities);addChoice('build-material',wallMaterials);
+addChoice('build-size',sizes.map(s=>({...s,name:s.name+' · '+s.w*s.h*25+' m²'})));$('build-size').value='small';addChoice('build-quality',qualities);addChoice('build-material',wallMaterials);
 $('build-material').value='timber';
 function currentDefinition(){return genericCatalog.find(d=>d.id==='generic-'+$('build-size').value+'-'+$('build-quality').value+'-'+$('build-material').value)}
-function updateChoice(){const d=currentDefinition(),cost=EG.buildCost(d);$('build-choice-note').textContent=cost===null?'Solo anteprima: costruzione non ancora disponibile':cost+' legna · '+EG.CONFIG.workSeconds+' s di lavoro';$('build-generic').disabled=false;$('build-generic').textContent=cost===null?'Visualizza modello':'Scegli edificio'}
+function updateChoice(){const d=currentDefinition(),cost=EG.buildCost(d);$('build-choice-note').textContent=cost===null?'Solo anteprima: costruzione non ancora disponibile':cost+' legna · '+(d.micro?EG.CONFIG.microWorkSeconds:EG.CONFIG.workSeconds)+' s di lavoro';$('build-generic').disabled=false;$('build-generic').textContent=cost===null?'Visualizza modello':'Scegli edificio'}
 for(const id of ['build-size','build-quality','build-material'])$(id).onchange=updateChoice;
 $('build-generic').onclick=()=>chooseBuilding(currentDefinition());
 $('build-housing').onclick=()=>chooseBuilding(housingDefinition);
@@ -639,7 +639,7 @@ window.VerSacrumTerrain=Object.freeze({at:inspectAt,canBuild:(x,y,w=20,h=20)=>[[
 window.addEventListener('resize',resize);resize();$('status').hidden=true;showMenu();$('geo-source').textContent='1000 a.C. indicativo · Po ricostruito';$('epoch').title=historyNote;
 let visibleWater=false,lastWaterFrame=0,cameraSignature='',simTime=0;
 function detectWater(){if(view.zoom<.035)return false;const sx=W/view.zoom*.65,sy=H/view.zoom*.95;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const x=view.x+i*sx/2,y=view.y+j*sy/2;if(waterAt(x,y)||hydro.at(x,y).river)return true}return false}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){refreshTrails();const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();refreshTrails();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(stickId!==null&&$('start-game').hidden){pan(-stickVelocity.x*dt*.36,-stickVelocity.y*dt*.36)}drawMini(now);if(!pointers.size&&stickId===null&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager(now);renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(100,now-lastFrame||16);lastFrame=now;if(game&&$('start-game').hidden){simTime+=dt/1000;if(simTime>=.05){refreshTrails();const before=game.buildings.length;const sim=EG.tick(game,simTime,world);simTime=0;if(game.buildings.length!==before)reserveSet();refreshTrails();if(sim.changed){dirty=true;savePending=true}for(const event of sim.events)notice(event);if(savePending&&now-lastSave>=1000)saveGame();}}else simTime=0;if(stickId!==null&&$('start-game').hidden){pan(-stickVelocity.x*dt*.36,-stickVelocity.y*dt*.36)}drawMini(now);if(!pointers.size&&stickId===null&&Math.hypot(vx,vy)>.03){pan(vx*dt,vy*dt);const decay=Math.exp(-dt/110);vx*=decay;vy*=decay}if(dirty){dirty=false;uniforms.waterTime.value=now/1000;const signature=[view.x,view.y,view.zoom,view.tilt,grid,buildType?.micro,W,H,ancient].join(':');if(signature!==cameraSignature||(atlasDirty&&view.zoom>=.045)){cameraSignature=signature;cameraUpdate();updateRiver();updateTrees();visibleWater=detectWater()}updateBuildings();updateVillager(now);renderer.render(scene,camera);fps=lastRender&&now-lastRender<250?fps*.85+.15*1000/Math.max(1,now-lastRender):0;lastRender=now;hud(now)}else if(visibleWater&&now-lastWaterFrame>=1000/24){lastWaterFrame=now;uniforms.waterTime.value=now/1000;renderer.render(scene,camera)}if(!pointers.size)stream()}
 requestAnimationFrame(loop);
 // Read-only diagnostics for explicit automated browser verification; never enabled in normal play.
 if(new URLSearchParams(location.search).get('earlyTest')==='1'){
