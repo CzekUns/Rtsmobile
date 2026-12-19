@@ -370,13 +370,38 @@ export function housingReason(game,u,b,slot){
  if(!game.logistics&&game.wood<hutCost(level))return 'Legna insufficiente: '+game.wood+'/'+hutCost(level);
  return '';
 }
-export function startHousing(game,u,b,slot,world){
- const reason=housingReason(game,u,b,slot);if(reason)return reason;
- const path=freeApproach(game,u,world.access(b),world);if(!path)return 'Lotto non raggiungibile';
- const level=b.huts[slot]+1,cost=hutCost(level);
- stopOrder(game,u);if(!game.logistics)game.wood-=cost;
- b.housingJob={slot,level,cost,progress:0,builderId:u.id};
- u.order={type:'housing',building:b.id,path};if(game.logistics){b.housingJob.materials=0;b.housingJob.returnPoint={...path.at(-1)};supplyPlan(game,u,u.order,world)}return '';
+// Housing improvements share the construction crew model, while occupants and
+// finished huts remain usable. Assigning a helper does not reserve materials again.
+function housingPlans(game,b,units,world){
+ const crew=constructionCrew(b.housingJob),used=game.units.filter(u=>crew.includes(u.id)&&!u.inside).map(u=>u.order?.path?.at(-1)??u),plans=[];
+ for(const u of [...new Map(units.filter(u=>availableWorker(u)&&!busyBuilder(u)).map(u=>[u.id,u])).values()]){
+  const path=freeApproach(game,u,world.access(b),world,used);if(!path)continue;used.push(path.at(-1));plans.push({u,path});
+ }
+ return plans;
+}
+function assignHousingPlans(game,b,plans,world){
+ const j=b.housingJob;if(!j)return 0;
+ for(const {u,path} of plans){stopOrder(game,u);setCrew(j,[...constructionCrew(j),u.id]);u.order={type:'housing',building:b.id,path};if(game.logistics)supplyPlan(game,u,u.order,world)}
+ return plans.length;
+}
+export function startHousingGroup(game,units,b,slot,world){
+ const candidates=units.filter(u=>availableWorker(u)&&!busyBuilder(u)),lead=candidates.find(canBuild);
+ const reason=housingReason(game,lead,b,slot);if(reason)return reason;
+ const plans=housingPlans(game,b,candidates,world);if(!plans.some(p=>canBuild(p.u)))return 'Lotto non raggiungibile da un costruttore qualificato';
+ const level=b.huts[slot]+1,cost=hutCost(level);if(!game.logistics)game.wood-=cost;
+ b.housingJob={slot,level,cost,progress:0,builderId:null,builderIds:[],contributors:[]};
+ if(game.logistics){b.housingJob.materials=0;b.housingJob.returnPoint={...plans[0].path.at(-1)}}
+ assignHousingPlans(game,b,plans,world);return '';
+}
+export function startHousing(game,u,b,slot,world){return startHousingGroup(game,[u],b,slot,world)}
+export function assistHousing(game,b,units,world){
+ if(!isHousing(b)||b.status!=='complete'||!b.housingJob)return 0;
+ return assignHousingPlans(game,b,housingPlans(game,b,units,world),world);
+}
+export function cancelHousing(game,b){
+ const j=b?.housingJob;if(!j||!isHousing(b)||!game.buildings.includes(b))return false;
+ for(const u of game.units){if(u.order?.type==='housing'&&u.order.building===b.id)u.order=null;if(u.pausedOrder?.type==='housing'&&u.pausedOrder.building===b.id)u.pausedOrder=null}
+ if(game.logistics)returnMaterials(game,j);else game.wood+=j.cost;b.housingJob=null;return true;
 }
 export function zoneKey(x,y,resource='wood'){return (resource==='stone'?'stone:':'')+Math.floor(x/CONFIG.zoneSize)+':'+Math.floor(y/CONFIG.zoneSize)}
 export function zoneLeft(game,key,now){const z=game.zones[key];return z&&z.until>now?z.left:CONFIG.zoneCapacity}
@@ -405,7 +430,7 @@ export function cancelOrder(game,u,{keepSite=false}={}){
    const b=game.buildings.find(b=>b.id===order.building&&b.status==='site'&&constructionCrew(b).includes(u.id));
    if(b){setCrew(b,constructionCrew(b).filter(id=>id!==u.id));if(!b.builderIds.length&&!keepSite)cancelSite(game,b)}
   }
-  if(order?.type==='housing'){const b=game.buildings.find(b=>b.id===order.building&&b.housingJob?.builderId===u.id);if(b){if(game.logistics)returnMaterials(game,b.housingJob);else game.wood+=b.housingJob.cost;b.housingJob=null}}
+  if(order?.type==='housing'){const b=game.buildings.find(b=>b.id===order.building&&constructionCrew(b.housingJob).includes(u.id));if(b){setCrew(b.housingJob,constructionCrew(b.housingJob).filter(id=>id!==u.id));if(!constructionCrew(b.housingJob).length&&!keepSite)cancelHousing(game,b)}}
  }
  u.order=null;u.pausedOrder=null;u.restRetry=0;u.gatherStop=null;
 }
@@ -621,9 +646,10 @@ export function tick(game,seconds,world,now=Date.now()){
     }
    }
   }else if(order.type==='housing'){
-   const b=game.buildings.find(v=>v.id===order.building&&v.housingJob?.builderId===u.id);if(!b){u.order=null;continue}
+   const b=game.buildings.find(v=>v.id===order.building&&constructionCrew(v.housingJob).includes(u.id));if(!b){u.order=null;continue}
    const job=b.housingJob,duration=hutSeconds(job.level);worked=Math.min(available,Math.max(0,(1-job.progress)*duration));job.progress=Math.min(1,job.progress+worked/duration);
-   if(job.progress>=1-1e-8){b.huts[job.slot]=job.level;b.housingJob=null;gain(u,'build');u.order=null;events.push('Capanna completata · livello '+job.level)}
+   if(worked>0&&!job.contributors.includes(u.id))job.contributors.push(u.id);
+   if(job.progress>=1-1e-8){b.huts[job.slot]=job.level;b.housingJob=null;for(const worker of game.units){if(job.contributors.includes(worker.id))gain(worker,'build');if(worker.order?.type==='housing'&&worker.order.building===b.id)worker.order=null;if(worker.pausedOrder?.type==='housing'&&worker.pausedOrder.building===b.id)worker.pausedOrder=null}events.push('Capanna completata · livello '+job.level)}
   }else if(order.type==='build'){
    const b=game.buildings.find(v=>v.id===order.building&&v.status==='site'&&constructionCrew(v).includes(u.id));if(!b){u.order=null;continue}
    const duration=isMicro(b)?CONFIG.microWorkSeconds:isTotem(b)?CONFIG.totemWorkSeconds:CONFIG.workSeconds;
@@ -694,7 +720,8 @@ export function decode(raw,catalog){
   if(new Set(b.occupants).size!==b.occupants.length||b.occupants.some(id=>!g.units.some(u=>u.id===id&&u.inside===b.id))||(b.managerId!==null&&!b.occupants.includes(b.managerId)))throw Error('Occupanti non validi');
   if(isHousing(b)){
    if(!Array.isArray(b.huts)||b.huts.length!==4||!b.huts.every(n=>range(n,0,CONFIG.hutMaxLevel))||!b.huts.some(n=>n>0)||b.occupants.length>housingCapacity(b)||b.managerId!==null)throw Error('Lotto residenziale non valido');
-   const j=b.housingJob;if(j!=null&&(!range(j.slot,0,3)||j.level!==b.huts[j.slot]+1||!range(j.level,1,CONFIG.hutMaxLevel)||j.cost!==hutCost(j.level)||!Number.isFinite(j.progress)||j.progress<0||j.progress>=1||b.status!=='complete'||!g.units.some(u=>u.id===j.builderId&&activeWork(u,'housing',b.id))))throw Error('Lavori residenziali non validi');
+   const j=b.housingJob;if(j!=null){if(j.builderIds===undefined)setCrew(j,j.builderId?[j.builderId]:[]);if(j.contributors===undefined)j.contributors=j.progress>0?[...constructionCrew(j)]:[];if(!Array.isArray(j.builderIds)||new Set(j.builderIds).size!==j.builderIds.length||j.builderId!==(j.builderIds[0]??null)||!Array.isArray(j.contributors)||new Set(j.contributors).size!==j.contributors.length||j.contributors.some(id=>!ids.has(id)))throw Error('Squadra residenziale non valida')}
+   if(j!=null&&(!range(j.slot,0,3)||j.level!==b.huts[j.slot]+1||!range(j.level,1,CONFIG.hutMaxLevel)||j.cost!==hutCost(j.level)||!Number.isFinite(j.progress)||j.progress<0||j.progress>=1||b.status!=='complete'||!j.builderIds.every(id=>g.units.some(u=>u.id===id&&activeWork(u,'housing',b.id)))))throw Error('Lavori residenziali non validi');
   }else if(b.huts||b.housingJob)throw Error('Metadati residenziali non validi');
   if(isMicro(b)&&(d.w!==.5||d.h!==.5||b.occupants.length>1))throw Error('Capannina non valida');
   if(isTotem(b)&&(!g.logistics||d.w!==2||d.h!==2||b.occupants.length||b.managerId!==null||(b.status==='complete'&&b.materials!==b.cost)))throw Error('Totem non valido');
@@ -715,7 +742,7 @@ export function decode(raw,catalog){
    if(!o)continue;
    if(!['move','enter','gather','build','housing','rest','deposit','loaded-move'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
-   if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.housingJob?.builderId===u.id))throw Error('Ordine residenziale non valido');
+   if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
    if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b)))throw Error('Ingresso non valido');
    if(o.type==='rest'&&(!u.resting||!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&b.status==='complete')))throw Error('Rientro non valido');
    if(g.logistics){if(['deposit','gather'].includes(o.type)&&!g.depots.some(d=>d.id===o.depot))throw Error('Destinazione deposito non valida');if(o.type==='gather'&&!['forest','deposit'].includes(o.phase))throw Error('Fase raccolta non valida');if(['build','housing'].includes(o.type)&&!['pickup','delivery','waiting','work','unload'].includes(o.phase))throw Error('Fase approvvigionamento non valida');if(o.type==='loaded-move'&&(!Number.isFinite(o.target?.x)||!Number.isFinite(o.target?.y)))throw Error('Destinazione carico non valida')}
