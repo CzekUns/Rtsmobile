@@ -420,7 +420,7 @@ function foodResidents(game,b){
 }
 export function foodDemand(game,b){
  const residents=foodResidents(game,b),target=residents.length*CONFIG.foodPerOccupant;
- const need=Math.max(0,target-(b?.food??0)),hunger=residents.length?Math.max(...residents.map(u=>u.hunger??0)):0;
+ const need=Math.max(0,target-(b?.food??0)),hunger=residents.length?Math.floor(Math.max(...residents.map(u=>u.hunger??0))):0;
  return {residents:residents.length,target,need,hunger};
 }
 const assignedFood=(game,b)=>game.units.some(u=>[u.order,u.pausedOrder].some(o=>o?.type==='food-delivery'&&o.building===b.id));
