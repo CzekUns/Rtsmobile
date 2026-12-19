@@ -255,7 +255,23 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 
 - Esito integrazione 0.52: PR #135 merge 28d640c9bf0b53d636e3174b33e8ad4fd6360015, header main 0.52 verificato; deploy #50466800881 inizialmente in coda. VS-04 recuperato nella versione cumulativa; Codex resta sospeso, prossimo blocco artigianato T1–T6 dopo definizione delle regole. Nessuna dichiarazione di completamento QA browser.
 
+### 2026-12-19 — ChatGPT (game design) — Coda di crafting e deposito interno
+- Incarico: registrare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §20 (860716be0cd160886848de95bd48b5606fefff02), EARLY_GAME_ROADMAP.md §16 C1–C4 (c8192a184e2dc839ca9ea0804584a6ae1cccedc7), README.me (8b6ea50e88e19d5a2c46163f356eaa88b359f02d), roadmap Cloud addendum M (dff914eccbeb393eb440fe2863aad26d8b01f4ed).
+- Decisioni: coda di produzione artigianale, output fisico nell'inventario interno del laboratorio, ritiro e consegna al deposito del villaggio dall'artigiano o altro villager incaricato. Capienza, sospensione/ripresa a pieno, input e regole degli ordini ancora da definire; sospensione a pieno proposta, non approvata. C1–C4 sequenza tecnica proposta.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
+### 2026-12-19 — ChatGPT (game design) — Approvvigionamento produttivo confermato
+- Incarico: registrare la conferma del progettista sulla logistica fisica degli input; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §21 (fe30138ec0c6962160b9ecdfd9c1107cc4408c05), EARLY_GAME_ROADMAP.md C5 (208d5f53d2adb8d7d85a7d670d92c6e13687cd34), README.me (38e58ac96aba9ee16d111e0bfb70c083b3671792), roadmap Cloud addendum N (6944f01f0275d122753d41538d450aa806d42109).
+- Decisione: input consegnati fisicamente al laboratorio prima della lavorazione; modello generale per tutti gli edifici produttivi futuri. Capienza, gestione rifornimenti e sospensione a pieno rimangono da definire.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
 ### 2026-12-19 — Cloud — 0.55 artigianato, laboratorio, attrezzature
 - Progettista autorizza prosecuzione roadmap senza conferma per ogni milestone. Base 069389c4b5797be98405f88b415484be815c3ced, ramo cloud/ver-sacrum-craft-055; T1/T2/T4/T5/T6, T3 prerequisiti inventariali soltanto.
 - Codice early-game.mjs 45b61a45, 99c3a8bf, e1229a1f: pratica, qualifica, laboratorio gestito, ciclo fisico input/output, cinque ricette, fibre, prelievi, carico, pausa e rientro automatico dopo riposo, validazione save. gaia-early-preview.mjs 24956326: schede/ordini contestuali; early-preview.html 82c0effd: cache/versione. tools/test_early_game.mjs 27742d58: tre fixture. Default prototipali nel README.me, compresa astrazione barca in kit smontato; non bilanciamento storico.
 - Smoke iniziale rileva blocco dopo esaurimento stamina del gestore; corretto con ordine di rientro, verificato ciclo completo con tutte cinque categorie. 66/66 fixture tramite adattatore JS, sintassi e ID DOM; non eseguiti browser, Node nativo o smartphone. Nessuna azione alimentare ancora implementata. Nessun nuovo incarico Codex. Prossimo blocco A1–A4 e T3, più QA arretrata.
+
+- Addendum C1–C4 (nuova specifica §20 arrivata durante sviluppo): early-game.mjs adda3f72, c0f652ff, preview fd571fca, e40cabfe, test 0fd18a5a. Coda max20, stock interno 8/16 kg prototipali, pausa a pieno, input/output separabili, consegna autonoma del gestore e rientro. 67/67 fixture via adattatore JS (compreso nuovo test di cinque kit, quattro pieni e quinto sospeso, ritiro e ripresa), sintassi/DOM verificati; nessun browser. Preservate appendici contemporanee del game designer.
