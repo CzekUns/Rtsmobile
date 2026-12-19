@@ -173,5 +173,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-15 — Distribuzione alimentare 0.62
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione e deploy da verificare
+- Stato: Integrata — PR #141, deploy non ancora confermato; QA residua
 - Ramo cloud/ver-sacrum-food-distribution-062. Incarichi alimentari ricorrenti, prelievo personale da libero, priorità fame e deficit, consegne fisiche e riserve escluse. 86/86 fixture JS, sintassi/DOM verificati; QA reale aperta. Codex sospeso.
+
+- Esito VS-15: PR #141 merged, 685c42ff2c5566d54cb0ecdc8419b5681a7d393c, deploy #50497094183 non ancora confermato. 86/86 fixture JS; collaudo browser/mobile e bilanciamento aperti. Prossimo incremento 0.63. Non riattivare automaticamente Codex.
