@@ -903,3 +903,33 @@ test('0.58: ration transport to residents and personal consumption are local; hu
  assert.equal(E.nutritionFactor({hunger:100}),.8);const hp=u.hp;u.hunger=100;b.food=0;E.tick(g,20,w,100000);assert.equal(u.hp,hp);
  assert.deepEqual(E.decode(E.encode(g),catalog),g);
 });
+
+test('0.59: wild seeds, physical sowing, growth, basket harvest and reseeding the same field',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;E.enableFood(g);
+ for(const x of g.units){Object.assign(x.stats,{STR:40,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:90,hp:90});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,fiber:()=>true,seed:()=>true,fieldAllowed:()=>true,access:()=>[{x:20,y:10},{x:20,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u,v],{x:12,y:10},w),'');const d=g.depots[0];
+ assert(E.gatherOrder(g,u,{kind:'seed',x:12,y:15},w,0));until(g,w,()=>!u.order&&!u.resting,300);
+ assert.equal(d.seed,20);assert(E.plantField(g,u,4,0,w));assert.equal(g.fields.length,0);
+ u.tools={farming:1};v.tools={baskets:1};
+ assert(E.plantField(g,u,4,0,{...w,fieldAllowed:()=>false}));assert.equal(E.plantField(g,u,4,0,w),'');const plot=g.fields[0];
+ until(g,w,()=>plot.progress>.1,120);assert.equal(d.seed,19);assert(plot.sown);const progress=plot.progress;E.stopOrder(g,u);assert.equal(plot.workerId,null);assert.equal(plot.progress,progress);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);assert.equal(E.plantField(g,u,4,0,w),'');until(g,w,()=>plot.stage==='growing',300);assert.equal(d.seed,19);
+ assert(E.constructionReason(g,v,def,4,0,w));assert(E.createDepot(g,[u,v],{x:plot.x,y:plot.y},w));assert(E.harvestField(g,v,plot,w));
+ until(g,w,()=>plot.stage==='ripe',150);assert.equal(plot.food,6);assert.equal(plot.seeds,2);assert(E.harvestField(g,u,plot,w));
+ // Start below the hunger threshold to check conservation independent of eating.
+ v.hunger=0;assert.equal(E.harvestField(g,v,plot,w),'');assert(E.harvestField(g,v,plot,w));
+ until(g,w,()=>plot.stage==='empty',300,20,()=>{assert(E.carriedWeight(v)<=E.carryingCapacity(v));E.decode(E.encode(g),catalog)});
+ assert.equal(d.food,6);assert.equal(d.seed,21);assert.equal(E.toolCount(v,'baskets'),1);assert.equal(plot.food,0);assert.equal(plot.seeds,0);
+ assert.equal(E.plantField(g,u,4,0,w),'');until(g,w,()=>plot.stage==='growing',300);assert.equal(g.fields.length,1);assert.equal(d.seed,20);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('0.59: old food saves migrate, field overlap and fake harvest stock are rejected',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];E.enableFood(g);
+ const old=JSON.parse(E.encode(g));delete old.fields;delete old.nextField;delete old.units[0].skills.farm;delete old.units[0].carriedSeed;
+ const restored=E.decode(JSON.stringify(old),catalog);assert.deepEqual(restored.fields,[]);assert.equal(restored.nextField,1);assert.equal(restored.units[0].carriedSeed,0);assert.equal(restored.units[0].skills.farm,0);
+ const c=E.fieldCenter(4,0),p={id:'p1',a:4,b:0,...c,stage:'growing',sown:true,progress:1,growth:5,food:0,seeds:0,workerId:null};
+ restored.fields=[p];restored.nextField=2;assert.deepEqual(E.decode(E.encode(restored),catalog),restored);
+ p.food=6;assert.throws(()=>E.decode(E.encode(restored),catalog));p.food=0;
+ restored.buildings.push({id:'b1',catalogId:def.id,a:4,b:0,status:'complete',cost:5,materials:5,progress:1,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none'});restored.nextBuilding=2;
+ assert.throws(()=>E.decode(E.encode(restored),catalog));
+});
