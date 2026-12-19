@@ -141,3 +141,8 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 - T1/T2/T4/T5/T6; pratica iniziale, qualifica, laboratorio gestito, produzione di cinque categorie e deposito/prelievo fisici, fibre. T3 parziale: attrezzi trasportabili, attività alimentari ancora assenti. Ramo cloud/ver-sacrum-craft-055. 67/67 fixture JS, sintassi/DOM verificati; inclusa coda con deposito interno C1–C4; QA browser ancora aperta, valori e ricette provvisori documentati. Codex sospeso.
 
 - Esito VS-10: PR #136 merged, 196db2dad949c84c1114351f21f77b531596ea9d, deploy #50468401340 inizialmente pending. C1–C4 integrate; T3/A1–A4 ancora da completare. Nessuna riattivazione Codex.
+
+### VS-2026-12-19-11 — Fauna e alimentazione 0.58
+- Assegnato a: Orchestratore Cloud
+- Stato: Proposta pronta — integrazione autorizzata
+- A1–A3 prototipali e T3 caccia/pesca: fauna locale, raccolta spontanea, caccia/pesca/molluschi, trasporto e consumo razioni, fame non letale, residenti. Ramo cloud/ver-sacrum-food-058. 70/70 fixture JS; sintassi/DOM verificati. Densità, rese, peso e fame provvisori; pesca costiera, navigazione non implementata. A4 e attrezzi agricoli ancora aperti. Codex sospeso.
