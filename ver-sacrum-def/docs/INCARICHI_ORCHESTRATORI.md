@@ -137,5 +137,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-10 — Artigianato e attrezzature 0.55
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione autorizzata
-- T1/T2/T4/T5/T6; pratica iniziale, qualifica, laboratorio gestito, produzione di cinque categorie e deposito/prelievo fisici, fibre. T3 parziale: attrezzi trasportabili, attività alimentari ancora assenti. Ramo cloud/ver-sacrum-craft-055. 66/66 fixture JS, sintassi/DOM verificati; QA browser ancora aperta, valori e ricette provvisori documentati. Codex sospeso.
+- Stato: Integrata — PR #136, deploy da verificare; QA residua
+- T1/T2/T4/T5/T6; pratica iniziale, qualifica, laboratorio gestito, produzione di cinque categorie e deposito/prelievo fisici, fibre. T3 parziale: attrezzi trasportabili, attività alimentari ancora assenti. Ramo cloud/ver-sacrum-craft-055. 67/67 fixture JS, sintassi/DOM verificati; inclusa coda con deposito interno C1–C4; QA browser ancora aperta, valori e ricette provvisori documentati. Codex sospeso.
+
+- Esito VS-10: PR #136 merged, 196db2dad949c84c1114351f21f77b531596ea9d, deploy #50468401340 inizialmente pending. C1–C4 integrate; T3/A1–A4 ancora da completare. Nessuna riattivazione Codex.
