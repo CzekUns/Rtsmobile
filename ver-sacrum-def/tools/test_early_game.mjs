@@ -1044,3 +1044,24 @@ test('0.61: output waiting for external storage is not duplicated and resumes wh
  assert.equal(E.toolCount(b,'boats'),0);assert.equal(E.toolCount(d,'boats'),0);assert.deepEqual(E.decode(E.encode(g),catalog),g);
  d.wood-=4;until(g,w,()=>E.toolCount(d,'boats')===1,150);assert.equal(E.toolCount(v,'boats'),0);assert.equal(E.depotWeight(d),50);
 });
+
+test('0.61: field harvest waits when full and finishes after another depot becomes available',()=>{
+ const {g,w,d}=storageFixture(),u=g.units[0];E.enableFood(g);u.tools={baskets:1};
+ const center=E.fieldCenter(4,0),f={id:'p1',a:4,b:0,...center,stage:'ripe',sown:false,progress:0,growth:90,food:6,seeds:2,workerId:null};
+ g.fields=[f];g.nextField=2;d.wood=50;
+ assert.equal(E.harvestField(g,u,f,w),'');
+ until(g,w,()=>u.order?.phase==='waiting',180,20,()=>{assert(E.depotWeight(d)<=50);E.decode(E.encode(g),catalog)});
+ assert(E.carriedFood(u)+E.carriedSeed(u)>0);assert.equal(f.workerId,u.id);
+ assert.equal(E.createDepot(g,[u],{x:22,y:10},w),'');const other=g.depots[1];
+ until(g,w,()=>f.stage==='empty',240,20,()=>{assert(E.depotWeight(other)<=50);E.decode(E.encode(g),catalog)});
+ assert.equal(other.seed,2);assert.equal(other.food,6);assert.equal(E.toolCount(u,'baskets'),1);
+});
+test('0.61: tribute reserves occupy capacity and release does not create free space',()=>{
+ const {g,u,w,depot:d,defs}=civicFixture();E.enableGovernance(g);E.enableStorage(g);
+ d.food=50;assert(E.setTributeRate(g,20));assert.equal(E.collectTribute(g).amount,10);
+ assert.equal(E.depotWeight(d),50);assert.equal(E.depotSpace(g,d),0);assert.equal(d.reserveFood,10);
+ u.carriedWood=1;E.execute(g,{type:'deposit',units:[u.id],target:{kind:'depot',id:d.id}},w);
+ until(g,w,()=>u.order?.storageWait!==undefined,180);
+ assert.equal(E.releaseTribute(g,d),10);assert.equal(E.depotSpace(g,d),0);assert.equal(E.depotWeight(d),50);
+ d.food--;until(g,w,()=>!u.order&&!u.resting,120);assert.equal(E.depotWeight(d),50);assert.equal(d.wood,1);assert.deepEqual(E.decode(E.encode(g),defs),g);
+});
