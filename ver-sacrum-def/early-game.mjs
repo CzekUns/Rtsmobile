@@ -316,7 +316,7 @@ function craftManagerTick(game,u,b,seconds,world,events){
  if(u.stamina<=1e-8)return rest();
  if(!j||!craftReady(j))return false;
  const recipe=RECIPES[j.item];if(craftStockWeight(b)+recipe.weight>craftStockCapacity(b))return false;
- const worked=Math.min(seconds,u.stamina/CONFIG.staminaDrain,(1-j.progress)*recipe.seconds);
+ const worked=Math.min(seconds*nutritionFactor(u),u.stamina/CONFIG.staminaDrain,(1-j.progress)*recipe.seconds);
  if(worked>0){j.progress=Math.min(1,j.progress+worked/recipe.seconds);u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain)}
  if(j.progress>=1-1e-8){addTool(b,j.item,1);delete b.craftJob;promoteCraft(b);gain(u,'craft');events.push(recipe.name+' nel deposito interno del laboratorio')}
  // A manager must actually be inside: leave and revoke role before rest, preserving the job.
