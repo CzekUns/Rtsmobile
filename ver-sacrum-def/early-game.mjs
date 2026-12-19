@@ -188,6 +188,7 @@ function unload(game,u,d,includeTools=true){for(const r of CARGO){const n=carryA
 export const storedWood=g=>(g.depots||[]).reduce((n,d)=>n+d.wood,0);
 export function createDepot(game,units,target,world){
  if(!game.logistics||!Number.isFinite(target.x)||!Number.isFinite(target.y))return 'Punto non valido';
+ if(game.fields?.some(f=>{const a=(target.x+target.y)*Math.SQRT1_2/5,b=(target.y-target.x)*Math.SQRT1_2/5,dx=a-Math.max(f.a,Math.min(f.a+1,a)),dy=b-Math.max(f.b,Math.min(f.b+1,b));return Math.hypot(dx,dy)*5<=CONFIG.depotRadius}))return 'Punto di raccolta sul campo';
  if(game.depots.some(d=>distance(d,target)<CONFIG.depotRadius*2))return 'Punto di raccolta troppo vicino a un altro';
  if(!world.walk(target.x,target.y)||world.depotAllowed&&!world.depotAllowed(target.x,target.y))return 'Terreno non disponibile';
  const leader=units.find(u=>availableWorker(u)&&route(u,target,world.walk,world.segment));
@@ -427,10 +428,10 @@ function fieldPlan(game,u,o,world){
 export function plantField(game,u,a,b,world){
  if(!game.foodEnabled||!availableWorker(u)||busyBuilder(u)||!toolCount(u,'farming')||carryingCapacity(u)-toolWeight(u)<1||!Number.isSafeInteger(a)||!Number.isSafeInteger(b))return 'Serve un giovane con attrezzi agricoli e spazio per sementi';
  let f=fieldAt(game,a,b);if(f&&(f.workerId||!['empty','planting'].includes(f.stage)))return 'Campo occupato o non pronto';
- if(!f&&!world.fieldAllowed?.(a,b))return 'Lotto agricolo non disponibile';
+ if(!f&&(!world.fieldAllowed?.(a,b)||game.buildings.some(d=>{const w=isMicro(d)?.5:isTotem(d)?2:1;return a<d.a+w&&a+1>d.a&&b<d.b+w&&b+1>d.b})))return 'Lotto agricolo non disponibile';
  const center=fieldCenter(a,b);if(!fieldPath(game,u,{...center},world))return 'Campo non raggiungibile';
  if(!f){f={id:'p'+game.nextField++,a,b,...center,stage:'empty',sown:false,progress:0,growth:0,food:0,seeds:0,workerId:null};game.fields.push(f)}
- stopOrder(game,u);f.stage='planting';f.workerId=u.id;u.order={type:'plant',field:f.id,path:[],phase:'waiting'};fieldPlan(game,u,u.order,world);return '';
+ stopOrder(game,u);if(f.stage==='empty')f.growth=0;f.stage='planting';f.workerId=u.id;u.order={type:'plant',field:f.id,path:[],phase:'waiting'};fieldPlan(game,u,u.order,world);return '';
 }
 export function harvestField(game,u,f,world){
  if(!game.foodEnabled||!game.fields.includes(f)||f.stage!=='ripe'||f.workerId||!availableWorker(u)||busyBuilder(u)||!toolCount(u,'baskets')||carryingCapacity(u)-toolWeight(u)<1||!game.depots.length)return 'Serve un campo maturo e un giovane con cesta, spazio e deposito';
@@ -768,6 +769,7 @@ export function constructionReason(game,u,def,a,b,world){
  }
  if(!game.logistics&&game.wood<cost)return 'Legna insufficiente: '+game.wood+'/'+cost;
  if(game.logistics&&!game.depots.length)return 'Designa prima un punto di raccolta';
+ if(game.fields?.some(f=>a<f.a+1&&a+def.w>f.a&&b<f.b+1&&b+def.h>f.b))return 'Campo agricolo sul lotto';
  const reason=world.validate(def,a,b);if(reason)return reason;
  if(game.logistics&&world.depotOnLot?.(game,def,a,b))return 'Punto di raccolta sul lotto';
  if(world.unitOnLot(game,def,a,b))return 'Sposta i giovani fuori dal lotto';
