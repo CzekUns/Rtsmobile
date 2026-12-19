@@ -70,3 +70,6 @@ Estendere T1–T3 con T4: il deposito ospita anche attrezzature artigianali fini
 
 ## K. Addendum 18 dicembre — prima specializzazione
 Confermato laboratorio artigianale come funzione dell'edificio neutro con gestore artigiano. Produzione delle attrezzature pratiche T1–T4; distinguere futuro artista e fabbro (le armi da caccia primitive rimangono dell'artigiano). GAMEPLAY_NOTES.md §18, EARLY_GAME_ROADMAP.md T5. Definire skill, gestione e ricette prima di assegnare sviluppo. Nessun nuovo incarico di codice.
+
+## L. Addendum 19 dicembre — apprendimento e scala degli edifici
+Artigiano da sviluppare con la pratica (T6), non specialista già qualificato all'avvio. Evitare dipendenza circolare tra apprendimento e gestore qualificato. Quattro dimensioni neutre: nuovo Piccolo come singola capanna residenziale; vecchio piccolo→medio, medio→grande, grande→epico, senza cambiare geometria dei modelli esistenti. GAMEPLAY_NOTES.md §19; EARLY_GAME_ROADMAP.md §15 D1–D3. Riesaminare compatibilità dei salvataggi, posizionamento e dipendenze con T5/V4. Nessuna assegnazione esecutiva.
