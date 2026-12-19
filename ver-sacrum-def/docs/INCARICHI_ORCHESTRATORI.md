@@ -166,7 +166,12 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-14 — Magazzini e stoccaggio 0.61
 - Assegnato a: Orchestratore Cloud
-- Stato: Integrata — PR #140, deploy non ancora confermato; QA residua
+- Stato: Integrata — PR #140, deploy completato con successo; QA residua
 - Ramo cloud/ver-sacrum-storage-061. Capienze ponderate, scarichi parziali, attesa/reindirizzamento, upgrade sullo stesso pad, UI riempimento, eccedenze conservate. 82/82 fixture JS, sintassi/DOM verificati; QA reale aperta. Codex sospeso.
 
-- Esito VS-14: PR #140 merged, 6f5e5a0673f8deae08f59a361992f65aba7c89cb, deploy #50478047094 non ancora confermato. 82/82 fixture JS; collaudo browser/mobile e bilanciamento aperti. Prossimo incremento 0.62. Non riattivare automaticamente Codex.
+- Esito VS-14: PR #140 merged, 6f5e5a0673f8deae08f59a361992f65aba7c89cb, deploy #50478047094 completato con successo. 82/82 fixture JS; collaudo browser/mobile e bilanciamento aperti. Prossimo incremento 0.62. Non riattivare automaticamente Codex.
+
+### VS-2026-12-19-15 — Distribuzione alimentare 0.62
+- Assegnato a: Orchestratore Cloud
+- Stato: Proposta pronta — integrazione e deploy da verificare
+- Ramo cloud/ver-sacrum-food-distribution-062. Incarichi alimentari ricorrenti, prelievo personale da libero, priorità fame e deficit, consegne fisiche e riserve escluse. 86/86 fixture JS, sintassi/DOM verificati; QA reale aperta. Codex sospeso.
