@@ -73,3 +73,6 @@ Confermato laboratorio artigianale come funzione dell'edificio neutro con gestor
 
 ## L. Addendum 19 dicembre — apprendimento e scala degli edifici
 Artigiano da sviluppare con la pratica (T6), non specialista già qualificato all'avvio. Evitare dipendenza circolare tra apprendimento e gestore qualificato. Quattro dimensioni neutre: nuovo Piccolo come singola capanna residenziale; vecchio piccolo→medio, medio→grande, grande→epico, senza cambiare geometria dei modelli esistenti. GAMEPLAY_NOTES.md §19; EARLY_GAME_ROADMAP.md §15 D1–D3. Riesaminare compatibilità dei salvataggi, posizionamento e dipendenze con T5/V4. Nessuna assegnazione esecutiva.
+
+## M. Addendum 19 dicembre — crafting e logistica del laboratorio
+Artigiano con coda di crafting, prodotti finiti nell'inventario interno del laboratorio; ritiro e consegna fisica al deposito del villaggio dall'artigiano o altro villager incaricato. GAMEPLAY_NOTES.md §20, EARLY_GAME_ROADMAP.md §16 C1–C4. Coordinare T2–T6, logistica L1–L4 e dimensioni D1–D3. Sospensione a pieno e ripresa, capienza, input e regole coda ancora da confermare. Nessun incarico esecutivo.
