@@ -166,5 +166,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-14 — Magazzini e stoccaggio 0.61
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione e deploy da verificare
+- Stato: Integrata — PR #140, deploy non ancora confermato; QA residua
 - Ramo cloud/ver-sacrum-storage-061. Capienze ponderate, scarichi parziali, attesa/reindirizzamento, upgrade sullo stesso pad, UI riempimento, eccedenze conservate. 82/82 fixture JS, sintassi/DOM verificati; QA reale aperta. Codex sospeso.
+
+- Esito VS-14: PR #140 merged, 6f5e5a0673f8deae08f59a361992f65aba7c89cb, deploy #50478047094 non ancora confermato. 82/82 fixture JS; collaudo browser/mobile e bilanciamento aperti. Prossimo incremento 0.62. Non riattivare automaticamente Codex.
