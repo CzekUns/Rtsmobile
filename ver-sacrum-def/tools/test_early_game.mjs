@@ -715,3 +715,24 @@ test('0.51: builder carrying only stone unloads it before fetching required wood
  const restored=E.decode(JSON.stringify(old),catalog);assert.equal(restored.units[0].stats.AGI,35);assert.equal(restored.units[0].carriedStone,0);assert.equal(restored.depots[0].stone,0);
  restored.units[0].carriedStone=3;assert.throws(()=>E.decode(E.encode(restored),catalog));
 });
+
+test('0.45 recovered: hut crew shares one cost, preserves paused progress, resumes and gains skills once',()=>{
+ const {g,w,b}=completedHousing(3);g.wood=15;
+ const lead=g.units.find(E.canBuild),helper=g.units.find(u=>u!==lead);Object.assign(lead,{stamina:lead.stats.STA});Object.assign(helper,{stamina:helper.stats.STA});
+ const skill=[lead.skills.build,helper.skills.build];assert.equal(E.startHousingGroup(g,[lead,helper],b,1,w),'');assert.equal(g.wood,10);
+ assert.equal(E.constructionCrew(b.housingJob).length,2);
+ until(g,w,()=>b.housingJob?.contributors.length===2,120);
+ const progress=b.housingJob.progress;E.stopOrder(g,lead);E.stopOrder(g,helper);
+ assert.equal(E.constructionCrew(b.housingJob).length,0);assert.equal(b.housingJob.progress,progress);assert.equal(g.wood,10);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ assert.equal(E.assistHousing(g,b,[lead,helper],w),2);until(g,w,()=>!b.housingJob,120);
+ assert.equal(b.huts[1],1);assert.equal(g.wood,10);
+ assert.equal(lead.skills.build,Math.min(E.CONFIG.skillMax,skill[0]+E.CONFIG.skillGain));assert.equal(helper.skills.build,Math.min(E.CONFIG.skillMax,skill[1]+E.CONFIG.skillGain));
+ assert.equal(E.startHousing(g,lead,b,2,w),'');E.stopOrder(g,lead);assert(E.cancelHousing(g,b));assert(!E.cancelHousing(g,b));assert.equal(g.wood,10);
+});
+test('0.45 recovered: a legacy single-worker housing job migrates without changing progress',()=>{
+ const {g,w,b}=completedHousing(2);g.wood=5;const u=g.units.find(E.canBuild);assert.equal(E.startHousing(g,u,b,1,w),'');
+ until(g,w,()=>b.housingJob?.progress>.1);const old=JSON.parse(E.encode(g)),j=old.buildings[0].housingJob;delete j.builderIds;delete j.contributors;
+ const restored=E.decode(JSON.stringify(old),catalog);assert.equal(restored.buildings[0].housingJob.progress,j.progress);
+ assert.deepEqual(E.constructionCrew(restored.buildings[0].housingJob),[u.id]);assert.deepEqual(restored.buildings[0].housingJob.contributors,[u.id]);
+});
