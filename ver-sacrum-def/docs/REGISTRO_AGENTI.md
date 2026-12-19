@@ -261,3 +261,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Modifiche: GAMEPLAY_NOTES.md §20 (860716be0cd160886848de95bd48b5606fefff02), EARLY_GAME_ROADMAP.md §16 C1–C4 (c8192a184e2dc839ca9ea0804584a6ae1cccedc7), README.me (8b6ea50e88e19d5a2c46163f356eaa88b359f02d), roadmap Cloud addendum M (dff914eccbeb393eb440fe2863aad26d8b01f4ed).
 - Decisioni: coda di produzione artigianale, output fisico nell'inventario interno del laboratorio, ritiro e consegna al deposito del villaggio dall'artigiano o altro villager incaricato. Capienza, sospensione/ripresa a pieno, input e regole degli ordini ancora da definire; sospensione a pieno proposta, non approvata. C1–C4 sequenza tecnica proposta.
 - Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
+### 2026-12-19 — ChatGPT (game design) — Approvvigionamento produttivo confermato
+- Incarico: registrare la conferma del progettista sulla logistica fisica degli input; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §21 (fe30138ec0c6962160b9ecdfd9c1107cc4408c05), EARLY_GAME_ROADMAP.md C5 (208d5f53d2adb8d7d85a7d670d92c6e13687cd34), README.me (38e58ac96aba9ee16d111e0bfb70c083b3671792), roadmap Cloud addendum N (6944f01f0275d122753d41538d450aa806d42109).
+- Decisione: input consegnati fisicamente al laboratorio prima della lavorazione; modello generale per tutti gli edifici produttivi futuri. Capienza, gestione rifornimenti e sospensione a pieno rimangono da definire.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
