@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20,pathBonus:1.25,pathHalfWidth:.75,microWood:3,microWorkSeconds:10,agilityDefault:35,agilityScale:.01,fullLoadSlowdown:.35,carryWeightPerStone:2,stoneGatherAmount:2,warehouseWood:8,warehouseStone:4,warehouseSeconds:30,craftMin:300,practiceGain:100,practiceSeconds:5,fiberGatherAmount:3,carryWeightPerFiber:1,craftQueueMax:20,craftStockMicro:8,craftStockMedium:16,faunaCell:384,faunaRadius:180,faunaStep:.5,faunaChance:.5,huntSeconds:6,huntFood:2,foodGatherAmount:2,hungerRate:.15,rationRelief:40,plantSeconds:10,growSeconds:90,harvestSeconds:4,fieldFood:6,fieldSeed:2});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20,pathBonus:1.25,pathHalfWidth:.75,microWood:3,microWorkSeconds:10,agilityDefault:35,agilityScale:.01,fullLoadSlowdown:.35,carryWeightPerStone:2,stoneGatherAmount:2,warehouseWood:8,warehouseStone:4,warehouseSeconds:30,craftMin:300,practiceGain:100,practiceSeconds:5,fiberGatherAmount:3,carryWeightPerFiber:1,craftQueueMax:20,craftStockMicro:8,craftStockMedium:16,faunaCell:384,faunaRadius:180,faunaStep:.5,faunaChance:.5,huntSeconds:6,huntFood:2,foodGatherAmount:2,hungerRate:.15,rationRelief:40,plantSeconds:10,growSeconds:90,harvestSeconds:4,fieldFood:6,fieldSeed:2,loyaltyInitial:60,loyaltyInterval:10,loyaltyStep:2,tributeCooldown:60});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna',stone:'Raccolta pietra',fiber:'Raccolta fibre',craft:'Artigianato',forage:'Raccolta alimentare',hunt:'Caccia',fish:'Pesca',farm:'Agricoltura'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -644,6 +644,73 @@ export const villageBounds=totem=>({minA:totem.a+1-CONFIG.villageTiles/2,minB:to
 // All currently buildable non-totem structures are 1×1. Membership includes later completed buildings.
 const insideVillage=(b,v,def={w:isMicro(b)?.5:isTotem(b)?2:1,h:isMicro(b)?.5:isTotem(b)?2:1})=>b.a>=v.minA&&b.b>=v.minB&&b.a+def.w<=v.maxA&&b.b+def.h<=v.maxB;
 export function syncVillage(game){const v=game.village;if(!v)return false;const ids=game.buildings.filter(b=>b.status==='complete'&&insideVillage(b,v)).map(b=>b.id);if(ids.join('|')===v.buildingIds.join('|'))return false;v.buildingIds=ids;return true}
+// First civic-management prototype: no currency, private incomes, factions,
+// combat, or punishment. Reserve is physically kept in the same depot.
+export const TRIBUTE_RATES=Object.freeze([0,10,20]);
+export function villageDepots(game){
+ const v=game?.village;if(!v)return [];
+ const r=CONFIG.depotRadius/5;
+ return (game.depots??[]).filter(d=>{const a=(d.x+d.y)*Math.SQRT1_2/5,b=(d.y-d.x)*Math.SQRT1_2/5;return a-r>=v.minA-1e-8&&a+r<=v.maxA+1e-8&&b-r>=v.minB-1e-8&&b+r<=v.maxB+1e-8});
+}
+function civicPresence(game,u){
+ const v=game.village;if(!v)return false;
+ if(u.inside)return v.buildingIds.includes(u.inside);
+ const a=(u.x+u.y)*Math.SQRT1_2/5,b=(u.y-u.x)*Math.SQRT1_2/5;
+ return a>=v.minA&&a<v.maxA&&b>=v.minB&&b<v.maxB;
+}
+function syncCivic(game){
+ const v=game.village;if(!game.governanceEnabled||!v)return false;
+ let changed=false;
+ if(!v.civic){v.civic={rate:0,cooldown:0,clock:0,lastRate:0,members:[]};changed=true}
+ const members=v.civic.members;
+ for(const u of game.units)if(civicPresence(game,u)&&!members.some(m=>m.id===u.id)){members.push({id:u.id,loyalty:CONFIG.loyaltyInitial});changed=true}
+ return changed;
+}
+export function enableGovernance(game){
+ if(!game?.logistics||!game.foodEnabled)return false;
+ game.governanceEnabled=true;syncCivic(game);return true;
+}
+export function civicSummary(game){
+ const civic=game?.village?.civic;if(!civic)return null;
+ const depots=villageDepots(game);
+ const members=civic.members.map(m=>({...m,name:game.units.find(u=>u.id===m.id)?.name??m.id}));
+ return {rate:civic.rate,cooldown:civic.cooldown,members,loyalty:members.length?Math.round(members.reduce((n,m)=>n+m.loyalty,0)/members.length):null,available:depots.reduce((n,d)=>n+(d.food??0),0),reserve:depots.reduce((n,d)=>n+(d.reserveFood??0),0),nextTribute:depots.reduce((n,d)=>n+Math.floor((d.food??0)*civic.rate/100),0)};
+}
+export function setTributeRate(game,rate){
+ const c=game?.village?.civic;if(!game?.governanceEnabled||!c||!TRIBUTE_RATES.includes(rate))return false;
+ c.rate=rate;return true;
+}
+export function collectTribute(game){
+ const c=game?.village?.civic;
+ if(!game?.governanceEnabled||!c)return {amount:0,reason:'Villaggio non amministrabile'};
+ if(!c.rate)return {amount:0,reason:'Tributo disattivato'};
+ if(c.cooldown>1e-8)return {amount:0,reason:'Riscossione in attesa'};
+ const plan=villageDepots(game).map(d=>({d,n:Math.floor((d.food??0)*c.rate/100)}));
+ const amount=plan.reduce((n,x)=>n+x.n,0);if(!amount)return {amount:0,reason:'Razioni insufficienti per il tributo'};
+ for(const {d,n} of plan)if(n){d.food-=n;d.reserveFood=(d.reserveFood??0)+n}
+ c.lastRate=c.rate;c.cooldown=CONFIG.tributeCooldown;return {amount,reason:''};
+}
+export function releaseTribute(game,d){
+ if(!game?.governanceEnabled||!game.village?.civic||!villageDepots(game).includes(d)||!d.reserveFood)return 0;
+ const n=d.reserveFood;d.food=(d.food??0)+n;delete d.reserveFood;return n;
+}
+export function civicTick(game,seconds){
+ if(!game?.governanceEnabled||!game.village||!Number.isFinite(seconds)||seconds<=0)return false;
+ let changed=syncCivic(game);const c=game.village.civic;
+ // Loyalty is a slowly changing indicator of welfare and recent levy pressure.
+ // Membership survives excursions beyond the village. No automatic penalties.
+ const pressure=c.cooldown>0?c.lastRate:0;
+ c.cooldown=Math.max(0,c.cooldown-seconds);
+ if(c.cooldown<=1e-8){c.cooldown=0;c.lastRate=0}
+ c.clock+=seconds;const steps=Math.floor((c.clock+1e-9)/CONFIG.loyaltyInterval);
+ if(steps){c.clock=Math.max(0,c.clock-steps*CONFIG.loyaltyInterval);for(const m of c.members){
+  const u=game.units.find(u=>u.id===m.id);if(!u)continue;
+  const target=Math.max(0,Math.min(100,Math.round(75-(u.hunger??0)*.6-pressure)));
+  const delta=Math.max(-CONFIG.loyaltyStep*steps,Math.min(CONFIG.loyaltyStep*steps,target-m.loyalty));
+  m.loyalty+=delta;
+ }}
+ return true; // clock/cooldown are persisted simulation state; no offline time.
+}
 const validVillageName=name=>typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=48&&!/[\x00-\x1f\x7f]/.test(name);
 export function renameVillage(g,name){if(!g.village||typeof name!=='string')return false;name=name.trim();if(!validVillageName(name))return false;g.village.name=name;return true}
 function foundVillage(g,b){if(g.village||!isTotem(b)||b.status!=='complete')return false;const bounds=villageBounds(b);g.village={id:'v1',name:'Nuovo villaggio',totemId:b.id,centerA:b.a+1,centerB:b.b+1,...bounds,buildingIds:g.buildings.filter(x=>x.status==='complete'&&insideVillage(x,bounds)).map(x=>x.id)};return true}
@@ -1022,6 +1089,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(u.stamina<=1e-8){beginRest(u);restTick(game,u,0,world,events)}
  }
  changed=syncVillage(game)||changed;
+ changed=civicTick(game,seconds)||changed;
  changed=separateUnits(game,world)||changed;
  return {changed,events};
 }
@@ -1074,6 +1142,7 @@ export function decode(raw,catalog){
  const range=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  const validTools=t=>t===undefined||(t&&typeof t==='object'&&!Array.isArray(t)&&Object.entries(t).every(([k,n])=>Object.hasOwn(RECIPES,k)&&Number.isSafeInteger(n)&&n>0));
  if(g.foodEnabled!==undefined&&g.foodEnabled!==true)throw Error('Modalità alimentare non valida');
+ if(g.governanceEnabled!==undefined&&(g.governanceEnabled!==true||!g.logistics||!g.foodEnabled))throw Error('Modalità amministrativa non valida');
  if(g.foodEnabled){g.fields??=[];g.nextField??=1;if(!g.logistics||!Array.isArray(g.fauna)||!g.faunaCells||typeof g.faunaCells!=='object'||Array.isArray(g.faunaCells)||!Number.isFinite(g.faunaClock)||g.faunaClock<0||g.faunaClock>CONFIG.faunaStep+1e-6||Object.entries(g.faunaCells).some(([k,v])=>! /^-?[0-9]+:-?[0-9]+$/.test(k)||v!==true)||new Set(g.fauna.map(a=>a.id)).size!==g.fauna.length||g.fauna.some(a=>!['deer','boar'].includes(a.kind)||!/^f:-?[0-9]+:-?[0-9]+$/.test(a.id)||!g.faunaCells[a.id.slice(2)]||!['x','y','homeX','homeY','angle','turn'].every(k=>Number.isFinite(a[k]))||!range(a.count,0,4)||!Number.isSafeInteger(a.turns)||a.turns<0))throw Error('Fauna non valida')}
  if(g.logistics&&g.depots.some(d=>!validTools(d.tools)||(d.food!==undefined&&(!Number.isSafeInteger(d.food)||d.food<0))||(d.seed!==undefined&&(!Number.isSafeInteger(d.seed)||d.seed<0))||(d.fiber!==undefined&&(!Number.isSafeInteger(d.fiber)||d.fiber<0))))throw Error('Inventario deposito non valido');
  for(const u of g.units){
@@ -1112,7 +1181,10 @@ export function decode(raw,catalog){
  if(completed){const v=g.village,bounds=villageBounds(completed);
   if(!v||v.id!=='v1'||!validVillageName(v.name)||v.totemId!==completed.id||v.centerA!==completed.a+1||v.centerB!==completed.b+1||Object.keys(bounds).some(k=>v[k]!==bounds[k])||!Array.isArray(v.buildingIds)||new Set(v.buildingIds).size!==v.buildingIds.length||!v.buildingIds.includes(completed.id)||v.buildingIds.some(id=>!g.buildings.some(b=>b.id===id&&b.status==='complete'&&insideVillage(b,bounds,defs.get(b.catalogId)))))throw Error('Villaggio non valido');
   syncVillage(g); // additive migration: previously omitted completed structures
+  const c=v.civic;if(c!==undefined){if(!g.governanceEnabled||!c||!TRIBUTE_RATES.includes(c.rate)||!TRIBUTE_RATES.includes(c.lastRate)||!Number.isFinite(c.cooldown)||c.cooldown<0||c.cooldown>CONFIG.tributeCooldown||((c.cooldown===0)!==(c.lastRate===0))||!Number.isFinite(c.clock)||c.clock<0||c.clock>=CONFIG.loyaltyInterval||!Array.isArray(c.members)||new Set(c.members.map(m=>m?.id)).size!==c.members.length||c.members.some(m=>!m||!ids.has(m.id)||!range(m.loyalty,0,100)))throw Error('Amministrazione villaggio non valida')}
+  if(g.governanceEnabled&&!c)syncCivic(g);
  }else if(g.village!=null)throw Error('Villaggio senza totem completato');
+ if(g.logistics){const eligible=new Set(villageDepots(g));for(const d of g.depots)if(d.reserveFood!==undefined&&(!g.governanceEnabled||!g.village?.civic||!eligible.has(d)||!Number.isSafeInteger(d.reserveFood)||d.reserveFood<=0))throw Error('Riserva alimentare non valida')}
  for(const u of g.units){
   if(u.inside!==null&&!g.buildings.some(b=>b.status==='complete'&&b.id===u.inside&&b.occupants.includes(u.id)))throw Error('Posizione interna non valida');
   if(u.pausedOrder&&!workType(u.pausedOrder))throw Error('Lavoro sospeso non valido');
