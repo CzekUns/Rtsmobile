@@ -213,3 +213,6 @@ G1 (prototipo): registro abitanti e lealtà persistenti, G2 (prototipo): tributo
 
 ## 18. Stoccaggio e distribuzione alimentare
 S1 (0.61): capacità condivisa e pesi, S2: scarico parziale e reindirizzamento/attesa senza perdita, S3: upgrade progressivi del magazzino e indicatore, S4: compatibilità save. Implementazione prototipale con 82/82 fixture JS; ampliamento planimetrico, QA mappa reale e bilanciamento restano aperti. Prossimo incremento 0.62: distribuzione alimentare automatizzata con trasporto effettivo, assegnazioni e protezione delle riserve; non accredito comune né cibo gratuito. 0.63 navigazione reale successiva.
+
+## 19. Distribuzione alimentare — checkpoint 0.62
+F1: incarichi ricorrenti espliciti a giovani liberi; F2: priorità fame/deficit e consegne fisiche agli edifici occupati; F3: prelievo personale automatico disattivabile quando libero; F4: controllo UI, save e riserve protette. Prototipo verificato con 86/86 fixture JS; collaudo reale e bilanciamento aperti. Prossimo incremento 0.63 varo e navigazione reale (pesca costiera già disponibile).
