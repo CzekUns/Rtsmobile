@@ -377,6 +377,29 @@ const validVillageName=name=>typeof name==='string'&&name.trim()===name&&name.le
 export function renameVillage(g,name){if(!g.village||typeof name!=='string')return false;name=name.trim();if(!validVillageName(name))return false;g.village.name=name;return true}
 function foundVillage(g,b){if(g.village||!isTotem(b)||b.status!=='complete')return false;const bounds=villageBounds(b);g.village={id:'v1',name:'Nuovo villaggio',totemId:b.id,centerA:b.a+1,centerB:b.b+1,...bounds,buildingIds:g.buildings.filter(x=>x.status==='complete'&&insideVillage(x,bounds)).map(x=>x.id)};return true}
 export const housingCapacity=b=>isTotem(b)?0:isHousing(b)?b.huts.filter(n=>n>0).length:isMicro(b)?1:Infinity;
+// Connected finished residential tiles form one logical complex, without
+// moving residents, merging IDs, or creating population.
+export function housingComplex(game,lot){
+ if(!isHousing(lot)||lot.status!=='complete'||!game.buildings.includes(lot))return null;
+ const byCell=new Map(game.buildings.filter(b=>isHousing(b)&&b.status==='complete').map(b=>[b.a+':'+b.b,b]));
+ const seen=new Set([lot.id]),tiles=[lot];
+ for(let i=0;i<tiles.length;i++){const b=tiles[i];for(const [da,db] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=byCell.get((b.a+da)+':'+(b.b+db));if(n&&!seen.has(n.id)){seen.add(n.id);tiles.push(n)}}}
+ tiles.sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
+ const inhabitants=game.units.filter(u=>seen.has(u.inside)),available=inhabitants.filter(u=>!u.resting&&!u.pausedOrder&&!u.order);
+ return {id:tiles[0].id,tiles,capacity:tiles.reduce((n,b)=>n+housingCapacity(b),0),inhabitants,available,resting:inhabitants.filter(u=>u.resting)};
+}
+export function activateResident(game,u,world){
+ const b=game.buildings.find(b=>b.id===u?.inside&&isHousing(b)&&b.status==='complete');
+ return !!b&&!u.resting&&!u.pausedOrder&&!u.order&&exitBuilding(game,u,b,world);
+}
+// Provisional derived attributes, not damage or a new saved HP pool.
+// Prestige remains independent; special and residential structures have their own pending rules.
+export const MATERIAL_SOLIDITY=Object.freeze({clay:30,timber:45,stone:75});
+export function structuralStats(def){
+ const solidity=MATERIAL_SOLIDITY[def?.wall];
+ if(!def?.generic||!solidity||!Number.isFinite(def.w)||!Number.isFinite(def.h))return null;
+ return {solidity,defense:Math.round(solidity/5),maxHp:Math.round(solidity*def.w*def.h*4)};
+}
 export const constructionCrew=b=>b?.builderIds??(b?.builderId?[b.builderId]:[]);
 function setCrew(b,ids){b.builderIds=[...new Set(ids)];b.builderId=b.builderIds[0]??null}
 export const availableWorker=u=>!!u&&!u.inside&&!u.resting&&u.stamina>0;
