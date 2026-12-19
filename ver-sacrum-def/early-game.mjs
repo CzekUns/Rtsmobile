@@ -65,6 +65,7 @@ export function route(from,to,walk,segment,options={}){
  return null;
 }
 // Derived village paths. They are regenerated from geometry, never saved as terrain mutations.
+export function villageWarehouses(game){const v=game?.village;if(!v)return [];const r=CONFIG.depotRadius/5;return (game.depots||[]).filter(d=>{const a=(d.x+d.y)*Math.SQRT1_2/5,b=(d.y-d.x)*Math.SQRT1_2/5;return d.warehouse&&a-r>=v.minA&&a+r<=v.maxA&&b-r>=v.minB&&b+r<=v.maxB})}
 export function makeVillagePaths(game,world){
  const v=game?.village;if(!v)return [];
  const toWorld=(a,b)=>({x:(a-b)*5*Math.SQRT1_2,y:(a+b)*5*Math.SQRT1_2});
@@ -72,9 +73,9 @@ export function makeVillagePaths(game,world){
  const walk=(x,y)=>inArea(x,y)&&(world.trailWalk||world.walk)(x,y);
  const segment=(ax,ay,bx,by)=>walk(ax,ay)&&walk(bx,by)&&(world.trailSegment||world.segment)(ax,ay,bx,by);
  const hub=[[0,-.75],[.75,0],[0,.75],[-.75,0]].map(([a,b])=>toWorld(v.centerA+a,v.centerB+b)).find(p=>walk(p.x,p.y));if(!hub)return [];
- const trails=[];
- for(const id of v.buildingIds){const b=game.buildings.find(b=>b.id===id);if(!b||isTotem(b))continue;
-  const points=world.access(b).filter(p=>walk(p.x,p.y)).sort((a,b)=>distance(hub,a)-distance(hub,b));
+ const trails=[],warehouses=villageWarehouses(game);
+ for(const id of [...v.buildingIds,...warehouses.map(d=>d.id)]){const d=warehouses.find(d=>d.id===id),b=game.buildings.find(b=>b.id===id);if(!d&&(!b||isTotem(b)))continue;
+  const points=(d?candidatePoints(d,1):world.access(b)).filter(p=>walk(p.x,p.y)).sort((a,b)=>distance(hub,a)-distance(hub,b));
   // Try a bounded number of access positions; don't connect through obstacles.
   let path=null;for(const end of points.slice(0,8)){path=route(hub,end,walk,segment,{limit:150});if(path)break}
   if(!path)continue;const nodes=[hub];for(const end of path){const start=nodes.at(-1),n=Math.max(1,Math.ceil(distance(start,end)/2));for(let i=1;i<=n;i++)nodes.push({x:start.x+(end.x-start.x)*i/n,y:start.y+(end.y-start.y)*i/n})}
