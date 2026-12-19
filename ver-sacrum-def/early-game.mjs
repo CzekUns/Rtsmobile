@@ -243,7 +243,7 @@ function craftPlan(game,u,o,world){
  const go=(phase,path,extra={})=>{Object.assign(o,{phase,path,...extra});return true};
  const access=()=>freeApproach(game,u,world.access(b),world);
  const unloadFirst=()=>{const found=findDepot(game,u,world,false);return found?go('unload',found.path,{depot:found.d.id}):false};
- const hasStock=Object.keys(b.tools??{}).length>0;
+ const hasStock=o.mode!=='inputs'&&Object.keys(b.tools??{}).length>0;
  if(o.selfReturn&&o.delivering){const found=findDepot(game,u,world,false);if(found)return go('external',found.path,{depot:found.d.id});return go('waiting',[],{retry:CONFIG.logisticsRetry})}
  if(hasStock){
   const free=carryingCapacity(u)-carriedWeight(u),fit=Object.keys(b.tools).some(k=>RECIPES[k].weight<=free);
@@ -253,7 +253,7 @@ function craftPlan(game,u,o,world){
  if(o.selfReturn&&!hasStock){
   releaseCraftHauler(b,u);const path=access();u.order=path?{type:'craft-return',building:b.id,path}:null;return !!path;
  }
- if(j&&!o.selfReturn&&!craftReady(j)){
+ if(j&&!o.selfReturn&&o.mode!=='outputs'&&!craftReady(j)){
   const recipe=RECIPES[j.item];
   if(MATERIALS.some(r=>j[r]<recipe[r]&&carryAmount(u,r)>0)){const path=access();if(path)return go('delivery',path)}
   else{for(const r of MATERIALS){if(j[r]>=recipe[r]||!freeLoad(u,r))continue;const found=craftSource(game,u,world,r);if(found)return go('pickup',found.path,{depot:found.d.id,resource:r})}
@@ -263,17 +263,17 @@ function craftPlan(game,u,o,world){
  if(o.delivering){const found=findDepot(game,u,world,false);if(found)return go('external',found.path,{depot:found.d.id})}
  return go('waiting',[],{retry:CONFIG.logisticsRetry});
 }
-export function assignCraftHauler(game,b,u,world){
- if(!game.logistics||!b||!game.buildings.includes(b)||(!b.craftJob&&!Object.keys(b.tools??{}).length)||b.craftHaulerId||!availableWorker(u)||busyBuilder(u))return 'Serve un trasportatore libero';
+export function assignCraftHauler(game,b,u,world,mode='both'){
+ if(!game.logistics||!['both','inputs','outputs'].includes(mode)||!b||!game.buildings.includes(b)||(!b.craftJob&&!Object.keys(b.tools??{}).length)||b.craftHaulerId||!availableWorker(u)||busyBuilder(u))return 'Serve un trasportatore libero';
  const weights=Object.keys(b.tools??{}).map(k=>RECIPES[k].weight);if(b.craftJob)weights.push(RECIPES[b.craftJob.item].weight);
- if(weights.length&&Math.min(...weights)>carryingCapacity(u))return 'Capacità insufficiente';
- stopOrder(game,u);b.craftHaulerId=u.id;u.order={type:'craft-haul',building:b.id,path:[],phase:'waiting'};craftPlan(game,u,u.order,world);return '';
+ if(mode!=='inputs'&&weights.length&&Math.min(...weights)>carryingCapacity(u))return 'Capacità insufficiente';
+ stopOrder(game,u);b.craftHaulerId=u.id;u.order={type:'craft-haul',building:b.id,path:[],phase:'waiting',mode};craftPlan(game,u,u.order,world);return '';
 }
 export function selfDeliverCraft(game,b,u,world){
- if(!game.logistics||!b||b.craftHaulerId||!Object.keys(b.tools??{}).some(k=>RECIPES[k].weight<=carryingCapacity(u))||b.managerId!==u?.id||u.inside!==b.id||!isArtisan(u))return 'Nessun prodotto ritirabile o gestore non disponibile';
+ if(!game.logistics||!b||!u||b.craftHaulerId||!Object.keys(b.tools??{}).some(k=>RECIPES[k].weight<=carryingCapacity(u))||b.managerId!==u?.id||u.inside!==b.id||!isArtisan(u))return 'Nessun prodotto ritirabile o gestore non disponibile';
  if(!findDepot(game,{...u,...world.access(b)[0]},world,false))return 'Nessun deposito raggiungibile';
  if(!exitBuilding(game,u,b,world))return 'Nessuna uscita libera';
- b.craftHaulerId=u.id;u.order={type:'craft-haul',building:b.id,path:[],phase:'waiting',selfReturn:true};craftPlan(game,u,u.order,world);return '';
+ b.craftHaulerId=u.id;u.order={type:'craft-haul',building:b.id,path:[],phase:'waiting',selfReturn:true,mode:'outputs'};craftPlan(game,u,u.order,world);return '';
 }
 function craftHaulTick(game,u,o,seconds,world,events){
  const b=game.buildings.find(b=>b.id===o.building),j=b?.craftJob;
@@ -939,7 +939,7 @@ export function decode(raw,catalog){
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
    if(o.type==='craft-return'&&(!g.logistics||!isArtisan(u)||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isHousing(b)&&!isTotem(b))))throw Error('Rientro artigiano non valido');
-   if(o.type==='craft-haul'&&(!g.logistics||!g.buildings.some(b=>b.id===o.building&&b.craftHaulerId===u.id)||!['waiting','pickup','delivery','unload','output','external'].includes(o.phase)||o.phase==='pickup'&&!MATERIALS.includes(o.resource)||['pickup','unload','external'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Trasporto artigianale non valido');
+   if(o.type==='craft-haul'&&(!g.logistics||!g.buildings.some(b=>b.id===o.building&&b.craftHaulerId===u.id)||!['waiting','pickup','delivery','unload','output','external'].includes(o.phase)||!['both','inputs','outputs'].includes(o.mode)||o.phase==='pickup'&&!MATERIALS.includes(o.resource)||['pickup','unload','external'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Trasporto artigianale non valido');
    if(['practice','tool-pickup'].includes(o.type)&&(!g.logistics||!g.depots.some(d=>d.id===o.depot)||(o.type==='practice'&&(!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.practiceSeconds))||(o.type==='tool-pickup'&&!Object.hasOwn(RECIPES,o.item))))throw Error('Ordine artigianale non valido');
    if(o.type==='warehouse'&&(!g.logistics||!g.depots.some(d=>d.id===o.depot&&d.upgradeJob?.builderId===u.id)))throw Error('Ordine magazzino non valido');
    if(o.type==='enter'&&!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b)))throw Error('Ingresso non valido');
