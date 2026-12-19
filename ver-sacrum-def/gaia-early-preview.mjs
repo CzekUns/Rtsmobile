@@ -367,8 +367,8 @@ function updateFieldView(){
    const ground=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({color:0x836745,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));root.add(ground);
    const rows=new THREE.Group(),mat=new THREE.MeshLambertMaterial({color:0x6f9347});for(let i=0;i<5;i++)for(let j=0;j<5;j++){const [x,y]=toWorld(f.a+.12+i*.19,f.b+.12+j*.19),o=new THREE.Mesh(new THREE.ConeGeometry(.12,.45,4),mat);o.position.set(x-f.x,.22,-(y-f.y));rows.add(o)}root.add(rows);scene.add(root);m={root,ground,rows,mat};fieldViews.set(f.id,m)}
   m.root.position.set(f.x-view.x,0,-(f.y-view.y));const base=uniforms.baseHeight.value,v=uniforms.vertical.value,p=m.ground.geometry.attributes.position;
-  for(let i=0;i<p.count;i++)p.setY(i,(surfaceHeight(f.x+p.getX(i),f.y-p.getZ(i))-base)*v+.035);p.needsUpdate=true;
-  m.rows.visible=f.stage==='growing'||f.stage==='ripe';m.mat.color.setHex(f.stage==='ripe'?0xc1ab52:0x72954b);const size=f.stage==='ripe'?1:Math.max(.15,f.growth/EG.CONFIG.growSeconds);for(const o of m.rows.children){o.scale.y=size;o.position.y=(surfaceHeight(f.x+o.position.x,f.y-o.position.z)-base)*v+.23*size}
+  const surfaceKey=[base,v,terrainRevision,ancient,view.zoom].join(':');if(m.surfaceKey!==surfaceKey){m.surfaceKey=surfaceKey;for(let i=0;i<p.count;i++)p.setY(i,(surfaceHeight(f.x+p.getX(i),f.y-p.getZ(i))-base)*v+.035);p.needsUpdate=true;for(const o of m.rows.children)o.userData.groundY=(surfaceHeight(f.x+o.position.x,f.y-o.position.z)-base)*v}
+  m.rows.visible=f.stage==='growing'||f.stage==='ripe';m.mat.color.setHex(f.stage==='ripe'?0xc1ab52:0x72954b);const size=f.stage==='ripe'?1:Math.max(.15,f.growth/EG.CONFIG.growSeconds);for(const o of m.rows.children){o.scale.y=size;o.position.y=o.userData.groundY+.23*size}
   m.ground.material.color.setHex(selection.field===f.id?0xbfa278:0x836745);
  }
 }
