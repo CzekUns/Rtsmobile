@@ -459,7 +459,7 @@ export function dispatchFood(game,seconds,world){
    .sort((a,b)=>b.hunger-a.hunger||b.need-a.need||a.b.id.localeCompare(b.b.id));
   for(const {b} of targets){
    const path=carriedFood(u)>0?freeApproach(game,u,world.access(b),world):null;
-   if(!path&&(!freeLoad(u,'food')||!foodSource(game,u,world,b)))continue;
+   if(carriedFood(u)>0?!path:(!freeLoad(u,'food')||!foodSource(game,u,world,b)))continue;
    u.order={type:'food-delivery',building:b.id,path:[],phase:'waiting',autoSupply:true};
    foodDeliveryPlan(game,u,u.order,world);changed=true;break;
   }
@@ -1109,7 +1109,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(result!=='arrived')continue;
   if(wasMoving&&workType(order)&&(!game.logistics||order.type==='gather'&&order.phase==='forest'||['build','housing'].includes(order.type)&&order.phase==='work'||order.type==='warehouse'))continue;
   if(game.foodEnabled&&order.type==='food-delivery'){foodDeliveryTick(game,u,order,seconds,world,events);continue}
-  if(game.foodEnabled&&order.type==='ration'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),order.autoSupply?Math.max(1,Math.min(CONFIG.foodTripMax,Math.ceil(u.hunger/CONFIG.rationRelief))):CONFIG.foodTripMax);d.food=(d.food??0)-n;u.carriedFood+=n}u.order=null;continue}
+  if(game.foodEnabled&&order.type==='ration'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),order.autoSupply?Math.max(1,Math.min(CONFIG.foodTripMax,Math.floor(u.hunger/CONFIG.rationRelief))):CONFIG.foodTripMax);d.food=(d.food??0)-n;u.carriedFood+=n}u.order=null;continue}
   if(game.logistics&&order.type==='craft-return'){const b=game.buildings.find(b=>b.id===order.building);if(b&&!b.managerId&&isArtisan(u)&&finishEnter(u,b)){setManager(game,b,u.id);events.push(u.name+': riprende la gestione del laboratorio')}else u.order=null;continue}
   if(game.logistics&&order.type==='craft-haul'){craftHaulTick(game,u,order,seconds,world,events);continue}
   if(game.logistics&&order.type==='tool-pickup'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6&&toolCount(d,order.item)>0&&carryingCapacity(u)-carriedWeight(u)>=RECIPES[order.item].weight){addTool(d,order.item,-1);addTool(u,order.item,1);events.push(u.name+': preleva '+RECIPES[order.item].name)}u.order=null;continue}
