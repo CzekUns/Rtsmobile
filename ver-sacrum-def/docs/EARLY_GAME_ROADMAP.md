@@ -196,3 +196,11 @@ Decisione progettuale GAMEPLAY_NOTES.md §19. Sostituisce le tre classi preceden
 - D2 — Nuovo modello neutro piccolo basato sulla scala della singola capanna residenziale, con posizionamento, collisioni, accessi e schede coerenti; riclassificare i tre modelli precedenti. Costi, capienza, tempi, espansione e varianti ancora da approvare.
 - D3 — Verifica di salvataggi, catalogo, costruzione con logistica e corretta distinzione tra capanna residenziale ed edificio neutro piccolo.
 Sequenza proposta da coordinare con T5/T6 e V4, non ordine esecutivo né nuova versione assegnata.
+
+## 16. Estensione early game — crafting con coda e deposito interno
+Specifiche GAMEPLAY_NOTES.md §20. Integra T2–T6 e T4 nel primo laboratorio artigianale, dopo definizione del percorso di apprendimento e delle ricette. Sequenza tecnica proposta, non incarico esecutivo.
+- C1 — Coda di crafting: ordini di produzione dell'artigiano, lavorazione e completamento distinti; prodotti realizzati aggiunti una sola volta all'inventario interno del laboratorio, non al deposito esterno. Definire operazioni sulla coda e prerequisiti.
+- C2 — Inventario locale del laboratorio: giacenze effettive e capacità da definire; scheda contestuale con coda, progresso e prodotti presenti. Proposta da approvare: sospensione a deposito interno pieno e ripresa quando si libera spazio, senza perdere ordini o duplicare prodotti.
+- C3 — Ritiro e consegna: artigiano o altro villager incaricato preleva dal laboratorio entro capacità personale, percorre il tragitto e deposita nel punto di raccolta/magazzino del villaggio. Nessun trasferimento automatico a distanza. Definire modalità manuale/automatica del ritiro, input e gestione delle barche.
+- C4 — Gate proposto: verificare consumo materiali e produzione una sola volta, prelievi concorrenti, più viaggi, sospensione/ripresa della coda, riassegnazione, riposo, salvataggio/ricarica durante produzione e trasporto e disponibilità esterna solo dopo consegna. Preservare logistica fisica, skill e interfaccia contestuale.
+Nessuna versione o incarico esecutivo assegnato. Le regole di capienza, pieno e approvvigionamento input restano da confermare.
