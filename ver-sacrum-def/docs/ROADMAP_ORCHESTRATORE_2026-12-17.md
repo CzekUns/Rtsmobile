@@ -76,3 +76,6 @@ Artigiano da sviluppare con la pratica (T6), non specialista già qualificato al
 
 ## M. Addendum 19 dicembre — crafting e logistica del laboratorio
 Artigiano con coda di crafting, prodotti finiti nell'inventario interno del laboratorio; ritiro e consegna fisica al deposito del villaggio dall'artigiano o altro villager incaricato. GAMEPLAY_NOTES.md §20, EARLY_GAME_ROADMAP.md §16 C1–C4. Coordinare T2–T6, logistica L1–L4 e dimensioni D1–D3. Sospensione a pieno e ripresa, capienza, input e regole coda ancora da confermare. Nessun incarico esecutivo.
+
+## N. Addendum 19 dicembre — approvvigionamento produttivo confermato
+Il progettista conferma la logistica fisica degli input: i materiali devono essere consegnati all'inventario interno prima del crafting. Il modello input locali → lavorazione → output locali → trasporto al deposito vale per tutti i futuri edifici produttivi. GAMEPLAY_NOTES.md §21, EARLY_GAME_ROADMAP.md C5. Integrare nella futura revisione di C1–C4; nessun nuovo ordine di codice.
