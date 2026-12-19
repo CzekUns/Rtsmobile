@@ -276,12 +276,15 @@ export function requestTool(game,u,d,item,world){
  stopOrder(game,u);u.order={type:'tool-pickup',depot:d.id,item,path};return '';
 }
 function craftManagerTick(game,u,b,seconds,world,events){
- const j=b?.craftJob;if(!j||j.output||b.function!=='craft'||b.managerId!==u.id||!isArtisan(u)||!craftReady(j))return false;
+ const j=b?.craftJob;if(b?.function!=='craft'||b.managerId!==u.id||!isArtisan(u))return false;
+ const rest=()=>{if(!exitBuilding(game,u,b,world))return false;u.order={type:'craft-return',building:b.id,path:[]};beginRest(u);events.push(u.name+': riposo, rientro automatico al laboratorio');return true};
+ if(u.stamina<=1e-8)return rest();
+ if(!j||j.output||!craftReady(j))return false;
  const recipe=RECIPES[j.item],worked=Math.min(seconds,u.stamina/CONFIG.staminaDrain,(1-j.progress)*recipe.seconds);
  if(worked>0){j.progress=Math.min(1,j.progress+worked/recipe.seconds);u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain)}
  if(j.progress>=1-1e-8){j.progress=1;j.output=1;gain(u,'craft');events.push(recipe.name+' pronti al ritiro')}
  // A manager must actually be inside: leave and revoke role before rest, preserving the job.
- if(u.stamina<=1e-8&&exitBuilding(game,u,b,world)){beginRest(u);events.push(u.name+': riposo, riassegnare la gestione al rientro');return true}
+ if(u.stamina<=1e-8&&rest())return true;
  return worked>0;
 }
 function returnMaterials(game,job){
@@ -644,7 +647,7 @@ export function execute(game,command,world,now=Date.now()){
  return count?count+' ordine/i assegnato/i':'Bersaglio non disponibile o non raggiungibile (max '+CONFIG.maxDistance+' m)';
 }
 // Work-cycle stamina is independent of HP. STA remains the permanent integer capacity.
-const workType=o=>['gather','build','housing','deposit','loaded-move','warehouse','practice','craft-haul','tool-pickup'].includes(o?.type);
+const workType=o=>['gather','build','housing','deposit','loaded-move','warehouse','practice','craft-haul','tool-pickup','craft-return'].includes(o?.type);
 const activeWork=(u,type,id)=>[u.order,u.pausedOrder].some(o=>o?.type===type&&o.building===id);
 export function beginRest(u){
  if(u.resting)return;
@@ -740,6 +743,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(result==='blocked'){stopOrder(game,u);events.push(u.name+': percorso bloccato');continue}
   if(result!=='arrived')continue;
   if(wasMoving&&workType(order)&&(!game.logistics||order.type==='gather'&&order.phase==='forest'||['build','housing'].includes(order.type)&&order.phase==='work'||order.type==='warehouse'))continue;
+  if(game.logistics&&order.type==='craft-return'){const b=game.buildings.find(b=>b.id===order.building);if(b&&!b.managerId&&isArtisan(u)&&finishEnter(u,b)){setManager(game,b,u.id);events.push(u.name+': riprende la gestione del laboratorio')}else u.order=null;continue}
   if(game.logistics&&order.type==='craft-haul'){craftHaulTick(game,u,order,seconds,world,events);continue}
   if(game.logistics&&order.type==='tool-pickup'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6&&toolCount(d,order.item)>0&&carryingCapacity(u)-carriedWeight(u)>=RECIPES[order.item].weight){addTool(d,order.item,-1);addTool(u,order.item,1);events.push(u.name+': preleva '+RECIPES[order.item].name)}u.order=null;continue}
   if(order.type==='move'||order.type==='loaded-move'){u.order=null;continue}
@@ -829,6 +833,7 @@ export function activity(u){
   return u.pausedOrder?.type==='gather'?base+' · raccolta sospesa':base;
  }
  if(u.inside)return 'All’interno';
+ if(u.order?.type==='craft-return')return 'Rientro al laboratorio';
  if(u.order?.type==='practice')return 'Pratica artigianale';
  if(u.order?.type==='craft-haul')return 'Logistica laboratorio · '+({pickup:'prelievo',delivery:'consegna',output:'ritiro prodotto',unload:'scarico',waiting:'attesa'}[u.order.phase]||'');
  if(u.order?.type==='tool-pickup')return 'Ritiro attrezzatura';
@@ -896,9 +901,10 @@ export function decode(raw,catalog){
   if(u.resting&&u.order&&u.order.type!=='rest')throw Error('Ordine durante riposo non valido');
   for(const [o,paused] of [[u.order,false],[u.pausedOrder,true]]){
    if(!o)continue;
-   if(!['move','enter','gather','build','housing','rest','deposit','loaded-move','warehouse','practice','craft-haul','tool-pickup'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
+   if(!['move','enter','gather','build','housing','rest','deposit','loaded-move','warehouse','practice','craft-haul','tool-pickup','craft-return'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
+   if(o.type==='craft-return'&&(!g.logistics||!isArtisan(u)||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isHousing(b)&&!isTotem(b))))throw Error('Rientro artigiano non valido');
    if(o.type==='craft-haul'&&(!g.logistics||!g.buildings.some(b=>b.id===o.building&&b.craftJob?.haulerId===u.id)||!['waiting','pickup','delivery','unload','output'].includes(o.phase)||o.phase==='pickup'&&!MATERIALS.includes(o.resource)||['pickup','unload'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Trasporto artigianale non valido');
    if(['practice','tool-pickup'].includes(o.type)&&(!g.logistics||!g.depots.some(d=>d.id===o.depot)||(o.type==='practice'&&(!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.practiceSeconds))||(o.type==='tool-pickup'&&!Object.hasOwn(RECIPES,o.item))))throw Error('Ordine artigianale non valido');
    if(o.type==='warehouse'&&(!g.logistics||!g.depots.some(d=>d.id===o.depot&&d.upgradeJob?.builderId===u.id)))throw Error('Ordine magazzino non valido');
