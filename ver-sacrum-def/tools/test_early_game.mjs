@@ -682,3 +682,110 @@ test('0.49: small neutral hut is supplied physically, completed, enterable and n
  assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));assert.deepEqual(E.decode(E.encode(g),defs),g);
  assert(E.exitBuilding(g,u,b,w));assert.equal(u.inside,null);
 });
+
+test('0.50: agility, mixed load, road bonus and actual walking speed',()=>{
+ const make=(a,wood,stone)=>({x:0,y:0,stats:{AGI:a,STR:30},carriedWood:wood,carriedStone:stone,order:{path:[{x:30,y:0}]}});
+ const slow=make(20,0,0),fast=make(50,0,0),loaded=make(50,2,2),road=make(50,2,2);
+ const w={walk:()=>true,segment:()=>true};
+ assert(E.unitSpeed(fast)>E.unitSpeed(slow));assert.equal(E.carriedWeight(loaded),6);assert.equal(E.loadFraction(loaded),1);
+ for(const u of [slow,fast,loaded])E.advance(u,1,w);
+ E.advance(road,1,{...w,road:()=>true});
+ assert(fast.x>slow.x);assert(loaded.x<fast.x);assert(Math.abs(road.x-loaded.x*E.CONFIG.pathBonus)<1e-6);
+});
+test('0.51: stone trips use a shared weight limit and a separate resource zone, including rest and save',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:20,AGI:35});Object.assign(u,{stamina:20,maxHp:40,hp:40});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const d=g.depots[0];
+ const target={kind:'stone',x:12,y:15};assert(E.gatherOrder(g,u,target,w,0));
+ let rest=false,loaded=false;
+ for(let i=0;i<20000&&(u.order||u.resting);i++){E.tick(g,.05,w,i*50);assert(E.carriedWeight(u)<=E.carryingCapacity(u));rest||=u.resting;loaded||=u.carriedStone>0;if(i%100===0)assert.deepEqual(E.decode(E.encode(g),catalog),g)}
+ assert(loaded);assert(rest);assert.equal(d.stone,20);assert.equal(d.wood,0);assert.equal(u.carriedStone,0);assert(u.skills.stone>0);
+ assert.equal(g.zones[E.zoneKey(12,15,'stone')].left,0);assert.equal(E.zoneLeft(g,E.zoneKey(12,15),0),20);
+});
+test('0.51: builder carrying only stone unloads it before fetching required wood, old saves migrate',()=>{
+ const g=E.createGame(6,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:50,AGI:35});Object.assign(u,{stamina:50,maxHp:70,hp:70,carriedStone:2});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=5;
+ assert.equal(E.startBuildGroup(g,[u],def,5,0,w),'');const b=g.buildings[0];assert.equal(u.order.phase,'unload');
+ until(g,w,()=>b.status==='complete',400,20,()=>{assert(E.carriedWeight(u)<=E.carryingCapacity(u));if(b.materials<b.cost)assert.equal(b.progress,0)});
+ assert.equal(g.depots[0].stone,2);assert.equal(g.depots[0].wood+u.carriedWood,0);assert.equal(b.materials,5);
+ const old=JSON.parse(E.encode(g));delete old.units[0].stats.AGI;delete old.units[0].skills.stone;delete old.units[0].carriedStone;delete old.depots[0].stone;
+ const restored=E.decode(JSON.stringify(old),catalog);assert.equal(restored.units[0].stats.AGI,35);assert.equal(restored.units[0].carriedStone,0);assert.equal(restored.depots[0].stone,0);
+ restored.units[0].carriedStone=3;assert.throws(()=>E.decode(E.encode(restored),catalog));
+});
+
+test('0.45 recovered: hut crew shares one cost, preserves paused progress, resumes and gains skills once',()=>{
+ const {g,w,b}=completedHousing(3);g.wood=15;
+ const lead=g.units.find(E.canBuild),helper=g.units.find(u=>u!==lead);Object.assign(lead,{stamina:lead.stats.STA});Object.assign(helper,{stamina:helper.stats.STA});
+ const skill=[lead.skills.build,helper.skills.build];assert.equal(E.startHousingGroup(g,[lead,helper],b,1,w),'');assert.equal(g.wood,10);
+ assert.equal(E.constructionCrew(b.housingJob).length,2);
+ until(g,w,()=>b.housingJob?.contributors.length===2,120);
+ const progress=b.housingJob.progress;E.stopOrder(g,lead);E.stopOrder(g,helper);
+ assert.equal(E.constructionCrew(b.housingJob).length,0);assert.equal(b.housingJob.progress,progress);assert.equal(g.wood,10);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ assert.equal(E.assistHousing(g,b,[lead,helper],w),2);until(g,w,()=>!b.housingJob,120);
+ assert.equal(b.huts[1],1);assert.equal(g.wood,10);
+ assert.equal(lead.skills.build,Math.min(E.CONFIG.skillMax,skill[0]+E.CONFIG.skillGain));assert.equal(helper.skills.build,Math.min(E.CONFIG.skillMax,skill[1]+E.CONFIG.skillGain));
+ assert.equal(E.startHousing(g,lead,b,2,w),'');E.stopOrder(g,lead);assert(E.cancelHousing(g,b));assert(!E.cancelHousing(g,b));assert.equal(g.wood,10);
+});
+test('0.45 recovered: a legacy single-worker housing job migrates without changing progress',()=>{
+ const {g,w,b}=completedHousing(2);g.wood=5;const u=g.units.find(E.canBuild);assert.equal(E.startHousing(g,u,b,1,w),'');
+ until(g,w,()=>b.housingJob?.progress>.1);const old=JSON.parse(E.encode(g)),j=old.buildings[0].housingJob;delete j.builderIds;delete j.contributors;
+ const restored=E.decode(JSON.stringify(old),catalog);assert.equal(restored.buildings[0].housingJob.progress,j.progress);
+ assert.deepEqual(E.constructionCrew(restored.buildings[0].housingJob),[u.id]);assert.deepEqual(restored.buildings[0].housingJob.contributors,[u.id]);
+});
+
+test('0.52: warehouse keeps depot identity and stocks, consumes only reserved materials, pauses and resumes',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:20,AGI:35});Object.assign(u,{stamina:20,maxHp:40,hp:40});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,warehouseAllowed:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const d=g.depots[0],id=d.id,x=d.x,y=d.y;d.wood=12;d.stone=7;
+ assert(E.startWarehouse(g,u,d,{...w,warehouseAllowed:()=>false}));assert.equal(d.wood,12);
+ assert.equal(E.startWarehouse(g,u,d,w),'');assert.equal(d.wood,4);assert.equal(d.stone,3);
+ until(g,w,()=>d.upgradeJob.progress>.1,120);const progress=d.upgradeJob.progress;
+ E.stopOrder(g,u);assert.equal(d.upgradeJob.builderId,null);assert.equal(d.upgradeJob.progress,progress);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);assert.equal(E.startWarehouse(g,u,d,w),'');
+ let rest=false;until(g,w,()=>d.warehouse,200,20,()=>{rest||=u.resting});assert(rest);
+ assert.equal(d.id,id);assert.equal(d.x,x);assert.equal(d.y,y);assert.equal(d.wood,4);assert.equal(d.stone,3);assert.equal(g.depots.length,1);assert.equal(d.upgradeJob,undefined);
+ assert(E.startWarehouse(g,u,d,w));assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('0.52: cancellation refunds depot upgrade exactly once; warehouse connects only inside village',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,warehouseAllowed:()=>true,access:()=>[{x:20,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const d=g.depots[0];d.wood=8;d.stone=4;
+ assert.equal(E.startWarehouse(g,u,d,w),'');assert(E.cancelWarehouse(g,d));assert(!E.cancelWarehouse(g,d));assert.equal(d.wood,8);assert.equal(d.stone,4);assert.equal(u.order,null);
+ const v={centerA:1,centerB:1,minA:-9,minB:-9,maxA:11,maxB:11,totemId:'b1',buildingIds:['b1']};
+ const t={id:'b1',catalogId:E.TOTEM_ID,a:0,b:0,status:'complete'};
+ const h={village:v,buildings:[t],depots:[{id:'d1',x:12,y:10,warehouse:true},{id:'d2',x:500,y:500,warehouse:true},{id:'d3',x:14,y:14}]};
+ assert.deepEqual(E.villageWarehouses(h).map(d=>d.id),['d1']);assert.deepEqual(E.makeVillagePaths(h,w).map(t=>t.id),['d1']);
+});
+test('0.45 recovered: cooperative housing with physical mixed inventory, one delivery cost and one completion',()=>{
+ const g=E.createGame(42,origin,land,2,true),home=catalog.find(d=>d.id===E.HOUSING_ID),[a,b]=g.units;
+ for(const u of g.units){Object.assign(u.stats,{STR:30,STA:50,AGI:35});Object.assign(u,{stamina:50,maxHp:80,hp:80});u.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,stone:()=>true,access:()=>[{x:20,y:10},{x:20,y:12},{x:20,y:14},{x:22,y:12}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[a,b],{x:8,y:4},w),'');const d=g.depots[0];d.wood=20;d.stone=3;
+ assert.equal(E.startBuildGroup(g,[a,b],home,5,0,w),'');const lot=g.buildings[0];until(g,w,()=>lot.status==='complete',200);
+ const wood=()=>d.wood+g.units.reduce((n,u)=>n+u.carriedWood,0);assert.equal(wood(),15);
+ assert.equal(E.startHousingGroup(g,[a,b],lot,1,w),'');
+ until(g,w,()=>!lot.housingJob,300,20,()=>{if(lot.housingJob&&lot.housingJob.materials<lot.housingJob.cost)assert.equal(lot.housingJob.progress,0);assert.equal(d.stone+g.units.reduce((n,u)=>n+u.carriedStone,0),3)});
+ assert.equal(wood(),10);assert.equal(lot.huts[1],1);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+
+test('R4: completed side-adjacent housing tiles aggregate capacity, not diagonal or unfinished lots',()=>{
+ const {g,w,b}=completedHousing(3);
+ const lot=(id,a,c,status='complete')=>({...JSON.parse(JSON.stringify(b)),id,a,b:c,status,huts:[1,1,0,0],occupants:[],housingJob:null});
+ const adjacent=lot('b2',b.a+1,b.b),diagonal=lot('b3',b.a+2,b.b+1),site=lot('b4',b.a+2,b.b,'site');g.buildings.push(adjacent,diagonal,site);g.nextBuilding=5;
+ const [u,v]=g.units;assert(E.finishEnter(u,b));assert(E.finishEnter(v,adjacent));v.resting=true;v.stamina=0;
+ const complex=E.housingComplex(g,adjacent);assert.deepEqual(complex.tiles.map(t=>t.id),['b1','b2']);assert.equal(complex.capacity,3);assert.equal(complex.inhabitants.length,2);assert.deepEqual(complex.available.map(u=>u.id),[u.id]);assert.equal(complex.resting.length,1);
+ assert(!E.activateResident(g,v,w));assert(E.activateResident(g,u,w));assert.equal(u.inside,null);assert.equal(g.units.length,3);assert.equal(E.housingComplex(g,b).inhabitants.length,1);
+ assert.equal(E.housingComplex(g,diagonal).tiles.length,1);site.status='complete';assert.equal(E.housingComplex(g,b).tiles.length,4);
+});
+test('V4: provisional structure values depend on material and area, not prestige',()=>{
+ const pick=(size,q,m)=>earlyGenericCatalog.find(d=>d.id==='generic-'+size+'-'+q+'-'+m);
+ const micro=E.structuralStats(pick('hut','basic','timber')),medium=E.structuralStats(pick('small','basic','timber')),epic=E.structuralStats(pick('large','basic','timber')),stone=E.structuralStats(pick('small','basic','stone'));
+ assert.equal(micro.solidity,medium.solidity);assert.equal(micro.defense,medium.defense);assert.equal(medium.maxHp,4*micro.maxHp);assert.equal(epic.maxHp,4*medium.maxHp);
+ assert(stone.solidity>medium.solidity);assert(stone.defense>medium.defense);assert(stone.maxHp>medium.maxHp);
+ assert.deepEqual(E.structuralStats(pick('small','rich','timber')),medium);assert.equal(E.structuralStats(totemDefinition),null);
+});
