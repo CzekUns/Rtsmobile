@@ -144,5 +144,7 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 
 ### VS-2026-12-19-11 — Fauna e alimentazione 0.58
 - Assegnato a: Orchestratore Cloud
-- Stato: Proposta pronta — integrazione autorizzata
+- Stato: Integrata — PR #137, deploy da verificare; QA residua
 - A1–A3 prototipali e T3 caccia/pesca: fauna locale, raccolta spontanea, caccia/pesca/molluschi, trasporto e consumo razioni, fame non letale, residenti. Ramo cloud/ver-sacrum-food-058. 70/70 fixture JS; sintassi/DOM verificati. Densità, rese, peso e fame provvisori; pesca costiera, navigazione non implementata. A4 e attrezzi agricoli ancora aperti. Codex sospeso.
+
+- Esito VS-11: PR #137 merged, c90ab7552407eabcb0123652bddcee5211c30eb5, deploy #50469487640 inizialmente in_progress. A1–A3 prototipali, A4 ancora da completare; QA browser aperta.
