@@ -231,3 +231,10 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 - Modifiche: GAMEPLAY_NOTES.md §18 (27f09e98f73815c727fea4be598de50081f2c64d), EARLY_GAME_ROADMAP.md T5 (a2a7ac78cfa1575a3a35b5b083239893284d15a8), README.me (f29a906e1a9cc42955700193d05d6043caaeab4f), roadmap Cloud addendum K (802a6f71464f4d7752186cd748a4b9f72ddb34b2).
 - Decisione: prima specializzazione villager artigiano ed edificio laboratorio artigianale, distinto dai futuri artista e fabbro; produce attrezzature pratiche aggregate, incluse armi da caccia primitive. Skill, soglie, nomina, cambio gestore, ricette, aiutanti, barche ed eccezioni all'aperto aperti.
 - Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
+
+### 2026-12-19 — ChatGPT (game design) — Apprendimento artigianale e quattro dimensioni
+- Incarico: registrare le decisioni della partita testuale; nessuna implementazione richiesta.
+- Stato: documentazione pubblicata su main.
+- Modifiche: GAMEPLAY_NOTES.md §19 (a8a81c062cb423b633b1e8a49dbfb778309b2c40), EARLY_GAME_ROADMAP.md T6 e §15 D1–D3 (7d80cf9915e3f6c3ef395c7883d0912cb6767994), README.me (bb358d9fcfb42f347dd9fbb076c5b51dec2b33a6), roadmap Cloud addendum L (ae4c0d717a4bacce69128951ec9fda5037372cf5).
+- Decisioni: specializzazione artigianale acquisita attraverso la pratica; nuovo piccolo come singola capanna residenziale, vecchio piccolo→medio, medio→grande, grande→epico senza alterare geometrie esistenti. Aperti percorso di apprendimento, soglie, footprint, migrazione, costi, capienza e varianti. D1–D3/T6 proposta tecnica, non incarico.
+- Test: verifica documentale; nessun test di gioco eseguito. Nessuna modifica al codice o nuova assegnazione esecutiva.
