@@ -933,3 +933,60 @@ test('0.59: old food saves migrate, field overlap and fake harvest stock are rej
  restored.buildings.push({id:'b1',catalogId:def.id,a:4,b:0,status:'complete',cost:5,materials:5,progress:1,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none'});restored.nextBuilding=2;
  assert.throws(()=>E.decode(E.encode(restored),catalog));
 });
+
+function civicFixture(){
+ const d=totemDefinition,defs=[...catalog,d],g=E.createGame(5,{x:10,y:10},land,2,true),[u,v]=g.units;
+ E.enableFood(g);
+ for(const x of g.units){Object.assign(x.stats,{STR:30,STA:50,AGI:35});Object.assign(x,{stamina:50,maxHp:80,hp:80});x.skills.build=500}
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:b=>{const [x,y]=toWorld(b.a-.25,b.b+.5);return [{x,y},{x,y:y+2}]},validate:()=>'',unitOnLot:()=>false,depotOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');const depot=g.depots[0];depot.wood=10;
+ assert.equal(E.startBuildGroup(g,[u],d,2,2,w),'');until(g,w,()=>!!g.village,500);
+ return {g,u,v,w,depot,defs};
+}
+test('0.60: in-kind tribute is a local reservation, obeys scope, cooldown and conservation',()=>{
+ const {g,u,w,depot:d,defs}=civicFixture();
+ const outside={id:'d2',x:500,y:500,wood:0,stone:0,food:40};
+ const [x,y]=toWorld(g.village.maxA-.2,g.village.centerB);
+ const edge={id:'d3',x,y,wood:0,stone:0,food:40};
+ g.depots.push(outside,edge);g.nextDepot=4;d.food=15;
+ assert(!g.village.civic);assert(E.enableGovernance(g));assert.equal(E.civicSummary(g).rate,0);
+ assert.deepEqual(E.villageDepots(g).map(d=>d.id),['d1']);assert.equal(E.collectTribute(g).amount,0);
+ assert(!E.setTributeRate(g,99));assert(E.setTributeRate(g,20));
+ const sum=()=>g.depots.reduce((n,d)=>n+(d.food??0)+(d.reserveFood??0),0);
+ const total=sum();assert.equal(E.collectTribute(g).amount,3);assert.equal(d.food,12);assert.equal(d.reserveFood,3);assert.equal(outside.food,40);assert.equal(edge.food,40);assert.equal(sum(),total);
+ assert.equal(E.civicSummary(g).reserve,3);assert.equal(E.civicSummary(g).available,12);
+ assert.equal(E.collectTribute(g).amount,0);assert(E.setTributeRate(g,10));assert.equal(E.collectTribute(g).amount,0);
+ assert.deepEqual(E.decode(E.encode(g),defs),g);
+ assert.equal(E.releaseTribute(g,d),3);assert.equal(E.releaseTribute(g,d),0);assert.equal(sum(),total);
+ assert.equal(E.collectTribute(g).amount,0);E.tick(g,60,w,60000);
+ assert.equal(g.village.civic.cooldown,0);assert.equal(E.collectTribute(g).amount,1);assert.equal(sum(),total);
+ // A reserved ration is not ordinary stock and cannot be picked up.
+ d.food=0;assert(E.requestRation(g,u,d,w));assert.equal(E.releaseTribute(g,d),1);assert.equal(d.food,1);
+});
+test('0.60: founding enables membership, loyalty is bounded and persistent, travel does not erase it',()=>{
+ const {g,u,v,w,defs}=civicFixture();assert(E.enableGovernance(g));
+ assert.equal(E.civicSummary(g).members.length,2);
+ u.hunger=0;v.hunger=100;
+ const c=g.village.civic,old=c.members.map(m=>m.loyalty);
+ E.civicTick(g,10);assert(c.members[0].loyalty>old[0]);assert(c.members[1].loyalty<old[1]);
+ const before=c.members.length;v.x=500;v.y=500;E.civicTick(g,10);assert.equal(c.members.length,before);
+ for(let i=0;i<100;i++)E.civicTick(g,10);
+ assert(c.members.every(m=>m.loyalty>=0&&m.loyalty<=100));assert.deepEqual(E.decode(E.encode(g),defs),g);
+ const oldSave=JSON.parse(E.encode(g));delete oldSave.governanceEnabled;delete oldSave.village.civic;
+ const migrated=E.decode(JSON.stringify(oldSave),defs);assert(!migrated.village.civic);assert(E.enableGovernance(migrated));assert.equal(migrated.village.civic.rate,0);assert.equal(migrated.village.civic.members.length,1);
+ const broken=JSON.parse(E.encode(g));broken.village.civic.members[0].loyalty=101;assert.throws(()=>E.decode(JSON.stringify(broken),defs));
+ const forged=JSON.parse(E.encode(g));forged.depots[0].reserveFood=-1;assert.throws(()=>E.decode(JSON.stringify(forged),defs));
+ const duplicate=JSON.parse(E.encode(g));duplicate.village.civic.members.push(duplicate.village.civic.members[0]);assert.throws(()=>E.decode(JSON.stringify(duplicate),defs));
+ assert(!E.enableGovernance(E.createGame(5,origin,land,1,false)));
+});
+test('0.60: a new village receives civic state only at physical completion',()=>{
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];E.enableFood(g);assert(E.enableGovernance(g));
+ assert(!g.village);assert.equal(E.civicSummary(g),null);assert(!E.setTributeRate(g,20));
+ Object.assign(u.stats,{STR:30,STA:50,AGI:35});Object.assign(u,{stamina:50,maxHp:80,hp:80});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:()=>[{x:12,y:10}],validate:()=>'',unitOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=10;
+ assert.equal(E.startBuildGroup(g,[u],totemDefinition,2,2,w),'');
+ until(g,w,()=>!!g.village,500,20,()=>{if(!g.village)assert.equal(E.civicSummary(g),null)});
+ assert.equal(E.civicSummary(g).rate,0);assert.equal(E.civicSummary(g).members.length,1);
+ assert.deepEqual(E.decode(E.encode(g),[...catalog,totemDefinition]),g);
+});
