@@ -1046,7 +1046,7 @@ export function activity(u){
  if(u.order?.type==='hunt')return u.order.phase==='deposit'?'Consegna cibo della caccia':'Caccia';
  if(u.order?.type==='ration')return 'Prelievo razioni';
  if(u.order?.type==='food-delivery')return 'Distribuzione razioni';
- if(u.order?.type==='gather'&&FOOD_SOURCES.includes(resourceOf(u.order))&&u.order.phase!=='deposit')return 'Raccolta '+resourceName(resourceOf(u.order));
+ if(u.order?.type==='gather'&&GATHER_FOOD.includes(resourceOf(u.order))&&u.order.phase!=='deposit')return 'Raccolta '+resourceName(resourceOf(u.order));
  if(u.order?.type==='practice')return 'Pratica artigianale';
  if(u.order?.type==='craft-haul')return 'Logistica laboratorio · '+({pickup:'prelievo',delivery:'consegna',output:'ritiro prodotto',external:'consegna prodotto',unload:'scarico',waiting:'attesa'}[u.order.phase]||'');
  if(u.order?.type==='tool-pickup')return 'Ritiro attrezzatura';
