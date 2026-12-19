@@ -1,5 +1,5 @@
 import {gestureAction,stickVector,miniPoint} from './mobile-input.mjs?v=040';
-import * as EG from './early-game.mjs?v=058';
+import * as EG from './early-game.mjs?v=059';
 import {mannequin,animateMannequin} from './gaia-mannequin.mjs?v=039';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import {makeHydro,habitat,resources} from './gaia-ecology.mjs?v=018';
@@ -141,6 +141,7 @@ let game=null,selection=EG.emptySelection(),draft=null,ghost=null,buildType=null
 const unitViews=new Map(),buildingViews=new Map(),buildingRoot=new THREE.Group(),unitRoot=new THREE.Group();
 scene.add(buildingRoot,unitRoot);
 const occupied=new Set();
+function constructionLots(){const lots=new Set(occupied);for(const f of game?.fields??[])for(const [i,j] of cells({w:1,h:1},f.a,f.b,.5))lots.add(i+':'+j);return lots}
 const definition=b=>catalog.find(d=>d.id===b.catalogId);
 function gameTerrain(x,y){gameplaySampling=true;try{return inspectAt(x,y)}finally{gameplaySampling=false}}
 function lotContains(def,a,b,x,y){const [i,j]=toGrid(x,y);return i>=a&&i<a+def.w&&j>=b&&j<b+def.h}
@@ -198,13 +199,15 @@ const world={
  stone:(x,y)=>{const t=gameTerrain(x,y);return !!t.local&&t.walk&&!t.water&&t.resources.includes('pietra')},
  fiber:(x,y)=>{const t=gameTerrain(x,y);return !!t.local&&t.walk&&!t.water&&t.resources.includes('fibre')},
  wild:(x,y)=>{const t=gameTerrain(x,y);return !!t.local&&t.walk&&!t.water&&t.resources.includes('cibo')},
+ seed:(x,y)=>{const t=gameTerrain(x,y);return !!t.local&&t.walk&&!t.water&&['Prateria','Macchia'].includes(t.biome)&&t.resources.includes('cibo')},
+ fieldAllowed:(a,b)=>{const lots=constructionLots();for(const [i,j] of cells({w:1,h:1},a,b,.5))if(lots.has(i+':'+j))return false;for(let i=0;i<=4;i++)for(let j=0;j<=4;j++){const [x,y]=toWorld(a+i/4,b+j/4),t=gameTerrain(x,y);if(!t.local||!t.build||t.forest||t.water||t.slope>12)return false}return !game.depots.some(d=>{const [i,j]=toGrid(d.x,d.y),dx=i-Math.max(a,Math.min(a+1,i)),dy=j-Math.max(b,Math.min(b+1,j));return Math.hypot(dx,dy)*5<=EG.CONFIG.depotRadius})},
  fish:(x,y)=>marineAccess(x,y),shell:(x,y)=>marineAccess(x,y,true),
  faunaHabitat:(x,y)=>{const t=gameTerrain(x,y);if(!t.local)return undefined;if(!t.walk||t.water||game?.buildings.some(b=>{const [X,Y]=toWorld(b.a+.5,b.b+.5);return Math.hypot(X-x,Y-y)<15}))return null;if(t.biome==='Bosco montano'||t.biome==='Bosco collinare')return 'deer';if(t.biome==='Bosco mediterraneo'||t.biome==='Macchia'||t.biome==='Zona ripariale')return 'boar';return null},
- access:accessPoints,validate:(d,a,b)=>d.totem?validateTotem(d,a,b,occupied,gameTerrain,.5):validateLevelled(d,a,b,occupied,gameTerrain,foundationTerrainHeight,.5),
+ access:accessPoints,validate:(d,a,b)=>d.totem?validateTotem(d,a,b,constructionLots(),gameTerrain,.5):validateLevelled(d,a,b,constructionLots(),gameTerrain,foundationTerrainHeight,.5),
  unitOnLot:(g,d,a,b)=>g.units.some(u=>!u.inside&&lotContains(d,a,b,u.x,u.y)),
  depotOnLot:(g,d,a,b)=>(g.depots||[]).some(p=>{// Collection points and covered warehouses both reserve a circular pad.
  const [i,j]=toGrid(p.x,p.y),dx=i-Math.max(a,Math.min(a+d.w,i)),dy=j-Math.max(b,Math.min(b+d.h,j));return Math.hypot(dx,dy)*5<=EG.CONFIG.depotRadius}),
- depotAllowed:(x,y)=>{const t=gameTerrain(x,y),[a,b]=toGrid(x,y);return t.local&&t.walk&&!t.water&&!occupied.has(Math.floor(a*2)/2+':'+Math.floor(b*2)/2)},
+ depotAllowed:(x,y)=>{const t=gameTerrain(x,y),[a,b]=toGrid(x,y);return t.local&&t.walk&&!t.water&&!constructionLots().has(Math.floor(a*2)/2+':'+Math.floor(b*2)/2)&&!(game?.fields??[]).some(f=>{const dx=a-Math.max(f.a,Math.min(f.a+1,a)),dy=b-Math.max(f.b,Math.min(f.b+1,b));return Math.hypot(dx,dy)*5<=EG.CONFIG.depotRadius})},
  warehouseAllowed:d=>{if(game.depots.some(o=>o!==d&&Math.hypot(o.x-d.x,o.y-d.y)<EG.CONFIG.depotRadius*2))return false;for(const r of [0,1,1.98])for(let i=0;i<16;i++){const a=i*Math.PI/8,x=d.x+r*Math.cos(a),y=d.y+r*Math.sin(a),t=gameTerrain(x,y);if(!t.local||!t.build||!walkAt(x,y))return false}return true},
  withLot:(def,a,b)=>({...world,walk:(x,y)=>walkAt(x,y,{def,a,b}),segment:(x,y,X,Y)=>segmentAt(x,y,X,Y,{def,a,b})})
 };
@@ -253,7 +256,7 @@ function updateVillager(now){
   v.root.position.set(dx,(ground-uniforms.baseHeight.value)*vertical+.025,-dy);
   const p=u.order?.path?.[0],moving=!!p&&Math.hypot(p.x-u.x,p.y-u.y)>.001;
   if(moving){v.body.rotation.y=Math.atan2(p.x-u.x,-(p.y-u.y));v.phase=(v.phase+travelled*Math.PI*2/1.35)%(Math.PI*2)}
-  const mode=outdoorRest(u)?'sleep':moving?'walk':!u.resting&&['gather','build','housing','warehouse','practice','hunt'].includes(u.order?.type)?'work':'idle';
+  const mode=outdoorRest(u)?'sleep':moving?'walk':!u.resting&&['gather','build','housing','warehouse','practice','hunt','plant','harvest'].includes(u.order?.type)?'work':'idle';
   const elapsed=Math.max(0,Math.min(100,now-v.lastPoseTime||16));v.lastPoseTime=now;
   if(mode!==v.mode){v.transitionUntil=v.mode===null||!wasVisible?0:now+280;v.mode=mode;if(mode==='idle')v.phase=0;}
   let slope={tilt:0,offset:0};
@@ -305,8 +308,8 @@ function makeBuildingView(b){
  const v={root,status:b.status,huts:b.huts?.join(',')};buildingViews.set(b.id,v);return v;
 }
 function removeGhost(){if(ghost){disposeObject(ghost);ghost=null}}
-let depotPlacement=false,fiberPlacement=false,foodPlacement=null;
-function cancelDraft(){depotPlacement=false;fiberPlacement=false;foodPlacement=null;draft=null;buildType=null;builderId=null;chooser=false;grid=false;removeGhost();$('build-menu').hidden=true;$('build-confirm').hidden=true;dirty=true}
+let depotPlacement=false,fiberPlacement=false,foodPlacement=null,farmPlacement=false;
+function cancelDraft(){depotPlacement=false;fiberPlacement=false;foodPlacement=null;farmPlacement=false;draft=null;buildType=null;builderId=null;chooser=false;grid=false;removeGhost();$('build-menu').hidden=true;$('build-confirm').hidden=true;dirty=true}
 const selectedCrew=()=>game?.units.filter(u=>selection.units.includes(u.id)&&EG.availableWorker(u)&&!EG.busyBuilder(u))||[];
 const selectedBuilder=()=>selectedCrew().find(EG.canBuild)||null;
 function openChooser(){const u=selectedBuilder();if(!EG.canBuild(u)||EG.busyBuilder(u))return;cancelDraft();$('build-totem').hidden=!game.logistics;$('build-totem').disabled=EG.hasTotem(game);chooser=true;builderId=u.id;$('build-menu').hidden=false;$('build-catalog').hidden=false;$('build-status').textContent='Scegli una struttura · '+selectedCrew().length+' giovani disponibili';$('build-confirm').hidden=true;updateChoice();renderPanel(true)}
@@ -352,8 +355,25 @@ function updateTrailView(){
  const p=trailMesh.geometry.attributes.position,base=uniforms.baseHeight.value,v=uniforms.vertical.value;
  for(let i=0;i<p.count;i++)p.setY(i,(surfaceHeight(trailOrigin.x+p.getX(i),trailOrigin.y-p.getZ(i))-base)*v+.045);p.needsUpdate=true;
 }
+// Fields reserve construction space but remain walkable. Render rows following terrain.
+const fieldViews=new Map();
+function updateFieldView(){
+ const fields=(game?.fields??[]).filter(f=>Math.hypot(f.x-view.x,f.y-view.y)<Math.max(W,H)/view.zoom*1.6&&view.zoom>=.2),ids=new Set(fields.map(f=>f.id));
+ for(const [id,m] of fieldViews)if(!ids.has(id)){disposeObject(m.root);fieldViews.delete(id)}
+ for(const f of fields){
+  let m=fieldViews.get(f.id);if(!m){const root=new THREE.Group(),pos=[],add=(a,b)=>{const [x,y]=toWorld(a,b);pos.push(x-f.x,0,-(y-f.y))};
+   for(let i=0;i<8;i++)for(let j=0;j<8;j++){const a=f.a+i/8,b=f.b+j/8,s=1/8;add(a,b);add(a+s,b);add(a,b+s);add(a+s,b);add(a+s,b+s);add(a,b+s)}
+   const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+   const ground=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({color:0x836745,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));root.add(ground);
+   const rows=new THREE.Group(),mat=new THREE.MeshLambertMaterial({color:0x6f9347});for(let i=0;i<5;i++)for(let j=0;j<5;j++){const [x,y]=toWorld(f.a+.12+i*.19,f.b+.12+j*.19),o=new THREE.Mesh(new THREE.ConeGeometry(.12,.45,4),mat);o.position.set(x-f.x,.22,-(y-f.y));rows.add(o)}root.add(rows);scene.add(root);m={root,ground,rows,mat};fieldViews.set(f.id,m)}
+  m.root.position.set(f.x-view.x,0,-(f.y-view.y));const base=uniforms.baseHeight.value,v=uniforms.vertical.value,p=m.ground.geometry.attributes.position;
+  const surfaceKey=[base,v,terrainRevision,ancient,view.zoom].join(':');if(m.surfaceKey!==surfaceKey){m.surfaceKey=surfaceKey;for(let i=0;i<p.count;i++)p.setY(i,(surfaceHeight(f.x+p.getX(i),f.y-p.getZ(i))-base)*v+.035);p.needsUpdate=true;for(const o of m.rows.children)o.userData.groundY=(surfaceHeight(f.x+o.position.x,f.y-o.position.z)-base)*v}
+  m.rows.visible=f.stage==='growing'||f.stage==='ripe';m.mat.color.setHex(f.stage==='ripe'?0xc1ab52:0x72954b);const size=f.stage==='ripe'?1:Math.max(.15,f.growth/EG.CONFIG.growSeconds);for(const o of m.rows.children){o.scale.y=size;o.position.y=o.userData.groundY+.23*size}
+  m.ground.material.color.setHex(selection.field===f.id?0xbfa278:0x836745);
+ }
+}
 function updateBuildings(){
- updateDepots();updateTrailView();
+ updateDepots();updateTrailView();updateFieldView();
  const base=uniforms.baseHeight.value,v=uniforms.vertical.value,rad=Math.max(W,H)/view.zoom*1.6,ids=new Set((game?.buildings||[]).map(b=>b.id));
  for(const [id,o] of buildingViews)if(!ids.has(id)){disposeObject(o.root);buildingViews.delete(id)}
  for(const b of game?.buildings||[]){
@@ -417,16 +437,23 @@ function staminaBar(parent,u){
 const housingPicks=new Map();
 function renderPanel(force=false){
  const panel=$('early-panel'),body=$('early-body');
- const units=(game?.units||[]).filter(u=>selection.units.includes(u.id)&&!u.inside),b=game?.buildings.find(b=>b.id===selection.building),depot=game?.depots?.find(d=>d.id===selection.depot);
+ const units=(game?.units||[]).filter(u=>selection.units.includes(u.id)&&!u.inside),b=game?.buildings.find(b=>b.id===selection.building),depot=game?.depots?.find(d=>d.id===selection.depot),field=game?.fields?.find(f=>f.id===selection.field);
  if(selection.units.length!==units.length)selection.units=units.map(u=>u.id);
  if(selection.building&&!b)selection.building=null;
- if(!units.length&&!b&&!depot){panel.hidden=true;panelSignature='';return}
+ if(!units.length&&!b&&!depot&&!field){panel.hidden=true;panelSignature='';return}
  panel.hidden=chooser;
  const complex=b?EG.housingComplex(game,b):null;
- const sig=JSON.stringify([complex&&[complex.tiles.map(t=>[t.id,t.huts]),complex.inhabitants.map(u=>[u.id,u.inside,u.resting,Math.ceil(u.stamina),u.pausedOrder?.type])],units.map(u=>[u.id,u.stats,u.skills,u.hp,Math.ceil(u.stamina),EG.activity(u),u.pausedOrder?.type,u.pausedOrder?.remaining,u.gatherStop,u.carriedWood,u.carriedStone,u.carriedFiber,u.tools,u.carriedFood,Math.floor(u.hunger??0)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants.map(id=>{const u=game.units.find(v=>v.id===id);return [id,Math.ceil(u?.stamina||0),u?.resting,u?.pausedOrder?.type,Math.floor(u?.hunger??0)]}),b.managerId,EG.constructionCrew(b).map(id=>{const u=game.units.find(v=>v.id===id);return [id,EG.activity(u)]}),b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100),EG.constructionCrew(b.housingJob)],EG.isHousing(b)?game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser,depotPlacement,fiberPlacement,foodPlacement,b?.food,b?.function,b?.craftJob&&[b.craftJob.item,b.craftJob.wood,b.craftJob.stone,b.craftJob.fiber,Math.floor(b.craftJob.progress*100)],b?.craftQueue,b?.tools,b?.craftHaulerId,(b?.craftJob||b?.tools||depot)?game.units.map(u=>[u.id,u.skills.craft,EG.availableWorker(u),EG.busyBuilder(u),EG.carriedWeight(u)]):null,depot&&[depot.id,depot.wood,depot.stone,depot.fiber,depot.food,depot.tools,depot.warehouse,depot.upgradeJob&&[depot.upgradeJob.builderId,Math.floor(depot.upgradeJob.progress*100)],game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id)],b?.materials,b?.housingJob?.materials,game.village?.name,game.village?.buildingIds,trailRevision,EG.hasTotem(game)]);
+ const sig=JSON.stringify([field&&[field.id,field.stage,Math.floor(field.growth),Math.floor(field.progress*100),field.food,field.seeds,field.workerId,game.units.map(u=>[u.id,EG.availableWorker(u),EG.busyBuilder(u),u.tools])],farmPlacement,complex&&[complex.tiles.map(t=>[t.id,t.huts]),complex.inhabitants.map(u=>[u.id,u.inside,u.resting,Math.ceil(u.stamina),u.pausedOrder?.type])],units.map(u=>[u.id,u.stats,u.skills,u.hp,Math.ceil(u.stamina),EG.activity(u),u.pausedOrder?.type,u.pausedOrder?.remaining,u.gatherStop,u.carriedWood,u.carriedStone,u.carriedFiber,u.tools,u.carriedFood,u.carriedSeed,Math.floor(u.hunger??0)]),b&&[b.id,b.status,Math.floor(b.progress*100),b.occupants.map(id=>{const u=game.units.find(v=>v.id===id);return [id,Math.ceil(u?.stamina||0),u?.resting,u?.pausedOrder?.type,Math.floor(u?.hunger??0)]}),b.managerId,EG.constructionCrew(b).map(id=>{const u=game.units.find(v=>v.id===id);return [id,EG.activity(u)]}),b.huts,b.housingJob&&[b.housingJob.slot,b.housingJob.level,Math.floor(b.housingJob.progress*100),EG.constructionCrew(b.housingJob)],EG.isHousing(b)?game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)).map(u=>u.id):null],game.wood,chooser,depotPlacement,fiberPlacement,foodPlacement,b?.food,b?.function,b?.craftJob&&[b.craftJob.item,b.craftJob.wood,b.craftJob.stone,b.craftJob.fiber,Math.floor(b.craftJob.progress*100)],b?.craftQueue,b?.tools,b?.craftHaulerId,(b?.craftJob||b?.tools||depot)?game.units.map(u=>[u.id,u.skills.craft,EG.availableWorker(u),EG.busyBuilder(u),EG.carriedWeight(u)]):null,depot&&[depot.id,depot.wood,depot.stone,depot.fiber,depot.food,depot.seed,depot.tools,depot.warehouse,depot.upgradeJob&&[depot.upgradeJob.builderId,Math.floor(depot.upgradeJob.progress*100)],game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)).map(u=>u.id)],b?.materials,b?.housingJob?.materials,game.village?.name,game.village?.buildingIds,trailRevision,EG.hasTotem(game)]);
  if(!force&&sig===panelSignature)return;panelSignature=sig;body.replaceChildren();
- $('early-title').textContent=depot?(depot.warehouse?'Magazzino ':'Punto di raccolta ')+depot.id:units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
- if(game.logistics){line(body,game.village?'Villaggio: '+game.village.name:EG.hasTotem(game)?'Fondazione in corso':'Villaggio non ancora fondato');if(depot){line(body,'Legna depositata: '+depot.wood);line(body,'Pietra depositata: '+(depot.stone??0));line(body,'Fibre depositate: '+(depot.fiber??0));if(game.foodEnabled){line(body,'Cibo depositato: '+(depot.food??0)+' razioni');if(depot.food>0)for(const u of game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.carriedWeight(u)<EG.carryingCapacity(u)))button(body,'Preleva razioni · '+u.name,()=>{notice(EG.requestRation(game,u,depot,world)||'Prelievo razioni assegnato');saveGame();renderPanel(true);dirty=true})}
+ $('early-title').textContent=field?'Campo '+field.id:depot?(depot.warehouse?'Magazzino ':'Punto di raccolta ')+depot.id:units.length>1?units.length+' giovani selezionati':units.length===1?units[0].name:b.id+' · '+definition(b).name;
+ if(field){
+  line(body,({empty:'Libero per nuova semina',planting:'Semina '+Math.floor(field.progress*100)+'%',growing:'Crescita '+Math.floor(field.growth/EG.CONFIG.growSeconds*100)+'%',ripe:'Maturo'}[field.stage]));
+  if(field.stage==='ripe')line(body,'Da raccogliere: '+field.food+' razioni · '+field.seeds+' sementi');
+  const worker=game.units.find(u=>u.id===field.workerId);if(worker){line(body,'Addetto: '+worker.name+' · '+EG.activity(worker));button(body,'Sospendi lavoro',()=>{EG.stopOrder(game,worker);saveGame();renderPanel(true);dirty=true})}
+  else if(['empty','planting','ripe'].includes(field.stage)){const harvest=field.stage==='ripe';for(const u of game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.toolCount(u,harvest?'baskets':'farming')))button(body,(harvest?'Raccogli con ':'Semina con ')+u.name,()=>{const reason=harvest?EG.harvestField(game,u,field,world):EG.plantField(game,u,field.a,field.b,world);notice(reason||'Lavoro agricolo assegnato');saveGame();renderPanel(true);dirty=true})}
+  return;
+ }
+ if(game.logistics){line(body,game.village?'Villaggio: '+game.village.name:EG.hasTotem(game)?'Fondazione in corso':'Villaggio non ancora fondato');if(depot){line(body,'Legna depositata: '+depot.wood);line(body,'Pietra depositata: '+(depot.stone??0));line(body,'Fibre depositate: '+(depot.fiber??0));if(game.foodEnabled){line(body,'Cibo depositato: '+(depot.food??0)+' razioni');line(body,'Sementi depositate: '+(depot.seed??0));if(depot.food>0)for(const u of game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.carriedWeight(u)<EG.carryingCapacity(u)))button(body,'Preleva razioni · '+u.name,()=>{notice(EG.requestRation(game,u,depot,world)||'Prelievo razioni assegnato');saveGame();renderPanel(true);dirty=true})}
  for(const [id,r] of Object.entries(EG.RECIPES)){const n=EG.toolCount(depot,id);if(!n)continue;line(body,r.name+': '+n);for(const u of game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.carryingCapacity(u)-EG.carriedWeight(u)>=r.weight))button(body,'Consegna a '+u.name+' · '+r.name,()=>{notice(EG.requestTool(game,u,depot,id,world)||'Prelievo assegnato');saveGame();renderPanel(true);dirty=true})}
  if(depot.wood>0)for(const u of game.units.filter(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&!EG.isArtisan(u)))button(body,'Pratica artigianale · '+u.name,()=>{notice(EG.practiceCraft(game,u,depot,world)||'Pratica assegnata');saveGame();renderPanel(true);dirty=true});if(EG.villageWarehouses(game).includes(depot))line(body,'Magazzino del villaggio '+game.village.name);line(body,depot.warehouse?'Magazzino coperto · capacità provvisoria illimitata':'Punto a terra · capacità provvisoria illimitata');
  if(!depot.warehouse){
@@ -437,10 +464,10 @@ function renderPanel(force=false){
   }else line(body,'Evoluzione: '+EG.CONFIG.warehouseWood+' legna · '+EG.CONFIG.warehouseStone+' pietra · '+EG.CONFIG.warehouseSeconds+' s di lavoro (provvisori)');
   if(!job?.builderId)for(const u of game.units.filter(u=>EG.canBuild(u)&&!EG.busyBuilder(u)))button(body,(job?'Riprendi con ':'Costruisci con ')+u.name,()=>{const reason=EG.startWarehouse(game,u,depot,world);notice(reason||'Lavori magazzino assegnati');saveGame();renderPanel(true);dirty=true},!!EG.warehouseReason(game,u,depot,world));
  }
- line(body,'Seleziona un giovane con carico e ordina il deposito qui.');return}if(units.length){button(body,depotPlacement?'Annulla designazione':'Designa punto di raccolta',()=>{fiberPlacement=false;foodPlacement=null;depotPlacement=!depotPlacement;notice(depotPlacement?'Tocca un terreno libero per designare il punto':'Designazione annullata');renderPanel(true)});if(depotPlacement)line(body,'Tocca il terreno e conferma il punto.');button(body,fiberPlacement?'Annulla raccolta fibre':'Raccogli fibre',()=>{depotPlacement=false;foodPlacement=null;fiberPlacement=!fiberPlacement;notice(fiberPlacement?'Tocca una zona con fibre (macchia, prateria o riva)':'Raccolta fibre annullata');renderPanel(true)});if(game.foodEnabled)for(const [id,label] of [['wild','Raccogli piante selvatiche'],['shell','Raccogli molluschi'],['fish','Pesca costiera (reti e barca)']])button(body,foodPlacement===id?'Annulla '+label:label,()=>{depotPlacement=false;fiberPlacement=false;foodPlacement=foodPlacement===id?null:id;notice(foodPlacement?'Tocca una zona adatta alla raccolta':'Ordine annullato');renderPanel(true)});if(game.foodEnabled)line(body,'Per cacciare: equipaggia armi da caccia e impartisci un ordine sul branco.');if(!game.depots.length)line(body,'Prima della raccolta designa un punto a terra.')}}else line(body,'Legna del gruppo: '+game.wood);
+ line(body,'Seleziona un giovane con carico e ordina il deposito qui.');return}if(units.length){button(body,depotPlacement?'Annulla designazione':'Designa punto di raccolta',()=>{fiberPlacement=false;foodPlacement=null;farmPlacement=false;depotPlacement=!depotPlacement;notice(depotPlacement?'Tocca un terreno libero per designare il punto':'Designazione annullata');renderPanel(true)});if(depotPlacement)line(body,'Tocca il terreno e conferma il punto.');button(body,fiberPlacement?'Annulla raccolta fibre':'Raccogli fibre',()=>{depotPlacement=false;foodPlacement=null;farmPlacement=false;fiberPlacement=!fiberPlacement;notice(fiberPlacement?'Tocca una zona con fibre (macchia, prateria o riva)':'Raccolta fibre annullata');renderPanel(true)});if(game.foodEnabled)for(const [id,label] of [['wild','Raccogli piante selvatiche'],['seed','Raccogli sementi selvatiche'],['shell','Raccogli molluschi'],['fish','Pesca costiera (reti e barca)']])button(body,foodPlacement===id?'Annulla '+label:label,()=>{depotPlacement=false;fiberPlacement=false;farmPlacement=false;foodPlacement=foodPlacement===id?null:id;notice(foodPlacement?'Tocca una zona adatta alla raccolta':'Ordine annullato');renderPanel(true)});if(game.foodEnabled&&units.some(u=>EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.toolCount(u,'farming')))button(body,farmPlacement?'Annulla campo':'Semina nuovo campo',()=>{depotPlacement=false;fiberPlacement=false;foodPlacement=null;farmPlacement=!farmPlacement;notice(farmPlacement?'Tocca un terreno libero per un campo 5×5 m':'Semina annullata');renderPanel(true)});if(game.foodEnabled)line(body,'Per cacciare: equipaggia armi da caccia e impartisci un ordine sul branco.');if(!game.depots.length)line(body,'Prima della raccolta designa un punto a terra.')}}else line(body,'Legna del gruppo: '+game.wood);
  if(units.length===1){
   const u=units[0];line(body,'ID '+u.id+' · '+EG.activity(u));line(body,'Forza '+u.stats.STR+' · Intelligenza '+u.stats.INT+' · STA max '+u.stats.STA+(game.logistics?' · Agilità '+u.stats.AGI:''));staminaBar(body,u);
-  if(game.logistics){line(body,'Carico: '+EG.carriedWeight(u)+'/'+EG.carryingCapacity(u)+' kg · legna '+EG.carriedWood(u)+' · pietra '+EG.carriedStone(u)+' · fibre '+EG.carriedFiber(u)+(game.foodEnabled?' · cibo '+EG.carriedFood(u):''));if(game.foodEnabled)line(body,'Fame '+Math.floor(u.hunger)+'/100 · consumo fisico di razioni');for(const [id,r] of Object.entries(EG.RECIPES))if(EG.toolCount(u,id))line(body,r.name+': '+EG.toolCount(u,id));line(body,EG.isArtisan(u)?'Specializzazione: Artigiano':'Artigianato: pratica al deposito fino a '+EG.formatSkill(EG.CONFIG.craftMin));line(body,'Velocità attuale: '+EG.unitSpeed(u).toFixed(2)+' m/s · '+Math.round(EG.loadFraction(u)*100)+'% carico (su terreno normale)')}
+  if(game.logistics){line(body,'Carico: '+EG.carriedWeight(u)+'/'+EG.carryingCapacity(u)+' kg · legna '+EG.carriedWood(u)+' · pietra '+EG.carriedStone(u)+' · fibre '+EG.carriedFiber(u)+(game.foodEnabled?' · cibo '+EG.carriedFood(u)+' · sementi '+EG.carriedSeed(u):''));if(game.foodEnabled)line(body,'Fame '+Math.floor(u.hunger)+'/100 · consumo fisico di razioni');for(const [id,r] of Object.entries(EG.RECIPES))if(EG.toolCount(u,id))line(body,r.name+': '+EG.toolCount(u,id));line(body,EG.isArtisan(u)?'Specializzazione: Artigiano':'Artigianato: pratica al deposito fino a '+EG.formatSkill(EG.CONFIG.craftMin));line(body,'Velocità attuale: '+EG.unitSpeed(u).toFixed(2)+' m/s · '+Math.round(EG.loadFraction(u)*100)+'% carico (su terreno normale)')}
   if(u.order?.type==='gather')line(body,game.logistics?'Raccolta e deposito automatici · carico individuale':'Raccolta continuativa · '+EG.CONFIG.gatherSeconds+' s per ciclo, fino a '+EG.CONFIG.gatherAmount+' legna · zona esaurita interrompe l’ordine');
   if(u.pausedOrder)line(body,u.pausedOrder.type==='gather'?'Raccolta sospesa durante il riposo · ciclo al '+Math.floor((1-u.pausedOrder.remaining/EG.CONFIG.gatherSeconds)*100)+'%':'Lavoro sospeso durante il riposo');
   line(body,'HP '+u.hp+'/'+u.maxHp+' · Total Level '+EG.formatSkill(EG.totalLevel(u)));
@@ -527,6 +554,7 @@ function pickTarget(sx,sy,x,y){
  if(view.zoom>=.8)for(const u of game?.units||[]){if(u.inside||!unitViews.get(u.id)?.root.visible)continue;const [px,py]=projectUnit(u),d=Math.hypot(sx-px,sy-py);if(Math.abs(sx-px)<=Math.max(9,view.zoom*(outdoorRest(u)?.9:.4))&&Math.abs(sy-py)<=Math.max(10,view.zoom*.85)&&d<best){hit=u;best=d}}
  if(hit)return {kind:'unit',id:hit.id,x:hit.x,y:hit.y};
  const animal=game?.fauna?.find(a=>a.count&&faunaViews.has(a.id)&&Math.hypot(a.x-x,a.y-y)<=2.8);if(animal&&view.zoom>=.8)return {kind:'animal',id:animal.id,x,y};
+ const field=game?.fields?.find(f=>lotContains({w:1,h:1},f.a,f.b,x,y));if(field&&view.zoom>=.8)return {kind:'field',id:field.id,x,y};
  const depot=game?.depots?.find(d=>Math.hypot(d.x-x,d.y-y)<=EG.CONFIG.depotRadius);if(depot&&view.zoom>=.8)return {kind:'depot',id:depot.id,x,y};
  const objects=[...buildingViews.values()].map(v=>v.root).filter(o=>o.visible);
  ptr.set(sx/W*2-1,1-sy/H*2);ray.setFromCamera(ptr,camera);
@@ -541,6 +569,7 @@ function mapTap(sx,sy,action){
  const [x,y]=screenPoint(sx,sy);selected=[x,y];
  if(grid&&buildType){if(action==='place-tap')moveDraft(x,y);return}
  if(chooser)return;
+ if(farmPlacement){const [i,j]=toGrid(x,y),a=Math.floor(i),b=Math.floor(j),u=game.units.find(u=>selection.units.includes(u.id)&&EG.availableWorker(u)&&!EG.busyBuilder(u)&&EG.toolCount(u,'farming'));if(!u){notice('Serve un giovane con attrezzi agricoli');return}if(!confirm('Seminare qui un campo di 5×5 metri?'))return;const reason=EG.plantField(game,u,a,b,world);notice(reason||'Semina assegnata');if(!reason)farmPlacement=false;saveGame();renderPanel(true);dirty=true;return}
  if(foodPlacement){if(!world[foodPlacement](x,y)){notice('Risorsa non disponibile in questo punto');return}if(!game.depots.length){notice('Designa prima un punto di raccolta');return}const kind=foodPlacement;foodPlacement=null;notice(EG.execute(game,{type:'gather',units:[...selection.units],target:{kind,x,y}},world));saveGame();renderPanel(true);dirty=true;return}
  if(fiberPlacement){if(!world.fiber(x,y)){notice('Nessuna fibra raggiungibile qui');return}if(!game.depots.length){notice('Designa prima un punto di raccolta');return}fiberPlacement=false;notice(EG.execute(game,{type:'gather',units:[...selection.units],target:{kind:'fiber',x,y}},world));saveGame();renderPanel(true);dirty=true;return}
  if(depotPlacement){if(action==='order')return;if(!confirm('Designare qui un punto di raccolta a terra?'))return;const reason=EG.createDepot(game,game.units.filter(u=>selection.units.includes(u.id)),{x,y},world);if(reason){notice(reason);return}depotPlacement=false;saveGame();renderPanel(true);dirty=true;notice('Punto di raccolta designato');return}
@@ -549,6 +578,7 @@ function mapTap(sx,sy,action){
   if(target.kind==='unit')changeSelection({units:[target.id],building:null});
   else if(target.kind==='building')changeSelection({units:[],building:target.id});
   else if(target.kind==='depot')changeSelection({units:[],building:null,depot:target.id});
+  else if(target.kind==='field')changeSelection({units:[],building:null,field:target.id});
   else if(target.kind==='animal'){const a=game.fauna.find(a=>a.id===target.id);deselect();notice((a.kind==='deer'?'Cervi':'Cinghiali')+' · '+a.count+' animali')}
   else deselect();
   return;
