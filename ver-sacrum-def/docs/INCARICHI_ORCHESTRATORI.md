@@ -163,3 +163,8 @@ Su autorizzazione esplicita del progettista, durante standby Codex: PR #131 merg
 - Ripresa dalla 0.59 già pubblicata, C5 verificata nel codice. Registro abitanti, lealtà e tributo in natura prototipali dal totem, riserva locale senza trasferimenti virtuali. Ramo cloud/ver-sacrum-governance-060. 75/75 fixture via adattatore JS, sintassi/DOM verificati; QA browser/mobile e Node nativo aperta. Valori e regole provvisori documentati, niente economia monetaria o sanzioni. Codex rimane sospeso.
 
 - Esito VS-13: PR #139 merged, 2ee5a22c3c0ba4e28766a5518b16ffa131beeba3, deploy #50474713743 completato con successo. 75/75 fixture JS; collaudo browser/mobile e bilanciamento ancora aperti. Non riattivare automaticamente Codex.
+
+### VS-2026-12-19-14 — Magazzini e stoccaggio 0.61
+- Assegnato a: Orchestratore Cloud
+- Stato: Proposta pronta — integrazione e deploy da verificare
+- Ramo cloud/ver-sacrum-storage-061. Capienze ponderate, scarichi parziali, attesa/reindirizzamento, upgrade sullo stesso pad, UI riempimento, eccedenze conservate. 82/82 fixture JS, sintassi/DOM verificati; QA reale aperta. Codex sospeso.
