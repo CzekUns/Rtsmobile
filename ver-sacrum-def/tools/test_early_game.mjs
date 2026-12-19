@@ -3,7 +3,7 @@ import {motionPose} from '../gaia-mannequin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../early-game.mjs';
-import {catalog,totemDefinition,validateTotem,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
+import {catalog,earlySizes,earlyGenericCatalog,footprint,totemDefinition,validateTotem,cells,toGrid,toWorld,validate,validateLevelled,foundationProfile,foundationLayout,FOUNDATION_RULES,buildingMaterial} from '../gaia-buildings.mjs';
 const def=catalog.find(d=>d.id==='generic-small-basic-timber');
 const land=()=>({code:26,walk:true,build:true,forest:false,water:false});
 const origin={x:0,y:0};
@@ -642,4 +642,43 @@ test('0.48: existing saves gain membership for later buildings, and new completi
  const restored=E.decode(E.encode(g),defs);assert.deepEqual(restored.village.buildingIds,['b1','b2']);
  g.buildings.push(completed('b4',def.id,9,9,5));g.nextBuilding=5;
  assert(E.syncVillage(g));assert.deepEqual(g.village.buildingIds,['b1','b2','b4']);assert(!E.syncVillage(g));
+});
+
+test('0.49: four visible dimensions preserve every legacy generic ID and real footprint',()=>{
+ assert.deepEqual(earlySizes.map(s=>[s.name,s.w,s.h]),[['Piccolo',.5,.5],['Medio',1,1],['Grande',2,1],['Epico',2,2]]);
+ assert.equal(earlyGenericCatalog.length,36);
+ for(const d of catalog.filter(d=>d.generic)){const next=earlyGenericCatalog.find(x=>x.id===d.id);assert(next);assert.equal(next.w,d.w);assert.equal(next.h,d.h)}
+ const micro=earlyGenericCatalog.find(d=>d.id===E.MICRO_ID);
+ assert.equal(micro.w,.5);assert.equal(micro.h,.5);assert.equal(micro.housing,undefined);
+ assert.deepEqual(footprint(micro,...toWorld(4.75,.25)),{a:4.5,b:0});
+ assert.deepEqual(footprint(def,...toWorld(4.5,.5)),{a:4,b:0});
+ assert.equal(E.buildCost(micro),3);
+ assert.equal(E.buildCost(earlyGenericCatalog.find(d=>d.id==='generic-hut-basic-stone')),null);
+});
+test('0.49: quarter-tile reservations never overlap legacy lots or totem, including mixed saves',()=>{
+ const micro=earlyGenericCatalog.find(d=>d.id===E.MICRO_ID),defs=[...catalog,...earlyGenericCatalog.filter(d=>d.micro),totemDefinition];
+ const occupied=new Set(cells(def,4,0,.5).map(([a,b])=>a+':'+b));
+ assert.equal(occupied.size,4);assert.match(validate(micro,4.5,.5,occupied,land,.5),/occupato/);
+ const small=new Set(cells(micro,6.5,.5,.5).map(([a,b])=>a+':'+b));
+ assert.equal(validate(micro,6,.5,small,land,.5),'');assert.match(validate(def,6,0,small,land,.5),/occupato/);
+ assert.match(validateTotem(totemDefinition,6,0,small,land,.5),/occupato/);
+ assert(!E.lotAligned(micro,6.25,0));assert(!E.lotAligned(def,6.5,0));
+ const g=E.createGame(5,origin,land,1,true);
+ const completed=(id,d,a,b)=>({id,catalogId:d.id,a,b,status:'complete',cost:E.buildCost(d),materials:E.buildCost(d),progress:1,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none'});
+ g.buildings.push(completed('b1',def,4,0),completed('b2',micro,6,.5),completed('b3',micro,6.5,.5));g.nextBuilding=4;
+ assert.deepEqual(E.decode(E.encode(g),defs),g);
+ g.buildings[2].a=4.5;g.buildings[2].b=.5;assert.throws(()=>E.decode(E.encode(g),defs));
+});
+test('0.49: small neutral hut is supplied physically, completed, enterable and not a residential lot',()=>{
+ const micro=earlyGenericCatalog.find(d=>d.id===E.MICRO_ID),defs=[...catalog,micro,totemDefinition];
+ const g=E.createGame(5,{x:10,y:10},land,1,true),u=g.units[0];
+ Object.assign(u.stats,{STR:20,STA:50});Object.assign(u,{stamina:50,maxHp:70,hp:70});u.skills.build=500;
+ const w={walk:()=>true,segment:()=>true,forest:()=>true,access:b=>{const [x,y]=toWorld(b.a-.25,b.b+.25);return [{x,y}]},validate:(d,a,b)=>validate(d,a,b,new Set(),land,.5),unitOnLot:()=>false,depotOnLot:()=>false};
+ assert.equal(E.createDepot(g,[u],{x:12,y:10},w),'');g.depots[0].wood=5;
+ assert(E.startBuildGroup(g,[u],micro,4.25,0,w));assert.equal(E.startBuildGroup(g,[u],micro,4.5,0,w),'');const b=g.buildings[0];
+ until(g,w,()=>b.status==='complete',200,20,()=>{if(b.materials<b.cost)assert.equal(b.progress,0)});
+ assert.equal(b.materials,3);assert.equal(g.depots[0].wood+u.carriedWood,2);assert.equal(g.wood,0);
+ assert.equal(E.housingCapacity(b),1);assert(!E.isHousing(b));assert.equal(b.function,'none');
+ assert(E.finishEnter(u,b));assert(E.setManager(g,b,u.id));assert.deepEqual(E.decode(E.encode(g),defs),g);
+ assert(E.exitBuilding(g,u,b,w));assert.equal(u.inside,null);
 });
