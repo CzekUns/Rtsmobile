@@ -184,7 +184,32 @@ const carryKey=r=>({wood:'carriedWood',stone:'carriedStone',fiber:'carriedFiber'
 const carryAmount=(u,r)=>u[carryKey(r)]??0;
 function addCarry(u,r,n){u[carryKey(r)]=carryAmount(u,r)+n}
 function addTool(o,id,n){o.tools??={};o.tools[id]=(o.tools[id]??0)+n;if(!o.tools[id])delete o.tools[id];if(!Object.keys(o.tools).length)delete o.tools}
-function unload(game,u,d,includeTools=true){for(const r of CARGO){const n=carryAmount(u,r);if(n||r==='wood'||r==='stone')d[r]=(d[r]??0)+n;if(n||!['food','seed'].includes(r)||u[carryKey(r)]!==undefined)u[carryKey(r)]=0}if(includeTools)for(const id of Object.keys(u.tools??{})){addTool(d,id,toolCount(u,id));addTool(u,id,-toolCount(u,id))}}
+// Storage counts actual mass, including protected food and construction stock.
+export const DEPOT_CAPACITIES=Object.freeze([50,150,500,1500,4500]);
+export const DEPOT_NAMES=Object.freeze(['Punto di raccolta','Magazzino piccolo','Magazzino medio','Magazzino grande','Magazzino epico']);
+export const depotTier=d=>d.warehouse?(d.warehouseTier??1):0;
+export const depotCapacity=d=>DEPOT_CAPACITIES[depotTier(d)];
+export function depotWeight(d){return CARGO.reduce((n,r)=>n+(d[r]??0)*weightOf(r),0)+toolWeight(d)+(d.reserveFood??0)+(d.upgradeJob?.wood??0)+(d.upgradeJob?.stone??0)*weightOf('stone')}
+export const depotSpace=(game,d)=>game.storageEnabled?Math.max(0,depotCapacity(d)-depotWeight(d)):Infinity;
+export function enableStorage(game){if(!game?.logistics)return false;game.storageEnabled=true;return true}
+const unloadWeight=(u,includeTools=true)=>carriedWeight(u)-(includeTools?0:toolWeight(u));
+function canUnload(game,u,d,includeTools=true){
+ const room=depotSpace(game,d);
+ return CARGO.some(r=>carryAmount(u,r)>0&&weightOf(r)<=room)||includeTools&&Object.keys(u.tools??{}).some(k=>toolCount(u,k)>0&&RECIPES[k].weight<=room);
+}
+function unload(game,u,d,includeTools=true){
+ let room=depotSpace(game,d);
+ for(const r of CARGO){
+  const n=Math.min(carryAmount(u,r),Math.floor(room/weightOf(r)));
+  if(n||r==='wood'||r==='stone')d[r]=(d[r]??0)+n;
+  if(n||!['food','seed'].includes(r)||u[carryKey(r)]!==undefined)u[carryKey(r)]=carryAmount(u,r)-n;
+  room-=n*weightOf(r);
+ }
+ if(includeTools)for(const id of Object.keys(u.tools??{})){
+  const n=Math.min(toolCount(u,id),Math.floor(room/RECIPES[id].weight));if(n){addTool(d,id,n);addTool(u,id,-n);room-=n*RECIPES[id].weight}
+ }
+ return unloadWeight(u,includeTools)===0;
+}
 export const storedWood=g=>(g.depots||[]).reduce((n,d)=>n+d.wood,0);
 export function createDepot(game,units,target,world){
  if(!game.logistics||!Number.isFinite(target.x)||!Number.isFinite(target.y))return 'Punto non valido';
@@ -197,19 +222,20 @@ export function createDepot(game,units,target,world){
  return '';
 }
 // A warehouse is an upgrade of a real collection point, never a new stockpile.
+export function warehouseUpgrade(d){const tier=depotTier(d)+1;return tier<DEPOT_CAPACITIES.length?{tier,wood:CONFIG.warehouseWood*tier,stone:CONFIG.warehouseStone*tier,seconds:CONFIG.warehouseSeconds*tier}:null}
 export function warehouseReason(game,u,d,world){
- if(!game.logistics||!d||!game.depots.includes(d)||d.warehouse)return 'Punto di raccolta non evolvibile';
+ if(!game.logistics||!d||!game.depots.includes(d)||d.warehouse&&!game.storageEnabled||!warehouseUpgrade(d))return 'Punto di raccolta non evolvibile';
  if(!canBuild(u)||busyBuilder(u))return 'Serve un costruttore disponibile';
  if(d.upgradeJob?.builderId)return 'Magazzino già in costruzione';
  if(world.warehouseAllowed&&!world.warehouseAllowed(d))return 'Spazio attorno al deposito non adatto al magazzino';
- if(!d.upgradeJob&&(d.wood<CONFIG.warehouseWood||(d.stone??0)<CONFIG.warehouseStone))return 'Servono '+CONFIG.warehouseWood+' legna e '+CONFIG.warehouseStone+' pietra già depositate';
+ const next=warehouseUpgrade(d);if(!d.upgradeJob&&(d.wood<next.wood||(d.stone??0)<next.stone))return 'Servono '+next.wood+' legna e '+next.stone+' pietra già depositate';
  return '';
 }
 export function startWarehouse(game,u,d,world){
  const reason=warehouseReason(game,u,d,world);if(reason)return reason;
  const path=depotPath(game,u,d,world);if(!path)return 'Deposito non raggiungibile';
  stopOrder(game,u);
- if(!d.upgradeJob){d.wood-=CONFIG.warehouseWood;d.stone-=CONFIG.warehouseStone;d.upgradeJob={builderId:null,progress:0,wood:CONFIG.warehouseWood,stone:CONFIG.warehouseStone,contributors:[]}}
+ if(!d.upgradeJob){const next=warehouseUpgrade(d);d.wood-=next.wood;d.stone-=next.stone;d.upgradeJob={builderId:null,progress:0,wood:next.wood,stone:next.stone,contributors:[]};if(game.storageEnabled)d.upgradeJob.targetTier=next.tier}
  d.upgradeJob.builderId=u.id;u.order={type:'warehouse',depot:d.id,path};return '';
 }
 export function cancelWarehouse(game,d){
@@ -218,11 +244,12 @@ export function cancelWarehouse(game,d){
  d.wood+=j.wood;d.stone=(d.stone??0)+j.stone;delete d.upgradeJob;return true;
 }
 function depotPath(game,u,d,world){return freeApproach(game,u,candidatePoints(d,1).filter(p=>distance(p,d)<=CONFIG.depotRadius),world)}
-function findDepot(game,u,world,stock=false,preferred=null){
- const depots=[...game.depots].filter(d=>!stock||d.wood>0).sort((a,b)=>(a.id===preferred?-1:b.id===preferred?1:distance(a,u)-distance(b,u)));
+function findDepot(game,u,world,stock=false,preferred=null,accept=()=>true){
+ const depots=[...game.depots].filter(d=>(!stock||d.wood>0)&&accept(d)).sort((a,b)=>(a.id===preferred?-1:b.id===preferred?1:distance(a,u)-distance(b,u)));
  for(const d of depots){const path=depotPath(game,u,d,world);if(path)return {d,path}}
  return null;
 }
+function findDeposit(game,u,world,preferred=null,includeTools=true){return findDepot(game,u,world,false,preferred,d=>!game.storageEnabled||canUnload(game,u,d,includeTools))}
 export const isArtisan=u=>(u?.skills?.craft??0)>=CONFIG.craftMin;
 export function practiceCraft(game,u,d,world){
  if(!game.logistics||!availableWorker(u)||busyBuilder(u)||isArtisan(u)||!game.depots.includes(d)||d.wood<1)return 'Serve un giovane inesperto disponibile e legna depositata';
@@ -251,9 +278,9 @@ function craftPlan(game,u,o,world){
  if(!b||b.craftHaulerId!==u.id){stopOrder(game,u);return false}
  const go=(phase,path,extra={})=>{Object.assign(o,{phase,path,...extra});return true};
  const access=()=>freeApproach(game,u,world.access(b),world);
- const unloadFirst=()=>{const found=findDepot(game,u,world,false);return found?go('unload',found.path,{depot:found.d.id}):false};
+ const unloadFirst=()=>{const found=findDeposit(game,u,world);return found?go('unload',found.path,{depot:found.d.id}):false};
  const hasStock=o.mode!=='inputs'&&Object.keys(b.tools??{}).length>0;
- if(o.selfReturn&&o.delivering){const found=findDepot(game,u,world,false);if(found)return go('external',found.path,{depot:found.d.id});return go('waiting',[],{retry:CONFIG.logisticsRetry})}
+ if(o.delivering){const found=findDeposit(game,u,world);if(found)return go('external',found.path,{depot:found.d.id});return go('waiting',[],{retry:CONFIG.logisticsRetry})}
  if(hasStock){
   const free=carryingCapacity(u)-carriedWeight(u),fit=Object.keys(b.tools).some(k=>RECIPES[k].weight<=free);
   if(fit){const path=access();if(path)return go('output',path)}
@@ -269,7 +296,7 @@ function craftPlan(game,u,o,world){
    if(carriedWeight(u)&&unloadFirst())return true}
  }
  if(!j&&!hasStock&&!o.delivering){releaseCraftHauler(b,u);u.order=null;return false}
- if(o.delivering){const found=findDepot(game,u,world,false);if(found)return go('external',found.path,{depot:found.d.id})}
+ if(o.delivering){const found=findDeposit(game,u,world);if(found)return go('external',found.path,{depot:found.d.id})}
  return go('waiting',[],{retry:CONFIG.logisticsRetry});
 }
 export function assignCraftHauler(game,b,u,world,mode='both'){
@@ -291,15 +318,15 @@ function craftHaulTick(game,u,o,seconds,world,events){
  if(o.phase==='waiting'){o.retry=Math.max(0,(o.retry??0)-seconds);if(o.retry>0)return}
  else if(o.phase==='pickup'&&j&&d&&distance(u,d)<=CONFIG.depotRadius+1e-6){
   const r=o.resource,n=Math.max(0,Math.min(d[r]??0,freeLoad(u,r),recipe[r]-j[r]));d[r]=(d[r]??0)-n;addCarry(u,r,n);
- }else if(['unload','external'].includes(o.phase)&&d&&distance(u,d)<=CONFIG.depotRadius+1e-6){unload(game,u,d);o.delivering=false}
+ }else if(['unload','external'].includes(o.phase)&&d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const done=unload(game,u,d);if(o.delivering)o.delivering=!done}
  else if(['delivery','output'].includes(o.phase)&&world.access(b).some(p=>distance(u,p)<.01)){
   if(o.phase==='delivery'&&j){for(const r of MATERIALS){const n=Math.max(0,Math.min(carryAmount(u,r),recipe[r]-j[r]));addCarry(u,r,-n);j[r]+=n}j.returnPoint={x:u.x,y:u.y}}
   if(o.phase==='output'){
    for(const id of Object.keys(b.tools??{})){const n=Math.min(toolCount(b,id),Math.floor((carryingCapacity(u)-carriedWeight(u))/RECIPES[id].weight));if(n>0){addTool(b,id,-n);addTool(u,id,n);o.delivering=true;events.push(u.name+': ritira '+n+' '+RECIPES[id].name)}}
-   if(o.delivering){const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'external',depot:found.d.id,path:found.path});return}}
+   if(o.delivering){const found=findDeposit(game,u,world);if(found){Object.assign(o,{phase:'external',depot:found.d.id,path:found.path});return}}
   }
  }
- if(o.delivering){const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'external',depot:found.d.id,path:found.path});return}}
+ if(o.delivering){const found=findDeposit(game,u,world);if(found){Object.assign(o,{phase:'external',depot:found.d.id,path:found.path});return}}
  craftPlan(game,u,o,world);
 }
 export function cancelCraft(game,b){
@@ -385,7 +412,7 @@ function foodDeliveryPlan(game,u,o,world){
  const b=game.buildings.find(b=>b.id===o.building);
  if(!b){u.order=null;return}
  if(carriedFood(u)>0){const path=freeApproach(game,u,world.access(b),world);if(path){Object.assign(o,{phase:'delivery',path});return}}
- else if(!freeLoad(u,'food')){const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return}}
+ else if(!freeLoad(u,'food')){const found=findDeposit(game,u,world,null,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return}}
  else {for(const d of [...game.depots].filter(d=>(d.food??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){const path=depotPath(game,u,d,world);if(path){Object.assign(o,{phase:'pickup',depot:d.id,path});return}}}
  Object.assign(o,{phase:'waiting',path:[],retry:1});
 }
@@ -416,10 +443,10 @@ function fieldPlan(game,u,o,world){
  if(o.type==='plant'){
   if(f.sown||carriedSeed(u)>0){const path=fieldPath(game,u,f,world);if(path){Object.assign(o,{phase:'plant',path});return true}}
   else if(freeLoad(u,'seed')>0){for(const d of [...game.depots].filter(d=>(d.seed??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){const path=depotPath(game,u,d,world);if(path){Object.assign(o,{phase:'pickup',depot:d.id,path});return true}}}
-  else {const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return true}}
+  else {const found=findDeposit(game,u,world,null,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return true}}
  }else{
   if(f.food+f.seeds===0||freeLoad(u,'food')<1){
-   if(CARGO.some(r=>carryAmount(u,r)>0)){const found=findDepot(game,u,world,false);if(found){Object.assign(o,{phase:'deposit',depot:found.d.id,path:found.path});return true}}
+   if(CARGO.some(r=>carryAmount(u,r)>0)){const found=findDeposit(game,u,world,null,false);if(found){Object.assign(o,{phase:'deposit',depot:found.d.id,path:found.path});return true}if(game.storageEnabled){Object.assign(o,{phase:'waiting',path:[],retry:1});return true}}
    if(f.food+f.seeds===0){f.stage='empty';f.workerId=null;u.order=null;return false}
   }else{const path=fieldPath(game,u,f,world);if(path){Object.assign(o,{phase:'harvest',path});return true}}
  }
@@ -480,9 +507,16 @@ function returnMaterials(game,job){
 }
 function stopGather(u,reason,events){u.order=null;u.gatherStop=reason;events.push(u.name+': '+reason+', raccolta interrotta')}
 function sendDeposit(game,u,o,world){
- const found=findDepot(game,u,world,false,o.depot);
- if(!found)return false;
- o.phase='deposit';o.depot=found.d.id;o.path=found.path;return true;
+ const found=findDeposit(game,u,world,o.depot,o.type==='deposit');
+ if(!found){
+  if(!game.storageEnabled||!game.depots.length)return false;
+  o.phase='deposit';o.depot=game.depots.find(d=>d.id===o.depot)?.id??game.depots[0].id;o.path=[];o.storageWait=CONFIG.logisticsRetry;return true;
+ }
+ delete o.storageWait;o.phase='deposit';o.depot=found.d.id;o.path=found.path;return true;
+}
+function retryDeposit(game,u,o,seconds,world){
+ if(o.storageWait===undefined)return false;
+ o.storageWait=Math.max(0,o.storageWait-seconds);if(o.storageWait<=1e-8)sendDeposit(game,u,o,world);return true;
 }
 function gatherLeg(game,u,o,world,now,events){
  const resource=resourceOf(o);
@@ -505,7 +539,7 @@ function supplyPlan(game,u,o,world){
   const path=freeApproach(game,u,world.access(b),world);
   if(path){o.phase=j.materials>=j.cost?'work':'delivery';o.path=path;return true}
  }else{
-  if(carriedWeight(u)&&!freeLoad(u)){const found=findDepot(game,u,world,false);if(found){o.phase='unload';o.depot=found.d.id;o.path=found.path;return true}}
+  if(carriedWeight(u)&&!freeLoad(u)){const found=findDeposit(game,u,world);if(found){o.phase='unload';o.depot=found.d.id;o.path=found.path;return true}}
   const found=freeLoad(u)>0?findDepot(game,u,world,true):null;
   if(found){o.phase='pickup';o.depot=found.d.id;o.path=found.path;return true}
  }
@@ -929,6 +963,7 @@ function resumeWork(game,u,world,events){
  if(game.foodEnabled&&old.type==='food-delivery'){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;foodDeliveryPlan(game,u,old,world);return}
  if(game.logistics&&old.type==='craft-haul'){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;craftPlan(game,u,old,world);return}
  if(game.logistics&&['build','housing'].includes(old.type)){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;supplyPlan(game,u,old,world);return}
+ if(game.storageEnabled&&(old.type==='deposit'||old.type==='gather'&&old.phase==='deposit')){u.resting=false;u.restRetry=0;u.order=old;u.pausedOrder=null;if(!sendDeposit(game,u,old,world))u.order=null;return}
  if(game.logistics&&old.type==='gather'&&old.phase==='deposit'){const found=findDepot(game,u,world,false,old.depot);if(found){old.depot=found.d.id;path=found.path}}
  else if(game.logistics&&['deposit','warehouse','practice','tool-pickup','ration'].includes(old.type)){const d=game.depots.find(d=>d.id===old.depot);if(d)path=depotPath(game,u,d,world)}
  else if(old.type==='loaded-move'){path=travelRoute(u,old.target,world)}
@@ -1011,7 +1046,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(game.logistics&&order.type==='craft-haul'){craftHaulTick(game,u,order,seconds,world,events);continue}
   if(game.logistics&&order.type==='tool-pickup'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6&&toolCount(d,order.item)>0&&carryingCapacity(u)-carriedWeight(u)>=RECIPES[order.item].weight){addTool(d,order.item,-1);addTool(u,order.item,1);events.push(u.name+': preleva '+RECIPES[order.item].name)}u.order=null;continue}
   if(order.type==='move'||order.type==='loaded-move'){u.order=null;continue}
-  if(game.logistics&&order.type==='deposit'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){unload(game,u,d);events.push(u.name+': deposito completato')}u.order=null;continue}
+  if(game.logistics&&order.type==='deposit'){if(game.storageEnabled&&unloadWeight(u)===0){u.order=null;continue}if(retryDeposit(game,u,order,seconds,world))continue;const d=game.depots.find(d=>d.id===order.depot);let done=false;if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){done=unload(game,u,d);if(done)events.push(u.name+': deposito completato')}if(!done&&game.storageEnabled&&sendDeposit(game,u,order,world))continue;u.order=null;continue}
   if(game.logistics&&['build','housing'].includes(order.type)&&!supplyTick(game,u,order,seconds,world,events))continue;
   if(order.type==='enter'){const b=game.buildings.find(v=>v.id===order.building);if(!finishEnter(u,b))u.order=null;continue}
   // Only actual productive work drains stamina; walking, standing and HP are unaffected.
@@ -1020,7 +1055,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(['plant','harvest'].includes(order.type)){worked=fieldWork(game,u,order,seconds,available,wasMoving,world,events)
   }else if(order.type==='hunt'){
    if(!toolCount(u,'hunting')){u.order=null;continue}
-   if(order.phase==='deposit'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){unload(game,u,d,false);huntPlan(game,u,order,world)}else if(!sendDeposit(game,u,order,world))u.order=null;continue}
+   if(order.phase==='deposit'){if(game.storageEnabled&&!unloadWeight(u,false)){delete order.storageWait;huntPlan(game,u,order,world);continue}if(retryDeposit(game,u,order,seconds,world))continue;const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){if(unload(game,u,d,false))huntPlan(game,u,order,world);else if(!sendDeposit(game,u,order,world))u.order=null}else if(!sendDeposit(game,u,order,world))u.order=null;continue}
    const a=game.fauna.find(a=>a.id===order.animal);
    if(!a?.count||freeLoad(u,'food')<CONFIG.huntFood){if(carriedFood(u)>0&&sendDeposit(game,u,order,world))continue;u.order=null;continue}
    if(distance(u,a)>3.2){huntPlan(game,u,order,world);continue}if(wasMoving)continue;
@@ -1030,9 +1065,11 @@ export function tick(game,seconds,world,now=Date.now()){
    const resource=resourceOf(order);
    if(!gatherAllowed(u,resource)){u.order=null;continue}
    if(game.logistics&&order.phase==='deposit'){
+    if(game.storageEnabled&&!unloadWeight(u,false)){delete order.storageWait;if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events);continue}
+    if(retryDeposit(game,u,order,seconds,world))continue;
     const d=game.depots.find(d=>d.id===order.depot);
     if(!d||distance(u,d)>CONFIG.depotRadius+1e-6){if(!sendDeposit(game,u,order,world))stopGather(u,'deposito non raggiungibile',events)}
-    else{unload(game,u,d,false);events.push(u.name+': risorse depositate');if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events)}
+    else{if(!unload(game,u,d,false)){sendDeposit(game,u,order,world);continue}events.push(u.name+': risorse depositate');if(order.finishAfterDeposit)stopGather(u,'zona esaurita',events);else gatherLeg(game,u,order,world,now,events)}
     continue;
    }
    if(game.logistics&&(zoneLeft(game,zoneKey(order.target.x,order.target.y,resource),now)<=0||!freeLoad(u,resource))){gatherLeg(game,u,order,world,now,events);continue}
@@ -1070,9 +1107,9 @@ export function tick(game,seconds,world,now=Date.now()){
   }else if(order.type==='warehouse'){
    const d=game.depots.find(d=>d.id===order.depot&&d.upgradeJob?.builderId===u.id);if(!d){u.order=null;continue}
    if(distance(u,d)>CONFIG.depotRadius+1e-6){const path=depotPath(game,u,d,world);if(path)order.path=path;else stopOrder(game,u);continue}
-   const j=d.upgradeJob;worked=Math.min(available,Math.max(0,(1-j.progress)*CONFIG.warehouseSeconds));j.progress=Math.min(1,j.progress+worked/CONFIG.warehouseSeconds);
+   const j=d.upgradeJob,duration=CONFIG.warehouseSeconds*(j.targetTier??1);worked=Math.min(available,Math.max(0,(1-j.progress)*duration));j.progress=Math.min(1,j.progress+worked/duration);
    if(worked>0&&!j.contributors.includes(u.id))j.contributors.push(u.id);
-   if(j.progress>=1-1e-8){d.warehouse=true;delete d.upgradeJob;for(const worker of game.units)if(j.contributors.includes(worker.id))gain(worker,'build');u.order=null;events.push('Magazzino completato · '+d.id)}
+   if(j.progress>=1-1e-8){d.warehouse=true;if(j.targetTier)d.warehouseTier=j.targetTier;delete d.upgradeJob;for(const worker of game.units)if(j.contributors.includes(worker.id))gain(worker,'build');u.order=null;events.push('Magazzino completato · '+d.id)}
   }else if(order.type==='housing'){
    const b=game.buildings.find(v=>v.id===order.building&&constructionCrew(v.housingJob).includes(u.id));if(!b){u.order=null;continue}
    const job=b.housingJob,duration=hutSeconds(job.level);worked=Math.min(available,Math.max(0,(1-job.progress)*duration));job.progress=Math.min(1,job.progress+worked/duration);
@@ -1108,6 +1145,7 @@ export function activity(u){
   return u.pausedOrder?.type==='gather'?base+' · raccolta sospesa':base;
  }
  if(u.inside)return 'All’interno';
+ if(u.order?.storageWait!==undefined)return 'Attesa: spazio nel deposito';
  if(u.order?.type==='craft-return')return 'Rientro al laboratorio';
  if(u.order?.type==='plant')return 'Semina · '+u.order.phase;
  if(u.order?.type==='harvest')return 'Raccolta coltura · '+u.order.phase;
@@ -1142,6 +1180,7 @@ export function decode(raw,catalog){
  const range=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  const validTools=t=>t===undefined||(t&&typeof t==='object'&&!Array.isArray(t)&&Object.entries(t).every(([k,n])=>Object.hasOwn(RECIPES,k)&&Number.isSafeInteger(n)&&n>0));
  if(g.foodEnabled!==undefined&&g.foodEnabled!==true)throw Error('Modalità alimentare non valida');
+ if(g.storageEnabled!==undefined&&(g.storageEnabled!==true||!g.logistics))throw Error('Modalità stoccaggio non valida');
  if(g.governanceEnabled!==undefined&&(g.governanceEnabled!==true||!g.logistics||!g.foodEnabled))throw Error('Modalità amministrativa non valida');
  if(g.foodEnabled){g.fields??=[];g.nextField??=1;if(!g.logistics||!Array.isArray(g.fauna)||!g.faunaCells||typeof g.faunaCells!=='object'||Array.isArray(g.faunaCells)||!Number.isFinite(g.faunaClock)||g.faunaClock<0||g.faunaClock>CONFIG.faunaStep+1e-6||Object.entries(g.faunaCells).some(([k,v])=>! /^-?[0-9]+:-?[0-9]+$/.test(k)||v!==true)||new Set(g.fauna.map(a=>a.id)).size!==g.fauna.length||g.fauna.some(a=>!['deer','boar'].includes(a.kind)||!/^f:-?[0-9]+:-?[0-9]+$/.test(a.id)||!g.faunaCells[a.id.slice(2)]||!['x','y','homeX','homeY','angle','turn'].every(k=>Number.isFinite(a[k]))||!range(a.count,0,4)||!Number.isSafeInteger(a.turns)||a.turns<0))throw Error('Fauna non valida')}
  if(g.logistics&&g.depots.some(d=>!validTools(d.tools)||(d.food!==undefined&&(!Number.isSafeInteger(d.food)||d.food<0))||(d.seed!==undefined&&(!Number.isSafeInteger(d.seed)||d.seed<0))||(d.fiber!==undefined&&(!Number.isSafeInteger(d.fiber)||d.fiber<0))))throw Error('Inventario deposito non valido');
@@ -1192,6 +1231,7 @@ export function decode(raw,catalog){
   for(const [o,paused] of [[u.order,false],[u.pausedOrder,true]]){
    if(!o)continue;
    if(!['move','enter','gather','build','housing','rest','deposit','loaded-move','warehouse','practice','craft-haul','tool-pickup','craft-return','hunt','ration','food-delivery','plant','harvest'].includes(o.type)||(!paused&&u.inside)||!Array.isArray(o.path)||o.path.length>2401||o.path.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))throw Error('Ordine non valido');
+   if(o.storageWait!==undefined&&(!g.storageEnabled||!['deposit','gather','hunt'].includes(o.type)||o.phase!=='deposit'||o.path.length||!Number.isFinite(o.storageWait)||o.storageWait<0||o.storageWait>CONFIG.logisticsRetry))throw Error('Attesa deposito non valida');
    if(o.type==='build'&&!g.buildings.some(b=>b.id===o.building&&b.status==='site'&&constructionCrew(b).includes(u.id)))throw Error('Ordine cantiere non valido');
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
    if(['plant','harvest'].includes(o.type)&&(!g.foodEnabled||!g.fields.some(f=>f.id===o.field&&f.workerId===u.id&&(o.type==='plant'?f.stage==='planting':f.stage==='ripe'))||!['waiting','pickup','unload','plant','harvest','deposit'].includes(o.phase)||['pickup','unload','deposit'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)||o.type==='harvest'&&(!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.harvestSeconds)))throw Error('Ordine agricolo non valido');
@@ -1217,7 +1257,7 @@ export function decode(raw,catalog){
    }
   }
  }
- if(g.logistics)for(const d of g.depots){const j=d.upgradeJob;if(d.warehouse!==undefined&&typeof d.warehouse!=='boolean')throw Error('Tipo deposito non valido');if(j&&(d.warehouse||j.wood!==CONFIG.warehouseWood||j.stone!==CONFIG.warehouseStone||!Number.isFinite(j.progress)||j.progress<0||j.progress>=1||!Array.isArray(j.contributors)||new Set(j.contributors).size!==j.contributors.length||j.contributors.some(id=>!ids.has(id))||(j.builderId!==null&&!g.units.some(u=>u.id===j.builderId&&[u.order,u.pausedOrder].some(o=>o?.type==='warehouse'&&o.depot===d.id)))))throw Error('Cantiere magazzino non valido')}
+ if(g.logistics)for(const d of g.depots){const j=d.upgradeJob;if(d.warehouse!==undefined&&typeof d.warehouse!=='boolean'||d.warehouseTier!==undefined&&(!g.storageEnabled||!d.warehouse||!range(d.warehouseTier,1,4)))throw Error('Tipo deposito non valido');const tier=j?.targetTier??1;if(j&&(!range(tier,1,4)||tier!==depotTier(d)+1||j.targetTier!==undefined&&!g.storageEnabled||j.wood!==CONFIG.warehouseWood*tier||j.stone!==CONFIG.warehouseStone*tier||!Number.isFinite(j.progress)||j.progress<0||j.progress>=1||!Array.isArray(j.contributors)||new Set(j.contributors).size!==j.contributors.length||j.contributors.some(id=>!ids.has(id))||(j.builderId!==null&&!g.units.some(u=>u.id===j.builderId&&[u.order,u.pausedOrder].some(o=>o?.type==='warehouse'&&o.depot===d.id)))))throw Error('Cantiere magazzino non valido')}
  if(g.foodEnabled){if(!Array.isArray(g.fields)||!Number.isSafeInteger(g.nextField)||g.nextField<1||new Set(g.fields.map(f=>f.id)).size!==g.fields.length||new Set(g.fields.map(f=>f.a+':'+f.b)).size!==g.fields.length)throw Error('Campi non validi');for(const f of g.fields){const c=fieldCenter(f.a,f.b);if(!/^p[1-9][0-9]*$/.test(f.id)||Number(f.id.slice(1))>=g.nextField||!Number.isSafeInteger(f.a)||!Number.isSafeInteger(f.b)||f.x!==c.x||f.y!==c.y||!['empty','planting','growing','ripe'].includes(f.stage)||typeof f.sown!=='boolean'||!Number.isFinite(f.progress)||f.progress<0||f.progress>1||!Number.isFinite(f.growth)||f.growth<0||f.growth>CONFIG.growSeconds||!range(f.food,0,CONFIG.fieldFood)||!range(f.seeds,0,CONFIG.fieldSeed)||f.stage!=='ripe'&&(f.food||f.seeds)||f.stage==='growing'&&(!f.sown||f.progress!==1)||f.stage==='planting'&&f.progress>0&&!f.sown||f.workerId!==null&&!g.units.some(u=>u.id===f.workerId&&[u.order,u.pausedOrder].some(o=>['plant','harvest'].includes(o?.type)&&o.field===f.id))||[0,.5].some(da=>[0,.5].some(db=>lots.has((f.a+da)+':'+(f.b+db)))))throw Error('Campo non valido')}}
  for(const [key,z] of Object.entries(g.zones))if(! /^(?:(?:stone|fiber|wild|fish|shell|seed):)?-?[0-9]+:-?[0-9]+$/.test(key)||!range(z?.left,0,CONFIG.zoneCapacity)||!Number.isFinite(z.until))throw Error('Zona non valida');
  return g;
