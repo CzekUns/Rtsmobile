@@ -186,3 +186,13 @@ Il deposito deve ospitare anche gli attrezzi artigianali. Estendere gli inventar
 
 ### T5 — Prima specializzazione: laboratorio artigianale e artigiano (addendum 18 dicembre)
 Confermata la destinazione del primo edificio neutro a laboratorio artigianale mediante la specializzazione del villager gestore. Il laboratorio produce le attrezzature pratiche aggregate T1–T4 attraverso abilità artigianale e logistica fisica; definire prima accesso alla specializzazione, gestione dell'edificio, ricette e produzione. Separare in futuro artista e fabbro, senza implementarli in questa fase. Le armi da caccia primitive in legna e pietra sono prodotti dell'artigiano. L'eventuale spazio necessario per le barche è aperto. Specifica GAMEPLAY_NOTES.md §18. Gate proposto: funzione riconoscibile dal gestore qualificato, produzione verificabile senza duplicazioni, consegna al deposito, persistenza; nessuna assegnazione esecutiva.
+
+### T6 — Apprendimento artigianale (19 dicembre 2026)
+Il giovane deve sviluppare l'abilità attraverso la pratica prima di acquisire la specializzazione. Aggiornare T2/T5: definire prima un percorso iniziale praticabile senza artigiani già qualificati, poi soglia e nomina del gestore. Non inventare skill iniziali, soglie, attività di addestramento o bonus. Gate proposto: una nuova partita deve poter sviluppare il primo artigiano senza dipendenze circolari.
+
+## 15. Estensione early game — quattro dimensioni degli edifici
+Decisione progettuale GAMEPLAY_NOTES.md §19. Sostituisce le tre classi precedenti del catalogo neutro: nuovo Piccolo = capannina grande quanto una singola delle quattro capanne residenziali; vecchio Piccolo → Medio, vecchio Medio → Grande, vecchio Grande → Epico. Conservare le dimensioni reali dei modelli preesistenti. Materiale e prestigio indipendenti; compatibilità con V4 (HP/solidità).
+- D1 — Audit di catalogo, identificatori, geometrie, footprint e compatibilità save; definire migrazione che non trasformi un vecchio piccolo in una nuova capannina.
+- D2 — Nuovo modello neutro piccolo basato sulla scala della singola capanna residenziale, con posizionamento, collisioni, accessi e schede coerenti; riclassificare i tre modelli precedenti. Costi, capienza, tempi, espansione e varianti ancora da approvare.
+- D3 — Verifica di salvataggi, catalogo, costruzione con logistica e corretta distinzione tra capanna residenziale ed edificio neutro piccolo.
+Sequenza proposta da coordinare con T5/T6 e V4, non ordine esecutivo né nuova versione assegnata.
