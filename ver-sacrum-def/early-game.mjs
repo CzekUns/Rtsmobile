@@ -1,5 +1,5 @@
 // Pure simulation. World coordinates in metres; skills in integer hundredths.
-export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20,pathBonus:1.25,pathHalfWidth:.75,microWood:3,microWorkSeconds:10,agilityDefault:35,agilityScale:.01,fullLoadSlowdown:.35,carryWeightPerStone:2,stoneGatherAmount:2,warehouseWood:8,warehouseStone:4,warehouseSeconds:30,craftMin:300,practiceGain:100,practiceSeconds:5,fiberGatherAmount:3,carryWeightPerFiber:1,craftQueueMax:20,craftStockMicro:8,craftStockMedium:16,faunaCell:384,faunaRadius:180,faunaStep:.5,faunaChance:.5,huntSeconds:6,huntFood:2,foodGatherAmount:2,hungerRate:.15,rationRelief:40,plantSeconds:10,growSeconds:90,harvestSeconds:4,fieldFood:6,fieldSeed:2,loyaltyInitial:60,loyaltyInterval:10,loyaltyStep:2,tributeCooldown:60});
+export const CONFIG=Object.freeze({count:5,statMin:20,statMax:50,skillMax:10000,initialSkillMax:1000,builderMin:300,skillGain:25,spacing:2,speed:1.6,maxDistance:120,step:2,woodCost:5,workSeconds:15,gatherSeconds:4,zoneSize:96,zoneCapacity:20,zoneCooldown:300000,gatherAmount:5,hutCost:5,hutWorkSeconds:15,hutMaxLevel:3,staminaDrain:1,staminaRest:2,staminaOutdoorRest:.5,restRetrySeconds:3,unitSpacing:1,bodyRadius:.42,sleepRadius:.9,carryWeightPerWood:1,carryStrengthDivisor:5,loadedDrain:.45,depotRadius:2,logisticsRetry:1,totemWood:10,totemWorkSeconds:30,villageTiles:20,pathBonus:1.25,pathHalfWidth:.75,microWood:3,microWorkSeconds:10,agilityDefault:35,agilityScale:.01,fullLoadSlowdown:.35,carryWeightPerStone:2,stoneGatherAmount:2,warehouseWood:8,warehouseStone:4,warehouseSeconds:30,craftMin:300,practiceGain:100,practiceSeconds:5,fiberGatherAmount:3,carryWeightPerFiber:1,craftQueueMax:20,craftStockMicro:8,craftStockMedium:16,faunaCell:384,faunaRadius:180,faunaStep:.5,faunaChance:.5,huntSeconds:6,huntFood:2,foodGatherAmount:2,hungerRate:.15,rationRelief:40,plantSeconds:10,growSeconds:90,harvestSeconds:4,fieldFood:6,fieldSeed:2,loyaltyInitial:60,loyaltyInterval:10,loyaltyStep:2,tributeCooldown:60,foodDispatchInterval:2,foodPerOccupant:2,foodTripMax:4});
 export const SKILLS=Object.freeze({build:'Costruzione',wood:'Raccolta legna',stone:'Raccolta pietra',fiber:'Raccolta fibre',craft:'Artigianato',forage:'Raccolta alimentare',hunt:'Caccia',fish:'Pesca',farm:'Agricoltura'});
 export function random(seed){let n=seed>>>0;return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
 export const totalLevel=u=>Object.values(u.skills).reduce((a,b)=>a+b,0);
@@ -399,6 +399,73 @@ export function huntOrder(game,u,target,world){
  stopOrder(game,u);u.order={type:'hunt',animal:a.id,remaining:CONFIG.huntSeconds,phase:'hunt',path};
  if(freeLoad(u,'food')<CONFIG.huntFood&&!sendDeposit(game,u,u.order,world)){u.order=null;return false}return true;
 }
+// Optional recurring food duties use the same physical orders as manual supply.
+// No active task is preempted; roles persist, the scheduler clock is transient.
+export function enableFoodDistribution(game){
+ if(!game?.logistics||!game.foodEnabled)return false;game.foodDistributionEnabled=true;return true;
+}
+export function setFoodCourier(game,u,enabled){
+ if(!game?.foodDistributionEnabled||!game.units.includes(u)||typeof enabled!=='boolean')return false;
+ if(enabled)u.foodCourier=true;else{delete u.foodCourier;for(const k of ['order','pausedOrder'])if(u[k]?.autoSupply&&u[k].type==='food-delivery')u[k]=null}
+ return true;
+}
+export function setAutoRations(game,u,enabled){
+ if(!game?.foodDistributionEnabled||!game.units.includes(u)||typeof enabled!=='boolean')return false;
+ if(enabled)delete u.autoRations;else{u.autoRations=false;for(const k of ['order','pausedOrder'])if(u[k]?.autoSupply&&u[k].type==='ration')u[k]=null}
+ return true;
+}
+const idleForFood=u=>availableWorker(u)&&!u.order&&!u.pausedOrder;
+function foodResidents(game,b){
+ return b?.status==='complete'&&!isTotem(b)?game.units.filter(u=>u.inside===b.id):[];
+}
+export function foodDemand(game,b){
+ const residents=foodResidents(game,b),target=residents.length*CONFIG.foodPerOccupant;
+ const need=Math.max(0,target-(b?.food??0)),hunger=residents.length?Math.max(...residents.map(u=>u.hunger??0)):0;
+ return {residents:residents.length,target,need,hunger};
+}
+const assignedFood=(game,b)=>game.units.some(u=>[u.order,u.pausedOrder].some(o=>o?.type==='food-delivery'&&o.building===b.id));
+function foodSource(game,u,world,b=null){
+ // The outward leg and onward access must both be reachable. Fiscal reserves
+ // are never part of ordinary food, including when the building is in a village.
+ for(const d of [...game.depots].filter(d=>(d.food??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){
+  const path=depotPath(game,u,d,world);if(!path)continue;
+  if(b&&!approach(path.at(-1),world.access(b),world))continue;
+  return {d,path};
+ }
+ return null;
+}
+export function distributionSummary(game){
+ if(!game?.foodDistributionEnabled)return null;
+ const buildings=game.buildings.filter(b=>foodResidents(game,b).length>0).map(b=>({id:b.id,...foodDemand(game,b),food:b.food??0,assigned:assignedFood(game,b)}));
+ return {couriers:game.units.filter(u=>u.foodCourier).map(u=>({id:u.id,name:u.name,activity:activity(u)})),buildings,need:buildings.reduce((n,b)=>n+b.need,0),stock:game.depots.reduce((n,d)=>n+(d.food??0),0)};
+}
+const foodDispatchClock=new WeakMap();
+export function dispatchFood(game,seconds,world){
+ if(!game?.foodDistributionEnabled||!Number.isFinite(seconds)||seconds<=0)return false;
+ const clock=(foodDispatchClock.get(game)??0)+seconds;
+ if(clock<CONFIG.foodDispatchInterval){foodDispatchClock.set(game,clock);return false}
+ foodDispatchClock.set(game,clock%CONFIG.foodDispatchInterval);
+ let changed=false;
+ // Idle outdoor villagers may fetch a personal ration; explicit jobs always win.
+ for(const u of game.units){
+  if(!idleForFood(u)||u.autoRations===false||u.hunger<CONFIG.rationRelief||carriedFood(u)>0||freeLoad(u,'food')<1)continue;
+  const source=foodSource(game,u,world);if(!source)continue;
+  u.order={type:'ration',depot:source.d.id,path:source.path,autoSupply:true};changed=true;
+ }
+ // Only explicitly appointed couriers receive recurring delivery duties.
+ for(const u of game.units){
+  if(!u.foodCourier||!idleForFood(u)||carryingCapacity(u)-toolWeight(u)<1)continue;
+  const targets=game.buildings.map(b=>({b,...foodDemand(game,b)})).filter(t=>t.need>0&&!assignedFood(game,t.b))
+   .sort((a,b)=>b.hunger-a.hunger||b.need-a.need||a.b.id.localeCompare(b.b.id));
+  for(const {b} of targets){
+   const path=carriedFood(u)>0?freeApproach(game,u,world.access(b),world):null;
+   if(!path&&(!freeLoad(u,'food')||!foodSource(game,u,world,b)))continue;
+   u.order={type:'food-delivery',building:b.id,path:[],phase:'waiting',autoSupply:true};
+   foodDeliveryPlan(game,u,u.order,world);changed=true;break;
+  }
+ }
+ return changed;
+}
 export function requestRation(game,u,d,world){
  if(!game.foodEnabled||!availableWorker(u)||busyBuilder(u)||!game.depots.includes(d)||(d.food??0)<1||freeLoad(u,'food')<1)return 'Serve cibo depositato e spazio nel carico';
  const path=depotPath(game,u,d,world);if(!path)return 'Deposito non raggiungibile';
@@ -410,17 +477,18 @@ export function deliverRations(game,u,b,world){
 }
 function foodDeliveryPlan(game,u,o,world){
  const b=game.buildings.find(b=>b.id===o.building);
- if(!b){u.order=null;return}
+ if(!b||o.autoSupply&&!foodDemand(game,b).need){u.order=null;return}
  if(carriedFood(u)>0){const path=freeApproach(game,u,world.access(b),world);if(path){Object.assign(o,{phase:'delivery',path});return}}
  else if(!freeLoad(u,'food')){const found=findDeposit(game,u,world,null,false);if(found){Object.assign(o,{phase:'unload',depot:found.d.id,path:found.path});return}}
- else {for(const d of [...game.depots].filter(d=>(d.food??0)>0).sort((a,b)=>distance(a,u)-distance(b,u))){const path=depotPath(game,u,d,world);if(path){Object.assign(o,{phase:'pickup',depot:d.id,path});return}}}
+ else {const source=foodSource(game,u,world,o.autoSupply?b:null);if(source){Object.assign(o,{phase:'pickup',depot:source.d.id,path:source.path});return}}
  Object.assign(o,{phase:'waiting',path:[],retry:1});
 }
 function foodDeliveryTick(game,u,o,seconds,world,events){
+ const target=game.buildings.find(b=>b.id===o.building);if(o.autoSupply&&(!u.foodCourier||!foodDemand(game,target).need)){u.order=null;return}
  if(o.phase==='waiting'){o.retry=Math.max(0,(o.retry??0)-seconds);if(o.retry>0)return}
  if(o.phase==='unload'){const d=game.depots.find(d=>d.id===o.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6)unload(game,u,d,false)}
- if(o.phase==='pickup'){const d=game.depots.find(d=>d.id===o.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),4);d.food=(d.food??0)-n;u.carriedFood+=n}}
- if(o.phase==='delivery'){const b=game.buildings.find(b=>b.id===o.building);if(b&&world.access(b).some(p=>distance(p,u)<.01)&&carriedFood(u)){b.food=(b.food??0)+carriedFood(u);u.carriedFood=0;u.order=null;events.push(u.name+': razioni consegnate');return}}
+ if(o.phase==='pickup'){const d=game.depots.find(d=>d.id===o.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),CONFIG.foodTripMax,o.autoSupply?foodDemand(game,target).need:Infinity);d.food=(d.food??0)-n;u.carriedFood+=n}}
+ if(o.phase==='delivery'){const b=game.buildings.find(b=>b.id===o.building);if(b&&world.access(b).some(p=>distance(p,u)<.01)&&carriedFood(u)){const n=Math.min(carriedFood(u),o.autoSupply?foodDemand(game,b).need:Infinity);b.food=(b.food??0)+n;u.carriedFood-=n;u.order=null;if(n)events.push(u.name+': '+n+' razioni consegnate');return}}
  foodDeliveryPlan(game,u,o,world);
 }
 function nutritionTick(game,u,seconds,events){
@@ -1041,7 +1109,7 @@ export function tick(game,seconds,world,now=Date.now()){
   if(result!=='arrived')continue;
   if(wasMoving&&workType(order)&&(!game.logistics||order.type==='gather'&&order.phase==='forest'||['build','housing'].includes(order.type)&&order.phase==='work'||order.type==='warehouse'))continue;
   if(game.foodEnabled&&order.type==='food-delivery'){foodDeliveryTick(game,u,order,seconds,world,events);continue}
-  if(game.foodEnabled&&order.type==='ration'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),4);d.food=(d.food??0)-n;u.carriedFood+=n}u.order=null;continue}
+  if(game.foodEnabled&&order.type==='ration'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6){const n=Math.min(d.food??0,freeLoad(u,'food'),order.autoSupply?Math.max(1,Math.min(CONFIG.foodTripMax,Math.ceil(u.hunger/CONFIG.rationRelief))):CONFIG.foodTripMax);d.food=(d.food??0)-n;u.carriedFood+=n}u.order=null;continue}
   if(game.logistics&&order.type==='craft-return'){const b=game.buildings.find(b=>b.id===order.building);if(b&&!b.managerId&&isArtisan(u)&&finishEnter(u,b)){setManager(game,b,u.id);events.push(u.name+': riprende la gestione del laboratorio')}else u.order=null;continue}
   if(game.logistics&&order.type==='craft-haul'){craftHaulTick(game,u,order,seconds,world,events);continue}
   if(game.logistics&&order.type==='tool-pickup'){const d=game.depots.find(d=>d.id===order.depot);if(d&&distance(u,d)<=CONFIG.depotRadius+1e-6&&toolCount(d,order.item)>0&&carryingCapacity(u)-carriedWeight(u)>=RECIPES[order.item].weight){addTool(d,order.item,-1);addTool(u,order.item,1);events.push(u.name+': preleva '+RECIPES[order.item].name)}u.order=null;continue}
@@ -1125,6 +1193,7 @@ export function tick(game,seconds,world,now=Date.now()){
   u.stamina=Math.max(0,u.stamina-worked*CONFIG.staminaDrain);
   if(u.stamina<=1e-8){beginRest(u);restTick(game,u,0,world,events)}
  }
+ changed=dispatchFood(game,seconds,world)||changed;
  changed=syncVillage(game)||changed;
  changed=civicTick(game,seconds)||changed;
  changed=separateUnits(game,world)||changed;
@@ -1150,8 +1219,8 @@ export function activity(u){
  if(u.order?.type==='plant')return 'Semina · '+u.order.phase;
  if(u.order?.type==='harvest')return 'Raccolta coltura · '+u.order.phase;
  if(u.order?.type==='hunt')return u.order.phase==='deposit'?'Consegna cibo della caccia':'Caccia';
- if(u.order?.type==='ration')return 'Prelievo razioni';
- if(u.order?.type==='food-delivery')return 'Distribuzione razioni';
+ if(u.order?.type==='ration')return u.order.autoSupply?'Rifornimento personale automatico':'Prelievo razioni';
+ if(u.order?.type==='food-delivery')return (u.order.autoSupply?'Distribuzione automatica':'Distribuzione razioni')+' · '+({pickup:'prelievo',delivery:'consegna',waiting:'attesa scorte',unload:'scarico'}[u.order.phase]||'');
  if(u.order?.type==='gather'&&GATHER_FOOD.includes(resourceOf(u.order))&&u.order.phase!=='deposit')return 'Raccolta '+resourceName(resourceOf(u.order));
  if(u.order?.type==='practice')return 'Pratica artigianale';
  if(u.order?.type==='craft-haul')return 'Logistica laboratorio · '+({pickup:'prelievo',delivery:'consegna',output:'ritiro prodotto',external:'consegna prodotto',unload:'scarico',waiting:'attesa'}[u.order.phase]||'');
@@ -1180,6 +1249,7 @@ export function decode(raw,catalog){
  const range=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
  const validTools=t=>t===undefined||(t&&typeof t==='object'&&!Array.isArray(t)&&Object.entries(t).every(([k,n])=>Object.hasOwn(RECIPES,k)&&Number.isSafeInteger(n)&&n>0));
  if(g.foodEnabled!==undefined&&g.foodEnabled!==true)throw Error('Modalità alimentare non valida');
+ if(g.foodDistributionEnabled!==undefined&&(g.foodDistributionEnabled!==true||!g.logistics||!g.foodEnabled))throw Error('Modalità distribuzione non valida');
  if(g.storageEnabled!==undefined&&(g.storageEnabled!==true||!g.logistics))throw Error('Modalità stoccaggio non valida');
  if(g.governanceEnabled!==undefined&&(g.governanceEnabled!==true||!g.logistics||!g.foodEnabled))throw Error('Modalità amministrativa non valida');
  if(g.foodEnabled){g.fields??=[];g.nextField??=1;if(!g.logistics||!Array.isArray(g.fauna)||!g.faunaCells||typeof g.faunaCells!=='object'||Array.isArray(g.faunaCells)||!Number.isFinite(g.faunaClock)||g.faunaClock<0||g.faunaClock>CONFIG.faunaStep+1e-6||Object.entries(g.faunaCells).some(([k,v])=>! /^-?[0-9]+:-?[0-9]+$/.test(k)||v!==true)||new Set(g.fauna.map(a=>a.id)).size!==g.fauna.length||g.fauna.some(a=>!['deer','boar'].includes(a.kind)||!/^f:-?[0-9]+:-?[0-9]+$/.test(a.id)||!g.faunaCells[a.id.slice(2)]||!['x','y','homeX','homeY','angle','turn'].every(k=>Number.isFinite(a[k]))||!range(a.count,0,4)||!Number.isSafeInteger(a.turns)||a.turns<0))throw Error('Fauna non valida')}
@@ -1191,6 +1261,7 @@ export function decode(raw,catalog){
   if(!Number.isFinite(u.stamina)||u.stamina<0||u.stamina>u.stats.STA||typeof u.resting!=='boolean'||!Number.isFinite(u.restRetry)||u.restRetry<0||u.restRetry>CONFIG.restRetrySeconds||(!u.resting&&u.pausedOrder)||(u.gatherStop!==null&&typeof u.gatherStop!=='string'))throw Error('Stamina non valida');
   if(g.logistics){u.stats.AGI??=CONFIG.agilityDefault;u.skills.stone??=0;u.carriedStone??=0;u.skills.craft??=0;u.skills.fiber??=0;u.carriedFiber??=0;if(!range(u.skills.craft,0,CONFIG.skillMax)||!range(u.skills.fiber,0,CONFIG.skillMax)||!Number.isSafeInteger(u.carriedFiber)||u.carriedFiber<0||!validTools(u.tools))throw Error('Artigianato o inventario non valido');if(!range(u.stats.AGI,0,100)||!range(u.skills.stone,0,CONFIG.skillMax)||!Number.isSafeInteger(u.carriedWood)||u.carriedWood<0||!Number.isSafeInteger(u.carriedStone)||u.carriedStone<0||carriedWeight(u)>carryingCapacity(u))throw Error('Carico o abilità non validi')}
   if(g.foodEnabled){u.carriedSeed??=0;u.skills.farm??=0;if(!Number.isSafeInteger(u.carriedSeed)||u.carriedSeed<0||carriedWeight(u)>carryingCapacity(u)||!range(u.skills.farm,0,CONFIG.skillMax))throw Error('Agricoltura non valida')}
+  if(u.foodCourier!==undefined&&(!g.foodDistributionEnabled||u.foodCourier!==true)||u.autoRations!==undefined&&(!g.foodDistributionEnabled||u.autoRations!==false))throw Error('Preferenze alimentari non valide');
   if(g.foodEnabled&&(!Number.isFinite(u.hunger)||u.hunger<0||u.hunger>100||!Number.isSafeInteger(u.carriedFood)||u.carriedFood<0||!['forage','hunt','fish'].every(k=>range(u.skills[k],0,CONFIG.skillMax))))throw Error('Nutrizione non valida');
   ids.add(u.id);
  }
@@ -1236,6 +1307,7 @@ export function decode(raw,catalog){
    if(o.type==='housing'&&!g.buildings.some(b=>isHousing(b)&&b.id===o.building&&constructionCrew(b.housingJob).includes(u.id)))throw Error('Ordine residenziale non valido');
    if(['plant','harvest'].includes(o.type)&&(!g.foodEnabled||!g.fields.some(f=>f.id===o.field&&f.workerId===u.id&&(o.type==='plant'?f.stage==='planting':f.stage==='ripe'))||!['waiting','pickup','unload','plant','harvest','deposit'].includes(o.phase)||['pickup','unload','deposit'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)||o.type==='harvest'&&(!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.harvestSeconds)))throw Error('Ordine agricolo non valido');
    if(o.type==='hunt'&&(!g.foodEnabled||!toolCount(u,'hunting')||!g.fauna.some(a=>a.id===o.animal)||!['hunt','deposit'].includes(o.phase)||!Number.isFinite(o.remaining)||o.remaining<=0||o.remaining>CONFIG.huntSeconds||o.phase==='deposit'&&!g.depots.some(d=>d.id===o.depot)))throw Error('Caccia non valida');
+   if(o.autoSupply!==undefined&&(!g.foodDistributionEnabled||o.autoSupply!==true||!['ration','food-delivery'].includes(o.type)||o.type==='ration'&&u.autoRations===false||o.type==='food-delivery'&&!u.foodCourier))throw Error('Incarico automatico non valido');
    if(o.type==='ration'&&(!g.foodEnabled||!g.depots.some(d=>d.id===o.depot)))throw Error('Razione non valida');
    if(o.type==='food-delivery'&&(!g.foodEnabled||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isTotem(b))||!['waiting','pickup','delivery','unload'].includes(o.phase)||['pickup','unload'].includes(o.phase)&&!g.depots.some(d=>d.id===o.depot)))throw Error('Consegna razioni non valida');
    if(o.type==='craft-return'&&(!g.logistics||!isArtisan(u)||!g.buildings.some(b=>b.id===o.building&&b.status==='complete'&&!isHousing(b)&&!isTotem(b))))throw Error('Rientro artigiano non valido');
