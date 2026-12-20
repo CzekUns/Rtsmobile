@@ -1109,3 +1109,61 @@ test('0.62: reserved tribute is never used for automatic rations or building del
  assert.equal(E.releaseTribute(g,d),2);E.dispatchFood(g,2,w);assert.equal(u.order.type,'ration');assert.equal(v.order.type,'ration');
  assert.deepEqual(E.decode(E.encode(g),defs),g);
 });
+
+
+test('0.63: boat is physically launched, sails, fishes, reloads and lands with conserved gear and food',()=>{
+ const {g,d}=storageFixture(),u=g.units[0];E.enableFood(g);E.enableFoodDistribution(g);
+ Object.assign(u.stats,{STR:65,STA:50});Object.assign(u,{maxHp:115,hp:115,stamina:50,x:-2,y:0,tools:{boats:1,nets:1}});
+ Object.assign(d,{x:-5,y:0});
+ const w={walk:(x,y)=>x<=0,shore:(x,y)=>x<=0&&x>=-8,sea:(x,y)=>x>0&&x<120,segment:(a,b,c,e)=>a<=0&&c<=0};
+ assert.notEqual(E.launchBoat(g,u,{x:30,y:0},w),'');
+ assert.equal(E.launchBoat(g,u,{x:5,y:0},w),'');assert.equal(u.x,-2);assert(!E.availableWorker(u));
+ until(g,w,()=>u.voyage.phase==='sea',15,20,()=>E.decode(E.encode(g),catalog));
+ assert.equal(u.x,5);assert.equal(E.sailBoat(g,u,{x:-5,y:0},w),'Rotta marina non raggiungibile (max 120 m)');
+ assert.equal(E.sailBoat(g,u,{x:25,y:0},w,true),'');
+ until(g,w,()=>E.carriedFood(u)>=2,30,20,()=>E.decode(E.encode(g),catalog));assert(u.x>0);
+ E.stopOrder(g,u);assert.equal(E.toolCount(u,'boats'),1);assert(u.voyage);
+ const restored=E.decode(E.encode(g),catalog),v=restored.units[0];assert.equal(E.returnBoat(restored,v,w),'');
+ until(restored,w,()=>!v.voyage,40,20,()=>E.decode(E.encode(restored),catalog));assert.equal(v.x,-2);assert.equal(E.toolCount(v,'nets'),1);assert.equal(E.carriedFood(v),2);
+ assert.equal(E.execute(restored,{type:'deposit',units:[v.id],target:{kind:'depot',id:d.id}},w),'1 ordine/i assegnato/i');
+ until(restored,w,()=>!v.order,30);assert.equal(restored.depots[0].food,2);assert.equal(E.toolCount(restored.depots[0],'boats'),1);assert.equal(E.toolCount(v,'boats'),0);
+});
+test('0.63: uncharted sea and discontinuous shoreline are rejected; boat never crosses a land barrier',()=>{
+ const {g}=storageFixture();E.enableFood(g);const u=g.units[0];u.x=-2;u.y=0;u.tools={boats:1};u.stats.STR=40;
+ const w={walk:x=>x<=0,shore:x=>x<=0,sea:(x,y)=>x>0&&x<60&&!(x>=12&&x<=14)};
+ assert.equal(E.launchBoat(g,u,{x:5,y:0},w),'');until(g,w,()=>u.voyage.phase==='sea',15);
+ assert.notEqual(E.sailBoat(g,u,{x:20,y:0},w),'');assert.equal(u.x,5);
+ assert.notEqual(E.sailBoat(g,u,{x:61,y:0},w),'');
+ const corrupt=JSON.parse(E.encode(g));corrupt.units[0].tools={nets:1};assert.throws(()=>E.decode(JSON.stringify(corrupt),catalog));
+});
+test('0.64: housing assignment is limited, persistent and preferred during real rest',()=>{
+ const {g,w}=storageFixture(2),[u,v]=g.units;
+ const home=catalog.find(d=>d.id===E.HOUSING_ID),completed=(id,a)=>({id,catalogId:home.id,a,b:7,status:'complete',cost:E.buildCost(home),progress:1,materials:E.buildCost(home),builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none',huts:[1,0,0,0],housingJob:null});
+ const near=completed('b1',4),far=completed('b2',5);g.buildings.push(near,far);g.nextBuilding=3;
+ const world={...w,access:b=>[{x:b===near?12:19,y:10}]};assert(E.assignHome(g,u,far));assert(!E.assignHome(g,v,far));assert.equal(u.inside,null);
+ assert.deepEqual(E.decode(E.encode(g),catalog),g);
+ E.beginRest(u);E.tick(g,.1,world);assert.equal(u.order.building,far.id);
+ until(g,world,()=>u.inside===far.id,30);assert(E.assignHome(g,u,null));assert.equal(u.inside,far.id);
+});
+test('0.65: larger prestige timber building uses full physical wood cost and expanded craft capacity',()=>{
+ const {g,w,d}=storageFixture(2);d.wood=48;
+ const rich=earlyGenericCatalog.find(d=>d.id==='generic-medium-rich-timber');assert.equal(E.buildCost(rich),20);assert.equal(E.buildSeconds(rich.id),60);
+ assert.equal(E.prestigeStats(rich.id).stock,64);assert.equal(E.startBuildGroup(g,g.units,rich,6,6,w),'');
+ const b=g.buildings[0];until(g,w,()=>b.status==='complete',450,20,()=>{assert.equal(b.materials<20?b.progress:0,0)});
+ assert.equal(d.wood+g.units.reduce((n,u)=>n+u.carriedWood,0),28);assert.equal(E.craftStockCapacity(b),64);
+ assert.deepEqual(E.decode(E.encode(g),[...catalog.filter(d=>!d.generic),...earlyGenericCatalog]),g);
+});
+test('0.65: warehouse expansion reserves the actual wider footprint, id and stock conserved',()=>{
+ const {g,w,d}=storageFixture();d.warehouse=true;d.warehouseTier=1;d.wood=45;d.stone=10;
+ assert.equal(E.depotFootprint(d),2);assert.equal(E.startWarehouse(g,g.units[0],d,{...w,warehouseAllowed:(d,r)=>r===3}),'');
+ assert.equal(E.depotFootprint(d),3);assert.notEqual(E.createDepot(g,g.units,{x:d.x+4.5,y:d.y},w),'');
+ E.cancelWarehouse(g,d);assert.equal(E.depotFootprint(d),2);assert.equal(d.wood,45);
+ assert.equal(E.startWarehouse(g,g.units[0],d,w),'');until(g,w,()=>E.depotTier(d)===2,300);
+ assert.equal(E.depotFootprint(d),3);assert.equal(d.id,'d1');assert.equal(d.wood,29);assert.equal(d.stone,2);assert.deepEqual(E.decode(E.encode(g),catalog),g);
+});
+test('0.66: interior rest executes model logic, corrupt crafting metadata is rejected during loading',()=>{
+ const {g,w}=storageFixture(),u=g.units[0],home=catalog.find(d=>d.id===E.HOUSING_ID);
+ const b={id:'b1',catalogId:home.id,a:2,b:2,status:'complete',cost:E.buildCost(home),progress:1,materials:5,builderId:null,builderIds:[],contributors:[],occupants:[],managerId:null,function:'none',huts:[1,0,0,0],housingJob:null};g.buildings.push(b);g.nextBuilding=2;
+ assert(E.finishEnter(u,b));u.resting=true;u.stamina=0;E.tick(g,1,w);assert.equal(u.stamina,2);
+ b.tools={invalid:1};assert.throws(()=>E.decode(E.encode(g),catalog));
+});

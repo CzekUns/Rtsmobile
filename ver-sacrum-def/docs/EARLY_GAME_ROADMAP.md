@@ -216,3 +216,7 @@ S1 (0.61): capacità condivisa e pesi, S2: scarico parziale e reindirizzamento/a
 
 ## 19. Distribuzione alimentare — checkpoint 0.62
 F1: incarichi ricorrenti espliciti a giovani liberi; F2: priorità fame/deficit e consegne fisiche agli edifici occupati; F3: prelievo personale automatico disattivabile quando libero; F4: controllo UI, save e riserve protette. Prototipo verificato con 86/86 fixture JS; collaudo reale e bilanciamento aperti. Prossimo incremento 0.63 varo e navigazione reale (pesca costiera già disponibile).
+
+
+## 20. Checkpoint integrato 0.63–0.66 — 20 dicembre 2026
+Il progettista ha autorizzato la prosecuzione senza prove intermedie: unica candidata 0.66. 0.63 navigazione prototipale reale (varo/rotte locali/pesca/ritorno alla riva); 0.64 assegnazione residenze fisiche e priorità riposo, con complessi modulari esistenti; 0.65 costruzione delle 12 varianti timber e prestigio con capacità artigianale differenziata, ampliamento dei magazzini con riserva d'ingombro; 0.66 consolidamento, migrazioni e test nativi. Dettagli/provvisorietà in README.me. 92/92 test Node; browser/mappa effettiva, smartphone e bilanciamento empirico di una partita lunga ancora da verificare. Argilla/pietra generiche, nuove tipologie di espansione e navigazione di lungo raggio non introdotte. Attendere feedback del progettista sulla candidata unica prima di estendere il perimetro.

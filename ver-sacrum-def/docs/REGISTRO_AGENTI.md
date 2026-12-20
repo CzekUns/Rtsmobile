@@ -318,3 +318,12 @@ Questo è il registro operativo unico di passaggio su GitHub (main). Appendere u
 
 ### Checkpoint Cloud — 0.62
 0.62 — PR #141 integrata in main (`685c42ff2c5566d54cb0ecdc8419b5681a7d393c`); deploy Pages #50497094183 completato con successo. 86/86 fixture via adattatore JavaScript, sintassi e riferimenti DOM verificati. Node nativo, browser su mappa reale e smartphone non verificati. Obiettivi e frequenza provvisori; rifornimento automatico limitato a giovani liberi, incarico esplicito di consegna. Prossimo incremento 0.63 varo e navigazione reale. Codex sospeso.
+
+
+### 2026-12-20 Europe/Rome — Cloud — Candidata unica 0.66
+- Incarico: progettista chiede tutte le tappe 0.63–0.66 insieme, senza collaudi intermedi da parte sua.
+- Base: main f197e3cf33b5b9e06b3acc6065079c2f2ea2e525, ramo cloud/ver-sacrum-early-066; deploy 0.62 effettivo #50497202665 verificato nella sessione precedente. Clone HTTPS indisponibile per certificato; snapshot esatto dei file da GitHub connettore, Node nativo disponibile.
+- Modifiche: early-game.mjs (varo, navigazione, pesca, rientro e save; residenze assegnate, costo/tempi/stock per legno/prestigio, raggio deposito e controlli, fix validazione crafting); gaia-early-preview.mjs (barca procedurale, comandi contestuali, abitazioni, prestigio, deposito ampliato); early-preview.html (cache e versione); tools/test_early_game.mjs (6 test); roadmap/README e registro. Nessun altro sottoprogetto toccato.
+- Regole provvisorie: specificate in README.me; singolo vogatore, ritorno alla stessa riva; residenza preferenziale non letto esclusivo; 12 varianti timber, gli altri materiali ancora solo anteprima; raggio magazzino 2–5 m, arrivo al centro invariato; niente nuove risorse o economia virtuale. Nessuna riattivazione Codex.
+- Test: baseline 86/86, candidata 92/92 con node --test tools/test_early_game.mjs (Node 24.24.0), node --check dei moduli e riferimenti ID DOM PASS. Nessuna prova browser con dati geografici o smartphone reale; bilanciamento empirico rimane aperto. Non dichiarare definitivo il gameplay.
+- Stato: candidata verificata logicamente; commit e PR da individuare dalla cronologia del ramo cloud/ver-sacrum-early-066. Prossimo: verificare pipeline Pages e collaudo integrato del progettista, correggere problemi riprodotti prima del mid-game.
