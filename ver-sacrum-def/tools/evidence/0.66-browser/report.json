@@ -1,0 +1,279 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-28T20:51:17.871Z",
+  "schemes": [
+    "seven",
+    "legacy"
+  ],
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 720,
+      "touch": false
+    },
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "desktop-1280x720-seven",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-28T20:52:34.226Z",
+      "screenshots": [
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-depot.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-wood.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-site.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-complete.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-occupied.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-reloaded.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-seven-end.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Seven Kingdom",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 800242383
+        },
+        "panel": true,
+        "depot": {
+          "id": "d1",
+          "x": 79585.8,
+          "y": 32714.5,
+          "wood": 0
+        },
+        "gather": {
+          "depotWood": 6,
+          "globalWood": 0,
+          "carriedAtStop": 0,
+          "woodSkill": 578
+        },
+        "build": {
+          "siteId": "b1",
+          "statusAtPlace": "Lotto libero · 5 legna · dislivello 0.41 m · conferma",
+          "ms": 122914,
+          "depotWoodAfter": 1
+        },
+        "manager": true,
+        "reload": {
+          "seed": 800242383,
+          "buildings": 1,
+          "manager": "u4",
+          "depotWood": 1
+        },
+        "exit": true
+      },
+      "seed": 800242383,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "buildMs": 122914,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 381447,
+      "finishedAt": "2026-12-28T20:58:55.673Z"
+    },
+    {
+      "label": "desktop-1280x720-legacy",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "legacy",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-28T20:59:00.328Z",
+      "screenshots": [
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-depot.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-wood.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-site.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-complete.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-occupied.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-reloaded.png",
+        "/tmp/vsqa/artifacts066/desktop-1280x720-legacy-end.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Ver Sacrum",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 2582801416
+        },
+        "panel": true,
+        "depot": {
+          "id": "d1",
+          "x": 79588,
+          "y": 32718.1,
+          "wood": 0
+        },
+        "gather": {
+          "depotWood": 9,
+          "globalWood": 0,
+          "carriedAtStop": 0,
+          "woodSkill": 1026
+        },
+        "build": {
+          "siteId": "b1",
+          "statusAtPlace": "Lotto libero · 5 legna · dislivello 0.41 m · conferma",
+          "ms": 104190,
+          "depotWoodAfter": 4
+        },
+        "manager": true,
+        "reload": {
+          "seed": 2582801416,
+          "buildings": 1,
+          "manager": "u3",
+          "depotWood": 4
+        },
+        "exit": true
+      },
+      "seed": 2582801416,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "buildMs": 104190,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 224244,
+      "finishedAt": "2026-12-28T21:02:44.572Z"
+    },
+    {
+      "label": "touch-873x393-seven",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-28T21:02:48.951Z",
+      "screenshots": [
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-depot.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-wood.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-site.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-complete.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-occupied.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-reloaded.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-seven-end.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Seven Kingdom",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 2314650313
+        },
+        "panel": true,
+        "depot": {
+          "id": "d1",
+          "x": 79591.8,
+          "y": 32711.7,
+          "wood": 0
+        },
+        "gather": {
+          "depotWood": 6,
+          "globalWood": 0,
+          "carriedAtStop": 0,
+          "woodSkill": 87
+        },
+        "build": {
+          "siteId": "b1",
+          "statusAtPlace": "Lotto libero · 5 legna · dislivello 0.93 m · conferma",
+          "ms": 17869,
+          "depotWoodAfter": 1
+        },
+        "manager": true,
+        "reload": {
+          "seed": 2314650313,
+          "buildings": 1,
+          "manager": "u5",
+          "depotWood": 1
+        },
+        "exit": true
+      },
+      "seed": 2314650313,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "buildMs": 17869,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 100466,
+      "finishedAt": "2026-12-28T21:04:29.417Z"
+    },
+    {
+      "label": "touch-873x393-legacy",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "legacy",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-28T21:04:31.856Z",
+      "screenshots": [
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-depot.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-wood.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-site.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-complete.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-occupied.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-reloaded.png",
+        "/tmp/vsqa/artifacts066/touch-873x393-legacy-end.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Ver Sacrum",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 3863739800
+        },
+        "panel": true,
+        "depot": {
+          "id": "d1",
+          "x": 79593.3,
+          "y": 32716.4,
+          "wood": 0
+        },
+        "gather": {
+          "depotWood": 8,
+          "globalWood": 0,
+          "carriedAtStop": 0,
+          "woodSkill": 609
+        },
+        "build": {
+          "siteId": "b1",
+          "statusAtPlace": "Lotto libero · 5 legna · dislivello 0.46 m · conferma",
+          "ms": 17155,
+          "depotWoodAfter": 3
+        },
+        "manager": true,
+        "reload": {
+          "seed": 3863739800,
+          "buildings": 1,
+          "manager": "u2",
+          "depotWood": 3
+        },
+        "exit": true
+      },
+      "seed": 3863739800,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "buildMs": 17155,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 118529,
+      "finishedAt": "2026-12-28T21:06:30.385Z"
+    }
+  ],
+  "browser": "143.0.7499.4",
+  "launchMode": "headless-angle-gl",
+  "finishedAt": "2026-12-28T21:06:30.507Z"
+}
