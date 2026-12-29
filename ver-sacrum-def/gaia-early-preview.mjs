@@ -795,6 +795,7 @@ if(new URLSearchParams(location.search).get('earlyTest')==='1'){
   selection:()=>JSON.parse(JSON.stringify(selection)),
   projectUnit:id=>{const u=game?.units.find(u=>u.id===id&&!u.inside);return u?projectUnit(u):null},
   projectBuilding:id=>{const b=game?.buildings.find(b=>b.id===id);if(!b)return null;const d=definition(b),[x,y]=toWorld(b.a+d.w/2,b.b+d.h/2);const v=new THREE.Vector3(x-view.x,(buildingElevation(d,b.a,b.b)-uniforms.baseHeight.value)*uniforms.vertical.value+1,-(y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]},
+  projectDepot:id=>{const d=game?.depots.find(d=>d.id===id);if(!d)return null;const v=new THREE.Vector3(d.x-view.x,(surfaceHeight(d.x,d.y)-uniforms.baseHeight.value)*uniforms.vertical.value+.1,-(d.y-view.y)).project(camera);return [(v.x+1)*W/2,(1-v.y)*H/2]},
   view:()=>({x:view.x,y:view.y,zoom:view.zoom,fps,localPacks:local.size}),
   candidate:kind=>{
    if(!game)return null;const u=selectedBuilder()||game.units.find(v=>selection.units.includes(v.id)&&!v.inside);if(!u)return null;
@@ -810,8 +811,12 @@ if(new URLSearchParams(location.search).get('earlyTest')==='1'){
     if(kind==='build'||kind==='badLot'){
      if(!buildType)continue;const f=footprint(buildType,p.x,p.y),reason=EG.constructionReason(game,u,buildType,f.a,f.b,world);
      if(kind==='badLot'&&reason)return {...p,reason};
-     if(kind==='build'&&!reason){if(++attempts>40)break;const lot={catalogId:buildType.id,a:f.a,b:f.b,status:'site'};if(EG.approach(u,accessPoints(lot),world.withLot(buildType,f.a,f.b)))return p}
-    }else{
+     if(kind==='build'&&!reason){
+      // Test-only preference: when founding the village, keep the existing ground depot inside the 20x20 area.
+      if(buildType.totem&&game.depots.length){const d=game.depots[0];if(Math.abs(p.x-d.x)>44||Math.abs(p.y-d.y)>44)continue}
+      if(++attempts>40)break;const lot={catalogId:buildType.id,a:f.a,b:f.b,status:'site'};if(EG.approach(u,accessPoints(lot),world.withLot(buildType,f.a,f.b)))return p}
+    }else if(['fiber','wild','seed','stone'].includes(kind)&&world[kind](p.x,p.y)&&EG.route(u,p,world.walk,world.segment)){return p}
+    else{
      const target=pickTarget(p.sx,p.sy,p.x,p.y);
      if(kind==='gather'&&target.kind==='forest'&&EG.zoneLeft(game,EG.zoneKey(p.x,p.y),Date.now())>0||kind==='move'&&target.kind==='ground'&&world.walk(p.x,p.y)){
       if(++attempts>40)break;if(EG.route(u,p,world.walk,world.segment))return p
