@@ -37,11 +37,11 @@ L'inventario deriva dalla lettura di `early-game.mjs`, `gaia-early-preview.mjs`,
 
 | ID | Tipo | Stato | Evidenza / gap | Prossimo passo |
 |---|---|---|---|---|
-| BLD-01 | V,Q | PARZIALE | Fixture 0.49: quattro dimensioni, ID legacy, footprint. Browser solo edificio Medio economico. | Browser piccolo/medio/grande/epico (tranche 2). |
+| BLD-01 | V,Q | PARZIALE | Fixture 0.49: quattro dimensioni, ID legacy, footprint. Browser PR #144 edificio Medio economico; tranche 2 browser edificio di dimensione Media (seed 3533644348). Restano piccolo/grande/epico in browser. | Browser altre dimensioni (tranche 2). |
 | BLD-02 | V,Q | PASS(N+B) | Fixture gestore/revoca/funzione; browser gestore artigiano e funzione craft. | — |
 | BLD-03 | V,Q | PARZIALE | Fixture 0.65: 12 varianti legno costruibili con costi fisici. Browser solo una variante; argilla/pietra solo anteprima. | Browser 12 varianti (tranche 2). |
 | BLD-04 | V,Q | PASS(N) | Fixture solidità/difesa/HP; controllo pannello solo indiretto. | Verifica scheda in browser (tranche 2). |
-| BLD-05 | V,Q | PASS(N) | Fixture lotto, complessi, capienza, residenza 0.64, riposo. Browser mancante. | Browser abitazioni (tranche 1). |
+| BLD-05 | V,Q | PARZIALE | Fixture lotto, complessi, capienza, residenza 0.64, riposo. Tranche 2 browser: lotto residenziale costruito e completato (seed 3533644348); ingresso/riposo in abitazione non ancora in browser. | Browser ingresso/riposo abitazione (tranche 2/4). |
 | BLD-06 | P | PROPOSTA | Edifici in argilla/pietra a secco: costi e filiere non definiti. | Proposta per il progettista. |
 | BLD-07 | P | PROPOSTA | Espansioni, torri, mura, pozzi: idee fuori perimetro early game approvato. | Non implementare; solo analisi se richiesta. |
 | BLD-08 | P | PROPOSTA | Albereto: alternativa struttura agricola o risorsa naturale non decisa. | Proposta per il progettista. |

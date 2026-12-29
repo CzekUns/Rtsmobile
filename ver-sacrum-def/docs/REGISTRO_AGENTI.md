@@ -408,3 +408,15 @@ PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (deskto
 - Nessun bug riprodotto in questa tranche; nessun fix applicato.
 - Gap residui (non coperti in browser, fixture PASS): pietra e magazzino (affioramento ~450 m dallo spawn), caccia, campi/coltivazione, varo e navigazione, gruppi oltre 5, lotto abitativo, 4 dimensioni x 3 prestigi in browser, smartphone fisico. Restano per Tranche 2/3.
 - Prossimo passo concreto: Tranche 2 — pietra, magazzini, edifici, artigianato, con runner browser mirati e fixture per i gap riprodotti.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Tranche 2 (edifici e lotto residenziale): runner browser
+- Incarico / richiesta del progettista: VS-2026-12-29-18, tranche 2 (LOG/BLD/CRAFT).
+- Stato: primo runner tranche 2 completo e PASS su una combinazione; resto della tranche 2 da completare.
+- Base: ramo `buffy/ver-sacrum-066-todo`, commit `42d6bd0`.
+- Modifiche effettive: nuovo `tools/test_early_browser_066_buildings.mjs`; nuovo `tools/evidence/0.66-buildings/` con README e report; matrice aggiornata (BLD-01, BLD-05).
+- Test effettivi (comandi reali UI, sola lettura `?earlyTest=1`, nessuna iniezione di risorse):
+  - desktop 1280x720 Seven Kingdom — seed 3533644348 — PASS (477544 ms)
+  - Coperto: nuova partita 5 giovani/0 risorse, punto di raccolta gratuito, 18 legna depositate, edificio neutro dimensione Media (small/basic/timber) completato, lotto residenziale (5 legna) completato, ingresso/uscita costruttore nell'edificio Medio con pannello occupanti, save/reload con edifici conservati. Zero errori console/richieste fallite.
+- Non eseguito: touch 873x393 e schema Ver Sacrum (legacy) per questo runner; 4 dimensioni x 3 prestigi completi; ingresso/riposo in abitazione; pietra/magazzino (~450 m); caccia; campi; barca; smartphone fisico.
+- Nessun bug di gioco riprodotto; solo un errore nel runner (riferimento a `medId` dentro `page.evaluate`) corretto prima del PASS.
+- Prossimo passo concreto: eseguire il runner buildings su touch e schema legacy; poi runner browser pietra/magazzino e 4 dimensioni x 3 prestigi.
