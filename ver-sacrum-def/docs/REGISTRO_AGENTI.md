@@ -353,3 +353,6 @@ PR #142 merged su main (7cbb16ad25cf33774e19c4c12ee10270b0f7a197), deploy Pages 
 - Commit / branch remoto / PR / deploy: ramo `qa/ver-sacrum-066-systems`, PR apertura e integrazione come da autorizzazione precedente «pulla, fai tutto»; indicare SHA/PR/deploy nell'esito sotto (vedi commit successivo).
 - Problemi aperti: i sistemi che richiedono pietra, mare o fauna lontana restano verificati solo da fixture Node; bilanciamento e prova su dispositivo reale restano al progettista.
 - Prossimo passo concreto: prova del progettista della 0.66 pubblicata; eventuale estensione del collaudo (pietra/magazzino spostando il gruppo di ~450 m, varo, caccia) o nuovi incrementi decisi dal progettista.
+
+### Checkpoint integrazione 0.66 — seconda parte QA browser (Buffy/Freebuff)
+PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (desktop Seven Kingdom, touch Ver Sacrum), fixture Node 92/92 PASS; deploy Pages run #52473575118 completato con successo. Nessuna modifica al gameplay: solo runner/evidenza e diagnostica `earlyTest`. Restano aperti in browser pietra/magazzino, caccia, campi, varo/navigazione, gruppi numerosi e smartphone fisico.
