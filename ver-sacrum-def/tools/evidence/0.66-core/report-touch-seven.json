@@ -1,0 +1,199 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-29T19:22:02.845Z",
+  "schemes": [
+    "seven"
+  ],
+  "viewports": [
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "touch-873x393-seven",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-29T19:22:06.310Z",
+      "screenshots": [
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-depot.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-wood.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-artisan.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-food.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-totem.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-tribute.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-workshop.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-workshop-craft.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-crafted.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-craft-delivered.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-distribution.png",
+        "/tmp/vsqa/tranche1_touch7/touch-873x393-seven-reloaded.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Seven Kingdom",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 1171402334,
+          "foodEnabled": true,
+          "governanceEnabled": true,
+          "storageEnabled": true
+        },
+        "panel": true,
+        "autoRationsOff": true,
+        "depot": {
+          "id": "d1",
+          "x": 79588.8,
+          "y": 32718.5
+        },
+        "wood": {
+          "depotWood": 20,
+          "globalWood": 0,
+          "gatherStop": "zona esaurita",
+          "carriedWood": 0
+        },
+        "practiceStarted": true,
+        "artisan": {
+          "id": "u4",
+          "name": "Giovane 4",
+          "craftSkill": 300,
+          "depotWood": 17,
+          "hp": 64,
+          "maxHp": 64
+        },
+        "wildFood": {
+          "depotFood": 14,
+          "gatherer": "u2"
+        },
+        "fibre": {
+          "depotFiber": 4
+        },
+        "coinvariant": {
+          "foodAfterFibre": 14,
+          "woodAfterFibre": 17
+        },
+        "totem": {
+          "id": "b1",
+          "builder": "u3",
+          "statusAtPlace": "Lotto libero · 10 legna · dislivello 1.02 m · conferma",
+          "village": "Nuovo villaggio",
+          "center": [
+            15884,
+            -6627
+          ],
+          "bounds": [
+            15874,
+            15894,
+            -6637,
+            -6617
+          ],
+          "buildings": [
+            "b1"
+          ]
+        },
+        "rename": "Borgo Test",
+        "tributeCollect": {
+          "beforeTax": {
+            "food": 14,
+            "reserve": 0,
+            "carriedFood": 0,
+            "rate": 0
+          },
+          "collected": true,
+          "afterCollect": {
+            "food": 13,
+            "reserve": 1,
+            "carriedFood": 0,
+            "rate": 10
+          },
+          "invariantFloor10pct": true
+        },
+        "tributeRelease": {
+          "afterRelease": {
+            "food": 14,
+            "reserve": 0,
+            "carriedFood": 0,
+            "rate": 10
+          },
+          "totalAfterCollect": 14,
+          "totalAfterRelease": 14,
+          "rate": 10
+        },
+        "builderAfterTotem": {
+          "stamina": 26,
+          "resting": false,
+          "inside": null
+        },
+        "workshop": {
+          "id": "b2",
+          "depotWoodAfter": 2,
+          "associated": true
+        },
+        "managerCraft": true,
+        "craft": {
+          "hauler": "u1",
+          "stockInside": 1,
+          "depotFiber": 2,
+          "depotTools": {}
+        },
+        "craftDelivered": {
+          "depotTools": {
+            "baskets": 1
+          },
+          "stockInside": 0,
+          "depotFiber": 2
+        },
+        "distribution": {
+          "courier": "u5",
+          "courierRole": true,
+          "hunger": [
+            100,
+            27,
+            100,
+            100,
+            100
+          ]
+        },
+        "foodAcrossReload": {
+          "before": 14,
+          "after": 14,
+          "carriedBefore": 0,
+          "carriedAfter": 0
+        },
+        "reload": {
+          "seed": 1171402334,
+          "village": "Borgo Test",
+          "rate": 10,
+          "buildings": 2,
+          "manager": "u4",
+          "function": "craft",
+          "depotWood": 2,
+          "depotFood": 14,
+          "tools": {
+            "baskets": 1
+          },
+          "courier": true
+        }
+      },
+      "seed": 1171402334,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "domFallbackClicks": 0,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 723552,
+      "finishedAt": "2026-12-29T19:34:09.862Z"
+    }
+  ],
+  "browser": "143.0.7499.4",
+  "launchMode": "headless-angle-gl",
+  "finishedAt": "2026-12-29T19:34:09.882Z"
+}

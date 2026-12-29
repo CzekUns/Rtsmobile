@@ -381,3 +381,54 @@ PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (deskto
 - Nuovo incarico **VS-2026-12-29-18** in `docs/INCARICHI_ORCHESTRATORI.md`: Buffy responsabile delle tranche 0 (audit di tutti gli ID), 1 (partita continua), 2 (pietra, magazzini, edifici, artigianato), 3 (cibo, caccia, agricoltura, barche, totem), 4 (save, browser/mobile, stabilizzazione). Priorità alla partita giocabile reale; nessun mid-game o regola non definita da implementare. PR per tranche senza merge automatico, review orchestratore prima di integrare.
 - Stato: documentazione e incarico pubblicati su main, **non** prova che Buffy abbia iniziato. Nessun gameplay alterato e nessun nuovo test eseguito in questo intervento.
 - Commit master TODO `017509f908ce75246254381e807730919ef7656d`; commit incarico `54f25472dc5f55e9c09c4389dbb8361da914466e`. La consegna va letta dal link `docs/TODO_COMPLETA_BUFFY.md`. Prossimo: Buffy prende in carico l'unico ticket #18 e pubblica il primo report di copertura, poi le PR delle tranche successive.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Presa in carico VS-2026-12-29-18 e tranche 0 (inventario TODO)
+- Incarico / richiesta del progettista: adottare la nuova roadmap pubblicata in `docs/TODO_COMPLETA_BUFFY.md` (53 ticket, VS-2026-12-29-18).
+- Stato: tranche 0 completata (matrice di tutti i 53 ID); nessuna modifica di codice o gameplay.
+- Base: main `fcf2bfd`, ramo `buffy/ver-sacrum-066-todo`.
+- Modifiche effettive: nuovo `docs/TODO_STATO_BUFFY.md` con stato per ogni ID (PASS Node, PASS Node+browser, PARZIALE, PROPOSTA, TODO), evidenza e prossimo passo; voce VS-2026-12-29-18 segnata IN PROGRESS in `docs/INCARICHI_ORCHESTRATORI.md`; questa voce.
+- Decisioni / parametri provvisori: nessuno nuovo. Le voci [P] restano proposte in attesa del progettista; nessun sistema nuovo implementato.
+- Test effettivi: `node --test tools/test_early_game.mjs` 92/92 PASS e `node --check` su `early-game.mjs`, `gaia-early-preview.mjs` PASS (Node v22.22.2). Nessun nuovo test browser in questa tranche; i 6 PASS browser esistenti sono PR #143/#144.
+- Commit / branch remoto / PR / deploy: ramo `buffy/ver-sacrum-066-todo`, PR aperta per revisione dell'orchestratore, senza merge automatico.
+- Problemi aperti / cosa deve sapere chi subentra: 13 voci PARZIALI (in prevalenza manca prova browser di pietra, magazzini, abitazioni, campi, caccia, varo, 4 dimensioni × 3 prestigi, 20 unità), 3 TODO (CORE-10 sessione continua, QA-03, QA-04), 7 PROPOSTA in attesa di decisione. Smartphone fisico non provato (BLOCCO).
+- Prossimo passo concreto: tranche 1 — sessione browser continua CORE-01→10 su geografia reale, fix solo di difetti riprodotti con fixture, poi report.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Tranche 1 (CORE-10): sessione browser continua
+- Incarico / richiesta del progettista: VS-2026-12-29-18, tranche 1 (partita verticale continua).
+- Stato: tranche 1 completata per CORE-10; nessuna modifica di codice o gameplay; solo documentazione ed evidenza.
+- Base: main `fcf2bfd` + tranche 0 (`88bedd6`); ramo `buffy/ver-sacrum-066-todo`.
+- Modifiche effettive: nuovo `tools/evidence/0.66-core/` con README e 4 report (desktop/touch x Seven Kingdom/Ver Sacrum); `docs/TODO_STATO_BUFFY.md` aggiornato (CORE-10 PASS(N+B), conteggi 18/2 TODO); questa voce.
+- Test effettivi: runner esistente `tools/test_early_browser_066_systems.mjs` rieseguito su 4 combinazioni, tutte PASS (zero errori console, zero richieste fallite):
+  - desktop 1280x720 Seven Kingdom — seed 3461436966 — 715449 ms
+  - desktop 1280x720 Ver Sacrum (legacy) — seed 1268655210 — 785211 ms
+  - touch 873x393 Seven Kingdom — seed 1171402334 — 723552 ms
+  - touch 873x393 Ver Sacrum (legacy) — seed 288122173 — 627992 ms
+  Ogni sessione copre: nuova partita 5 giovani/0 risorse, punto di raccolta gratuito, raccolta legna fisica, pratica artigianale fino a 3,00, piante selvatiche, fibre, totem neutro con 10 legna, fondazione villaggio 20x20, rinomina, tributo 10% con riscossione e rilascio, laboratorio artigianale (edificio Medio economico in legno, gestore, coda Ceste, trasportatore, consegna), incarico distribuzione alimentare, save/reload con villaggio/aliquota/gestore/attrezzo/incarico conservati.
+  Suite Node: `node --test tools/test_early_game.mjs` 92/92 PASS; `node --check` su `early-game.mjs`, `gaia-early-preview.mjs`, `tools/test_early_browser_066_systems.mjs` PASS; `git diff --check` PASS.
+- Nessun bug riprodotto in questa tranche; nessun fix applicato.
+- Gap residui (non coperti in browser, fixture PASS): pietra e magazzino (affioramento ~450 m dallo spawn), caccia, campi/coltivazione, varo e navigazione, gruppi oltre 5, lotto abitativo, 4 dimensioni x 3 prestigi in browser, smartphone fisico. Restano per Tranche 2/3.
+- Prossimo passo concreto: Tranche 2 — pietra, magazzini, edifici, artigianato, con runner browser mirati e fixture per i gap riprodotti.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Tranche 2 (edifici e lotto residenziale): runner browser
+- Incarico / richiesta del progettista: VS-2026-12-29-18, tranche 2 (LOG/BLD/CRAFT).
+- Stato: primo runner tranche 2 completo e PASS su una combinazione; resto della tranche 2 da completare.
+- Base: ramo `buffy/ver-sacrum-066-todo`, commit `42d6bd0`.
+- Modifiche effettive: nuovo `tools/test_early_browser_066_buildings.mjs`; nuovo `tools/evidence/0.66-buildings/` con README e report; matrice aggiornata (BLD-01, BLD-05).
+- Test effettivi (comandi reali UI, sola lettura `?earlyTest=1`, nessuna iniezione di risorse):
+  - desktop 1280x720 Seven Kingdom — seed 3533644348 — PASS (477544 ms)
+  - Coperto: nuova partita 5 giovani/0 risorse, punto di raccolta gratuito, 18 legna depositate, edificio neutro dimensione Media (small/basic/timber) completato, lotto residenziale (5 legna) completato, ingresso/uscita costruttore nell'edificio Medio con pannello occupanti, save/reload con edifici conservati. Zero errori console/richieste fallite.
+- Non eseguito: touch 873x393 e schema Ver Sacrum (legacy) per questo runner; 4 dimensioni x 3 prestigi completi; ingresso/riposo in abitazione; pietra/magazzino (~450 m); caccia; campi; barca; smartphone fisico.
+- Nessun bug di gioco riprodotto; solo un errore nel runner (riferimento a `medId` dentro `page.evaluate`) corretto prima del PASS.
+- Prossimo passo concreto: eseguire il runner buildings su touch e schema legacy; poi runner browser pietra/magazzino e 4 dimensioni x 3 prestigi.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Tranche 2 buildings: altre combinazioni browser
+- Incarico / richiesta del progettista: VS-2026-12-29-18, tranche 2 (LOG/BLD/CRAFT).
+- Stato: runner buildings eseguito su 3 combinazioni aggiuntive; 1 combinazione interrotta.
+- Base: ramo `buffy/ver-sacrum-066-todo`, commit `36877d5`.
+- Test effettivi (comandi reali UI, sola lettura `?earlyTest=1`, nessuna iniezione di risorse):
+  - desktop 1280x720 Ver Sacrum (legacy) — seed 3289092054 — PASS (447414 ms)
+  - touch 873x393 Seven Kingdom — seed 28836992 — PASS (421642 ms)
+  - touch 873x393 Ver Sacrum (legacy) — interrotto (solo screenshot depot), da ripetere.
+- Coperto su tutte le combinazioni PASS: nuova partita 5 giovani/0 risorse, punto di raccolta gratuito, raccolta legna (18 depositate), edificio neutro dimensione Media (small/basic/timber) completato, lotto residenziale (5 legna) completato, ingresso/uscita costruttore nell'edificio Medio con pannello occupanti, save/reload con edifici conservati. Zero errori console/richieste fallite.
+- Nessun bug di gioco riprodotto.
+- Prossimo passo concreto: ripetere la combinazione touch Ver Sacrum; poi pietra/magazzino e 4 dimensioni x 3 prestigi.

@@ -1,0 +1,205 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-29T18:52:26.471Z",
+  "schemes": [
+    "legacy"
+  ],
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 720,
+      "touch": false
+    },
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "desktop-1280x720-legacy",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "legacy",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-29T18:52:29.965Z",
+      "screenshots": [
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-depot.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-wood.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-artisan.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-food.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-totem.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-tribute.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-workshop.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-workshop-craft.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-crafted.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-craft-delivered.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-distribution.png",
+        "/tmp/vsqa/tranche1_legacy/desktop-1280x720-legacy-reloaded.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Ver Sacrum",
+        "initial": {
+          "units": 5,
+          "depots": 0,
+          "buildings": 0,
+          "seed": 1268655210,
+          "foodEnabled": true,
+          "governanceEnabled": true,
+          "storageEnabled": true
+        },
+        "panel": true,
+        "autoRationsOff": true,
+        "depot": {
+          "id": "d1",
+          "x": 79591,
+          "y": 32711.1
+        },
+        "wood": {
+          "depotWood": 20,
+          "globalWood": 0,
+          "gatherStop": "zona esaurita",
+          "carriedWood": 0
+        },
+        "practiceStarted": true,
+        "artisan": {
+          "id": "u1",
+          "name": "Giovane 1",
+          "craftSkill": 300,
+          "depotWood": 17,
+          "hp": 85,
+          "maxHp": 85
+        },
+        "wildFood": {
+          "depotFood": 16,
+          "gatherer": "u2"
+        },
+        "fibre": {
+          "depotFiber": 7
+        },
+        "coinvariant": {
+          "foodAfterFibre": 16,
+          "woodAfterFibre": 17
+        },
+        "totem": {
+          "id": "b1",
+          "builder": "u5",
+          "statusAtPlace": "Lotto libero · 10 legna · dislivello 1.40 m · conferma",
+          "village": "Nuovo villaggio",
+          "center": [
+            15880,
+            -6630
+          ],
+          "bounds": [
+            15870,
+            15890,
+            -6640,
+            -6620
+          ],
+          "buildings": [
+            "b1"
+          ]
+        },
+        "rename": "Borgo Test",
+        "tributeCollect": {
+          "beforeTax": {
+            "food": 16,
+            "reserve": 0,
+            "carriedFood": 0,
+            "rate": 0
+          },
+          "collected": true,
+          "afterCollect": {
+            "food": 15,
+            "reserve": 1,
+            "carriedFood": 0,
+            "rate": 10
+          },
+          "invariantFloor10pct": true
+        },
+        "tributeRelease": {
+          "afterRelease": {
+            "food": 16,
+            "reserve": 0,
+            "carriedFood": 0,
+            "rate": 10
+          },
+          "totalAfterCollect": 16,
+          "totalAfterRelease": 16,
+          "rate": 10
+        },
+        "builderAfterTotem": {
+          "stamina": 14,
+          "resting": false,
+          "inside": null
+        },
+        "workshop": {
+          "id": "b2",
+          "depotWoodAfter": 2,
+          "associated": true
+        },
+        "managerCraft": true,
+        "craft": {
+          "hauler": "u2",
+          "stockInside": 1,
+          "depotFiber": 5,
+          "depotTools": {}
+        },
+        "craftDelivered": {
+          "depotTools": {
+            "baskets": 1
+          },
+          "stockInside": 0,
+          "depotFiber": 5
+        },
+        "distribution": {
+          "courier": "u3",
+          "courierRole": true,
+          "hunger": [
+            100,
+            72,
+            100,
+            100,
+            100
+          ]
+        },
+        "foodAcrossReload": {
+          "before": 16,
+          "after": 16,
+          "carriedBefore": 0,
+          "carriedAfter": 0
+        },
+        "reload": {
+          "seed": 1268655210,
+          "village": "Borgo Test",
+          "rate": 10,
+          "buildings": 2,
+          "manager": "u1",
+          "function": "craft",
+          "depotWood": 2,
+          "depotFood": 16,
+          "tools": {
+            "baskets": 1
+          },
+          "courier": true
+        }
+      },
+      "seed": 1268655210,
+      "gpuRenderer": "ANGLE (Intel, Mesa Intel(R) HD Graphics 4400 (HSW GT2), OpenGL 4.6)",
+      "domFallbackClicks": 0,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 785211,
+      "finishedAt": "2026-12-29T19:05:35.176Z"
+    }
+  ],
+  "browser": "143.0.7499.4",
+  "launchMode": "headless-angle-gl",
+  "finishedAt": "2026-12-29T19:16:07.410Z"
+}
