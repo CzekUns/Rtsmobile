@@ -366,3 +366,10 @@ PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (deskto
 - Limiti e autorizzazioni: fix minimi riprodotti con fixture su branch separati; PR sottoposte a revisione Cloud/progettista, nessun merge automatico; no ripartenza Codex o midgame. Altri valori di gameplay restano provvisori. Nessuna automazione creata, non attestata notifica automatica all'agente.
 - Pubblicazione: incarico commit `2a10002f0c9e4bd9e14204e5aeeed066612f1f94`, https://github.com/CzekUns/Rtsmobile/blob/main/ver-sacrum-def/docs/INCARICHI_ORCHESTRATORI.md .
 - Prossimo: Buffy legge la casella, prende in carico VS-2026-12-29-16, registra prima attività/PR e completa i lotti in ordine; orchestratore rivede ogni tranche prima di qualsiasi merge.
+
+
+### 2026-12-29 Europe/Rome — Cloud — Specifica prioritaria VS-2026-12-29-17 basata sul progettista
+- Il progettista rifiuta l'impostazione di un grosso pacchetto QA generico e chiede un compito molto specifico basato sulle decisioni del gameplay. Riletti GAMEPLAY_NOTES.md §§1–7 e 9–21 ed EARLY_GAME_ROADMAP.md.
+- Pubblicato in docs/INCARICHI_ORCHESTRATORI.md il nuovo incarico VS-2026-12-29-17 a Buffy/Freebuff, che sostituisce per priorità VS-2026-12-29-16 (sospeso ma conservato come storico); nessuna modifica al gioco, nessuna nuova PR dell'agente ancora attestata.
+- Obiettivo verticale: una partita continua dall'esplorazione di pochi giovani senza struttura, al punto di raccolta, trasporto e fondazione totem, abitazioni modulari, apprendimento del primo artigiano, laboratorio e prima attrezzatura prodotta e consegnata, poi ciclo alimentare e coltivazioni. Acceptance gate da interazioni UI reali e bilanciamento inventari fisici; gap analysis delle decisioni e fix minimi verificati; niente nuove specializzazioni o meccaniche non approvate.
+- Incarico scritto su main commit ae241c38884635e6f4a5e027d179be7ead503b43. Attendere presa in carico autonoma dell'agente, PR per revisione senza merge automatico; nessuna notifica automatica garantita.
