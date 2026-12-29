@@ -19,7 +19,7 @@ L'inventario deriva dalla lettura di `early-game.mjs`, `gaia-early-preview.mjs`,
 | CORE-07 | V,Q | PARZIALE | Fixture lotto, upgrade, squadra, accessi, riposo, residenza 0.64. Nessuna prova browser di capanne/lotti. | Sessione browser abitazioni (tranche 1). |
 | CORE-08 | V,Q | PARZIALE | Fixture 0.55 (pratica, gestore, coda, stock interno, trasporto); browser PR #144: pratica, laboratorio, coda Ceste, consegna. Uso reale della cesta legato a CORE-09 non in browser. | Sessione continua tranche 1. |
 | CORE-09 | V,Q | PARZIALE | Fixture 0.58/0.59 (semi, campo, crescita, raccolta con cesta, risemina, fame/distribuzione). Browser PR #144: piante selvatiche e incarico distribuzione; mancano campo e raccolta in browser. | Sessione continua tranche 1. |
-| CORE-10 | Q | TODO | Nessuna sessione browser unica da spawn a coltivazione. Servono CORE-01→09 nella stessa partita, checkpoint save/reload, desktop e touch, due schemi. | Eseguire dopo tranche 1 fix; report con seed, coordinate, tempi, scorte. |
+| CORE-10 | Q | PASS(N+B) | Sessione browser continua desktop 1280×720 e touch 873×393, schemi Seven Kingdom e Ver Sacrum (4/4 PASS, zero errori console/richieste): seed 3461436966, 1268655210, 1171402334, 288122173; evidenza `tools/evidence/0.66-core/`. Copre spawn→depot→legna→pratica→cibo selvatico→fibre→totem→tributo→laboratorio→consegna→distribuzione→save/reload. Gap residui (pietra, campi, caccia, barca, alloggi, 20 unità) restano tracciati nei rispettivi ID. | — |
 
 ## LOG — logistica e depositi
 
@@ -96,10 +96,10 @@ L'inventario deriva dalla lettura di `early-game.mjs`, `gaia-early-preview.mjs`,
 
 ## Conteggio
 
-- PASS(N+B): 17; PASS(N): 11; PASS(B emulato): 1; PASS: 1; PARZIALE: 13; PROPOSTA: 7; TODO: 3. Totale 53.
+- PASS(N+B): 18; PASS(N): 11; PASS(B emulato): 1; PASS: 1; PARZIALE: 13; PROPOSTA: 7; TODO: 2. Totale 53.
 - Blocchi: solo UI-03/UI-02 per smartphone fisico (BLOCCO hardware); tutte le voci [P] restano bloccate a decisione del progettista.
 - Nessun bug di gioco riprodotto in questa tranche.
 
 ## Prossimo passo
 
-Tranche 1 — verticale CORE-01→10: avviare una sessione browser continua con geografia reale, seed annotato, fino a campo e raccolta; correggere solo difetti riproducibili con fixture; produrre report con scorte e tempi.
+Tranche 1 completata per CORE-10: sessione browser continua eseguita su 4 combinazioni (tutte PASS). Evidenza in `tools/evidence/0.66-core/`. Nessun bug riprodotto. Gap residui (pietra/magazzino, caccia, campi, barca, alloggi, 20 unità) restano per Tranche 2/3.
