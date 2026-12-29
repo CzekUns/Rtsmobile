@@ -420,3 +420,15 @@ PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (deskto
 - Non eseguito: touch 873x393 e schema Ver Sacrum (legacy) per questo runner; 4 dimensioni x 3 prestigi completi; ingresso/riposo in abitazione; pietra/magazzino (~450 m); caccia; campi; barca; smartphone fisico.
 - Nessun bug di gioco riprodotto; solo un errore nel runner (riferimento a `medId` dentro `page.evaluate`) corretto prima del PASS.
 - Prossimo passo concreto: eseguire il runner buildings su touch e schema legacy; poi runner browser pietra/magazzino e 4 dimensioni x 3 prestigi.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Tranche 2 buildings: altre combinazioni browser
+- Incarico / richiesta del progettista: VS-2026-12-29-18, tranche 2 (LOG/BLD/CRAFT).
+- Stato: runner buildings eseguito su 3 combinazioni aggiuntive; 1 combinazione interrotta.
+- Base: ramo `buffy/ver-sacrum-066-todo`, commit `36877d5`.
+- Test effettivi (comandi reali UI, sola lettura `?earlyTest=1`, nessuna iniezione di risorse):
+  - desktop 1280x720 Ver Sacrum (legacy) — seed 3289092054 — PASS (447414 ms)
+  - touch 873x393 Seven Kingdom — seed 28836992 — PASS (421642 ms)
+  - touch 873x393 Ver Sacrum (legacy) — interrotto (solo screenshot depot), da ripetere.
+- Coperto su tutte le combinazioni PASS: nuova partita 5 giovani/0 risorse, punto di raccolta gratuito, raccolta legna (18 depositate), edificio neutro dimensione Media (small/basic/timber) completato, lotto residenziale (5 legna) completato, ingresso/uscita costruttore nell'edificio Medio con pannello occupanti, save/reload con edifici conservati. Zero errori console/richieste fallite.
+- Nessun bug di gioco riprodotto.
+- Prossimo passo concreto: ripetere la combinazione touch Ver Sacrum; poi pietra/magazzino e 4 dimensioni x 3 prestigi.

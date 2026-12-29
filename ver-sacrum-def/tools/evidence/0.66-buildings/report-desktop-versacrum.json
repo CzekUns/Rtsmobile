@@ -1,0 +1,70 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-29T21:04:13.474Z",
+  "schemes": [
+    "versacrum"
+  ],
+  "viewports": [
+    {
+      "name": "desktop",
+      "width": 1280,
+      "height": 720,
+      "touch": false
+    }
+  ],
+  "results": [
+    {
+      "label": "desktop-1280x720-versacrum",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "touch": false,
+      "scheme": "versacrum",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-29T21:04:16.498Z",
+      "screenshots": [
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-depot.png",
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-wood.png",
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-medium.png",
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-housing.png",
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-enterexit.png",
+        "/tmp/vsqa/t2b_vs/desktop-1280x720-versacrum-reloaded.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Ver Sacrum",
+        "depot": {
+          "id": "d1",
+          "x": 79588,
+          "y": 32713.5
+        },
+        "wood": {
+          "depotWood": 18
+        },
+        "mediumBuild": {
+          "id": "b1",
+          "buildings": 1,
+          "depotWood": 8
+        },
+        "housing": {
+          "id": "b2",
+          "status": "complete"
+        },
+        "enterExit": true,
+        "reload": {
+          "seed": 3289092054,
+          "buildings": 2,
+          "depotWood": 3
+        }
+      },
+      "seed": 3289092054,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 447414,
+      "finishedAt": "2026-12-29T21:11:43.912Z"
+    }
+  ],
+  "browser": "143.0.7499.4",
+  "launchMode": "headless-angle-gl",
+  "finishedAt": "2026-12-29T21:11:43.930Z"
+}

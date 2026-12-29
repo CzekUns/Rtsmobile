@@ -1,0 +1,70 @@
+{
+  "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+  "startedAt": "2026-12-29T21:18:29.057Z",
+  "schemes": [
+    "seven"
+  ],
+  "viewports": [
+    {
+      "name": "touch",
+      "width": 873,
+      "height": 393,
+      "touch": true
+    }
+  ],
+  "results": [
+    {
+      "label": "touch-873x393-seven",
+      "viewport": {
+        "width": 873,
+        "height": 393
+      },
+      "touch": true,
+      "scheme": "seven",
+      "url": "http://127.0.0.1:8000/ver-sacrum-def/early-preview.html?earlyTest=1",
+      "startedAt": "2026-12-29T21:18:33.174Z",
+      "screenshots": [
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-depot.png",
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-wood.png",
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-medium.png",
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-housing.png",
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-enterexit.png",
+        "/tmp/vsqa/t2b_touch_seven/touch-873x393-seven-reloaded.png"
+      ],
+      "checks": {
+        "controlScheme": "Comandi: Seven Kingdom",
+        "depot": {
+          "id": "d1",
+          "x": 79593.3,
+          "y": 32716.4
+        },
+        "wood": {
+          "depotWood": 18
+        },
+        "mediumBuild": {
+          "id": "b1",
+          "buildings": 1,
+          "depotWood": 8
+        },
+        "housing": {
+          "id": "b2",
+          "status": "complete"
+        },
+        "enterExit": true,
+        "reload": {
+          "seed": 28836992,
+          "buildings": 2,
+          "depotWood": 3
+        }
+      },
+      "seed": 28836992,
+      "failedRequests": [],
+      "pass": true,
+      "ms": 421642,
+      "finishedAt": "2026-12-29T21:25:34.816Z"
+    }
+  ],
+  "browser": "143.0.7499.4",
+  "launchMode": "headless-angle-gl",
+  "finishedAt": "2026-12-29T21:25:34.835Z"
+}

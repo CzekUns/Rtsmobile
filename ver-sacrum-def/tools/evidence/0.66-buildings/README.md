@@ -13,5 +13,9 @@ Coperto:
 
 Combinazioni eseguite:
 - desktop 1280×720, schema Seven Kingdom — seed 3533644348 — PASS
+- desktop 1280×720, schema Ver Sacrum (legacy) — seed 3289092054 — PASS
+- touch 873×393, schema Seven Kingdom — seed 28836992 — PASS
 
-Non ancora eseguite in questa tranche: touch 873×393, schema Ver Sacrum (legacy). Gap ancora aperti: pietra/magazzino (~450 m), 4 dimensioni × 3 prestigi completi, caccia, campi, barca, smartphone fisico.
+Non completata (processo interrotto, solo screenshot depot): touch 873×393, schema Ver Sacrum (legacy). Da ripetere.
+
+Gap ancora aperti: pietra/magazzino (~450 m), 4 dimensioni × 3 prestigi completi, caccia, campi, barca, smartphone fisico.
