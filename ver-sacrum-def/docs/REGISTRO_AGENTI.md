@@ -356,3 +356,13 @@ PR #142 merged su main (7cbb16ad25cf33774e19c4c12ee10270b0f7a197), deploy Pages 
 
 ### Checkpoint integrazione 0.66 — seconda parte QA browser (Buffy/Freebuff)
 PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (desktop Seven Kingdom, touch Ver Sacrum), fixture Node 92/92 PASS; deploy Pages run #52473575118 completato con successo. Nessuna modifica al gameplay: solo runner/evidenza e diagnostica `earlyTest`. Restano aperti in browser pietra/magazzino, caccia, campi, varo/navigazione, gruppi numerosi e smartphone fisico.
+
+
+### 2026-12-29 Europe/Rome — Orchestratore Cloud — Incarico QA estesa 0.66 a Buffy/Freebuff
+- Richiesta del progettista: affidare all'agente che ha testato Ver Sacrum DEF un pacchetto consistente di lavoro. Identificato dal presente registro come Buffy (Freebuff), responsabile PR #143 e #144; identità «Simone App» non confermata da GitHub.
+- Stato: **incarico pubblicato, non ancora preso in carico dall'agente**. Nessuna modifica al gameplay.
+- Modifiche: aggiunta in `docs/INCARICHI_ORCHESTRATORI.md` della voce VS-2026-12-29-16 assegnata a Buffy/Freebuff, con 5 lotti QA: pietra/magazzini, agricoltura/caccia, varo/pesca, residenze/prestigio/stress, consolidamento report e fix riprodotti. Test browser con geografia vera, Node, continuità del salvataggio, entrambi controlli/viewport, evidenze per area. Resta esclusa una prova hardware smartphone fisico non eseguita.
+- Base: main successiva a PR #143 e #144 integrate; stato 0.66 con 92/92 fixture Node e 6/6 test browser già documentati. Il pacchetto evita la ripetizione inutile di quei test; nessuna nuova meccanica avanzata.
+- Limiti e autorizzazioni: fix minimi riprodotti con fixture su branch separati; PR sottoposte a revisione Cloud/progettista, nessun merge automatico; no ripartenza Codex o midgame. Altri valori di gameplay restano provvisori. Nessuna automazione creata, non attestata notifica automatica all'agente.
+- Pubblicazione: incarico commit `2a10002f0c9e4bd9e14204e5aeeed066612f1f94`, https://github.com/CzekUns/Rtsmobile/blob/main/ver-sacrum-def/docs/INCARICHI_ORCHESTRATORI.md .
+- Prossimo: Buffy legge la casella, prende in carico VS-2026-12-29-16, registra prima attività/PR e completa i lotti in ordine; orchestratore rivede ogni tranche prima di qualsiasi merge.
