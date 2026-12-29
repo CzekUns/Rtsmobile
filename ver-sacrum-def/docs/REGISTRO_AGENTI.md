@@ -381,3 +381,14 @@ PR #144 merged su main (`d3f77a4`, merge di `e01e7f0`), 2/2 PASS browser (deskto
 - Nuovo incarico **VS-2026-12-29-18** in `docs/INCARICHI_ORCHESTRATORI.md`: Buffy responsabile delle tranche 0 (audit di tutti gli ID), 1 (partita continua), 2 (pietra, magazzini, edifici, artigianato), 3 (cibo, caccia, agricoltura, barche, totem), 4 (save, browser/mobile, stabilizzazione). Priorità alla partita giocabile reale; nessun mid-game o regola non definita da implementare. PR per tranche senza merge automatico, review orchestratore prima di integrare.
 - Stato: documentazione e incarico pubblicati su main, **non** prova che Buffy abbia iniziato. Nessun gameplay alterato e nessun nuovo test eseguito in questo intervento.
 - Commit master TODO `017509f908ce75246254381e807730919ef7656d`; commit incarico `54f25472dc5f55e9c09c4389dbb8361da914466e`. La consegna va letta dal link `docs/TODO_COMPLETA_BUFFY.md`. Prossimo: Buffy prende in carico l'unico ticket #18 e pubblica il primo report di copertura, poi le PR delle tranche successive.
+
+### 2026-12-29 Europe/Rome — Buffy (Freebuff) — Presa in carico VS-2026-12-29-18 e tranche 0 (inventario TODO)
+- Incarico / richiesta del progettista: adottare la nuova roadmap pubblicata in `docs/TODO_COMPLETA_BUFFY.md` (53 ticket, VS-2026-12-29-18).
+- Stato: tranche 0 completata (matrice di tutti i 53 ID); nessuna modifica di codice o gameplay.
+- Base: main `fcf2bfd`, ramo `buffy/ver-sacrum-066-todo`.
+- Modifiche effettive: nuovo `docs/TODO_STATO_BUFFY.md` con stato per ogni ID (PASS Node, PASS Node+browser, PARZIALE, PROPOSTA, TODO), evidenza e prossimo passo; voce VS-2026-12-29-18 segnata IN PROGRESS in `docs/INCARICHI_ORCHESTRATORI.md`; questa voce.
+- Decisioni / parametri provvisori: nessuno nuovo. Le voci [P] restano proposte in attesa del progettista; nessun sistema nuovo implementato.
+- Test effettivi: `node --test tools/test_early_game.mjs` 92/92 PASS e `node --check` su `early-game.mjs`, `gaia-early-preview.mjs` PASS (Node v22.22.2). Nessun nuovo test browser in questa tranche; i 6 PASS browser esistenti sono PR #143/#144.
+- Commit / branch remoto / PR / deploy: ramo `buffy/ver-sacrum-066-todo`, PR aperta per revisione dell'orchestratore, senza merge automatico.
+- Problemi aperti / cosa deve sapere chi subentra: 13 voci PARZIALI (in prevalenza manca prova browser di pietra, magazzini, abitazioni, campi, caccia, varo, 4 dimensioni × 3 prestigi, 20 unità), 3 TODO (CORE-10 sessione continua, QA-03, QA-04), 7 PROPOSTA in attesa di decisione. Smartphone fisico non provato (BLOCCO).
+- Prossimo passo concreto: tranche 1 — sessione browser continua CORE-01→10 su geografia reale, fix solo di difetti riprodotti con fixture, poi report.
